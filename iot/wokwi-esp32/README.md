@@ -1,0 +1,124 @@
+# Autonexis Wokwi ESP32 Telemetry Simulator
+
+This directory contains a Wokwi-compatible ESP32 simulator for the IoT part of Autonexis. The simulator periodically publishes vehicle telemetry as JSON to MQTT so the backend can store telemetry, evaluate thresholds, generate alerts, and update vehicle status.
+
+Architecture:
+
+```text
+ESP32/Wokwi -> MQTT broker -> backend MQTT consumer -> telemetry_records -> alert evaluation -> vehicle status
+```
+
+## MQTT Topic
+
+The backend MQTT consumer subscribes to:
+
+```text
+autonexis/devices/+/telemetry
+```
+
+The simulator publishes to the demo device topic:
+
+```text
+autonexis/devices/esp32-demo-001/telemetry
+```
+
+The `esp32-demo-001` segment maps to `devices.device_uid` in PostgreSQL.
+
+## Payload Format
+
+Example payload:
+
+```json
+{
+  "measured_at": "2026-06-15T14:30:00+03:00",
+  "engine_temperature": 98.2,
+  "battery_voltage": 13.5,
+  "vibration_level": 2.3,
+  "rpm": 2700,
+  "speed": 75,
+  "fuel_level": 62.1
+}
+```
+
+The simulator changes these values over time and publishes a new message every 5 seconds. Each published payload is printed to the Wokwi Serial Monitor.
+
+## Run in Wokwi
+
+1. Open Wokwi.
+2. Create a new ESP32 project or import this directory.
+3. Use `sketch.ino`, `diagram.json`, and `libraries.txt`.
+4. Start the simulation.
+5. Open Serial Monitor to see WiFi, MQTT, topic, and payload logs.
+
+The sketch uses:
+
+- WiFi SSID: `Wokwi-GUEST`
+- WiFi password: empty
+- MQTT client library: `PubSubClient`
+
+## Broker Modes
+
+### 1. Local backend test mode
+
+For reliable local validation, use the existing Docker Mosquitto broker and the backend README `mosquitto_pub` commands. This verifies the complete local path:
+
+```text
+Docker Mosquitto -> Go backend MQTT consumer -> PostgreSQL -> REST API
+```
+
+This is the preferred mode for checking backend behavior on the local machine.
+
+### 2. Wokwi demo mode
+
+Wokwi usually cannot access your local Docker Mosquitto through `localhost`, because `localhost` inside the Wokwi simulation is not your Windows host. For Wokwi demonstrations, use a public MQTT broker or another broker address reachable from Wokwi.
+
+The sketch currently uses:
+
+```cpp
+const char* MQTT_SERVER = "broker.hivemq.com";
+```
+
+Do not put passwords or private broker credentials into the sketch. If a private broker is needed later, use a controlled demo broker and document its setup separately.
+
+## Local Backend MQTT Test
+
+From the backend directory, run the backend with MQTT enabled:
+
+```powershell
+$env:MQTT_ENABLED = "true"
+$env:MQTT_BROKER_HOST = "localhost"
+$env:MQTT_BROKER_PORT = "1883"
+$env:MQTT_CLIENT_ID = "autonexis-backend-local"
+go run ./cmd/server
+```
+
+In another terminal, publish a demo payload through Docker Mosquitto:
+
+```powershell
+$payload = @{
+  measured_at = "2026-06-15T14:30:00+03:00"
+  engine_temperature = 98.2
+  battery_voltage = 13.5
+  vibration_level = 2.3
+  rpm = 2700
+  speed = 75
+  fuel_level = 62.1
+} | ConvertTo-Json -Compress
+
+$payload | docker exec -i vehicle-monitoring-mosquitto mosquitto_pub `
+  -h localhost `
+  -p 1883 `
+  -q 1 `
+  -t "autonexis/devices/esp32-demo-001/telemetry" `
+  -s
+```
+
+Then verify through the backend REST API:
+
+```powershell
+$vehicleId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/latest"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
+```
+
+The backend logs should show successful MQTT ingestion with the device UID, telemetry ID, created alert count, and overall result.
