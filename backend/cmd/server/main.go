@@ -12,9 +12,11 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/database"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
 const (
@@ -48,7 +50,15 @@ func main() {
 	cancelPing()
 
 	healthHandler := health.New(db, log)
-	router := httpserver.NewRouter(healthHandler, log)
+	vehicleRepository := vehicle.NewPostgresRepository(db)
+	vehicleService := vehicle.NewService(vehicleRepository)
+	vehicleHandler := vehicle.NewHandler(vehicleService, log)
+
+	deviceRepository := device.NewPostgresRepository(db)
+	deviceService := device.NewService(deviceRepository)
+	deviceHandler := device.NewHandler(deviceService, log)
+
+	router := httpserver.NewRouter(healthHandler, vehicleHandler, deviceHandler, log)
 	server := httpserver.New(cfg.HTTP, router)
 
 	signalCtx, stop := signal.NotifyContext(

@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
 type statusRecorder struct {
@@ -18,10 +21,16 @@ func (r *statusRecorder) WriteHeader(status int) {
 	r.ResponseWriter.WriteHeader(status)
 }
 
-func NewRouter(healthHandler *health.Handler, logger *slog.Logger) http.Handler {
+func NewRouter(
+	healthHandler *health.Handler,
+	vehicleHandler *vehicle.Handler,
+	deviceHandler *device.Handler,
+	logger *slog.Logger,
+) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler.Health)
 	mux.HandleFunc("GET /ready", healthHandler.Ready)
+	api.RegisterRoutes(mux, vehicleHandler, deviceHandler)
 
 	return requestLogger(mux, logger)
 }

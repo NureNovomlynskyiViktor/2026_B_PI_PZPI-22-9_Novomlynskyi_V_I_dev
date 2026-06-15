@@ -8,9 +8,10 @@ The current implementation provides:
 - PostgreSQL connection pooling through `database/sql` and the pgx driver;
 - structured JSON logging;
 - graceful HTTP server startup and shutdown;
-- liveness and readiness endpoints.
+- liveness and readiness endpoints;
+- read-only API v1 endpoints for vehicles and devices.
 
-Authentication, telemetry APIs, MQTT consumption, and other business functions are intentionally not implemented yet.
+Authentication, write operations, telemetry APIs, MQTT consumption, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -123,6 +124,45 @@ If PostgreSQL is unavailable, the endpoint returns HTTP status `503`:
 }
 ```
 
+## API v1
+
+The current API reads data from the existing `vehicles` and `devices` PostgreSQL tables.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/vehicles` | List all vehicles |
+| `GET` | `/api/v1/vehicles/{id}` | Get one vehicle by UUID |
+| `GET` | `/api/v1/devices` | List all devices |
+| `GET` | `/api/v1/devices/{id}` | Get one device by UUID |
+
+List vehicles:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/v1/vehicles
+```
+
+Get a vehicle by ID:
+
+```powershell
+$vehicleId = "11111111-1111-1111-1111-111111111111"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId"
+```
+
+List devices:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/v1/devices
+```
+
+Get a device by ID:
+
+```powershell
+$deviceId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod "http://localhost:8080/api/v1/devices/$deviceId"
+```
+
+List endpoints return an empty JSON array when the corresponding table has no rows. Detail endpoints return HTTP status `404` for an invalid or unknown UUID. Unexpected database errors are logged internally and returned as HTTP status `500` with a generic JSON error.
+
 ## Tests
 
 Run backend tests from the `backend` directory:
@@ -131,4 +171,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover liveness and both successful and unsuccessful readiness checks.
+The current tests cover configuration, liveness, readiness, and vehicle/device handler responses.
