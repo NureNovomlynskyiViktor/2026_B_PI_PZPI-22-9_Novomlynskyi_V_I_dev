@@ -1,0 +1,92 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/database"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
+)
+
+const (
+	databasePingTimeout = 5 * time.Second
+	shutdownTimeout     = 10 * time.Second
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("failed to load configuration", "error", err)
+		os.Exit(1)
+	}
+
+	log := logger.New(cfg.AppEnv)
+	slog.SetDefault(log)
+
+	db, err := database.Open(cfg.Database)
+	if err != nil {
+		log.Error("failed to initialize database pool", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), databasePingTimeout)
+	if err := db.PingContext(pingCtx); err != nil {
+		log.Warn("database is not ready at startup", "error", err)
+	} else {
+		log.Info("database connection established")
+	}
+	cancelPing()
+
+	healthHandler := health.New(db, log)
+	router := httpserver.NewRouter(healthHandler, log)
+	server := httpserver.New(cfg.HTTP, router)
+
+	signalCtx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	serverErrors := make(chan error, 1)
+	go func() {
+		log.Info(
+			"HTTP server starting",
+			"address", server.Addr,
+			"environment", cfg.AppEnv,
+		)
+		serverErrors <- server.ListenAndServe()
+	}()
+
+	select {
+	case <-signalCtx.Done():
+		log.Info("shutdown signal received")
+	case err := <-serverErrors:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("HTTP server stopped unexpectedly", "error", err)
+		}
+	}
+
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancelShutdown()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Error("graceful HTTP shutdown failed", "error", err)
+		if closeErr := server.Close(); closeErr != nil {
+			log.Error("forced HTTP shutdown failed", "error", closeErr)
+		}
+		os.Exit(1)
+	}
+
+	log.Info("HTTP server stopped")
+}
