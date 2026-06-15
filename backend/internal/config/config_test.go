@@ -20,6 +20,8 @@ func TestLoadFromEnvironment(t *testing.T) {
 	t.Setenv("MQTT_BROKER_PORT", "1884")
 	t.Setenv("MQTT_CLIENT_ID", "autonexis-test")
 	t.Setenv("MQTT_TELEMETRY_TOPIC", "autonexis/devices/+/telemetry")
+	t.Setenv("JWT_SECRET", "test-secret")
+	t.Setenv("JWT_ACCESS_TOKEN_TTL", "30m")
 
 	cfg, err := Load()
 	if err != nil {
@@ -54,6 +56,12 @@ func TestLoadFromEnvironment(t *testing.T) {
 	if cfg.MQTT.ClientID != "autonexis-test" {
 		t.Fatalf("unexpected MQTT client ID: %s", cfg.MQTT.ClientID)
 	}
+	if cfg.JWT.Secret != "test-secret" {
+		t.Fatal("unexpected JWT secret")
+	}
+	if cfg.JWT.AccessTokenTTL.String() != "30m0s" {
+		t.Fatalf("unexpected JWT access token TTL: %s", cfg.JWT.AccessTokenTTL)
+	}
 }
 
 func TestLoadRejectsInvalidPort(t *testing.T) {
@@ -84,5 +92,13 @@ func TestLoadRejectsInvalidMQTTEnabled(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected an error for invalid MQTT_ENABLED")
+	}
+}
+
+func TestLoadRejectsInvalidJWTAccessTokenTTL(t *testing.T) {
+	t.Setenv("JWT_ACCESS_TOKEN_TTL", "soon")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for invalid JWT_ACCESS_TOKEN_TTL")
 	}
 }

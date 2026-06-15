@@ -1,0 +1,117 @@
+package auth
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/response"
+)
+
+const maximumAuthRequestBodySize = 1 << 20
+
+type Handler struct {
+	service Service
+	logger  *slog.Logger
+}
+
+func NewHandler(service Service, logger *slog.Logger) *Handler {
+	return &Handler{
+		service: service,
+		logger:  logger,
+	}
+}
+
+func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	var request RegisterRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	result, err := h.service.Register(r.Context(), request)
+	if errors.Is(err, ErrInvalidInput) {
+		response.Error(w, http.StatusBadRequest, "invalid registration data")
+		return
+	}
+	if errors.Is(err, ErrEmailAlreadyExists) {
+		response.Error(w, http.StatusConflict, "email already exists")
+		return
+	}
+	if err != nil {
+		h.logger.Error("failed to register user", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusCreated, result)
+}
+
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	var request LoginRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	result, err := h.service.Login(r.Context(), request)
+	if errors.Is(err, ErrInvalidCredentials) {
+		response.Error(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	if err != nil {
+		h.logger.Error("failed to login user", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r.Header.Get("Authorization"))
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	}
+
+	user, err := h.service.CurrentUser(r.Context(), token)
+	if errors.Is(err, ErrUnauthorized) {
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	}
+	if err != nil {
+		h.logger.Error("failed to get current user", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, user)
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maximumAuthRequestBodySize)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid JSON body")
+		return false
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		response.Error(w, http.StatusBadRequest, "invalid JSON body")
+		return false
+	}
+
+	return true
+}
+
+func bearerToken(header string) (string, bool) {
+	const prefix = "Bearer "
+	if !strings.HasPrefix(header, prefix) {
+		return "", false
+	}
+
+	token := strings.TrimSpace(strings.TrimPrefix(header, prefix))
+	return token, token != ""
+}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -21,7 +22,11 @@ func RegisterRoutes(
 	statusHandler *vehiclestatus.Handler,
 	alertEvaluationHandler *alertevaluation.Handler,
 	telemetryIngestionHandler *telemetryingestion.Handler,
+	authHandler *auth.Handler,
 ) {
+	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
+	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
+	mux.HandleFunc("GET /api/v1/auth/me", authHandler.Me)
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)
 	mux.HandleFunc("GET /api/v1/devices", deviceHandler.List)

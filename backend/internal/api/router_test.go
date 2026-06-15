@@ -11,6 +11,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -140,6 +141,20 @@ func (telemetryIngestionService) Ingest(
 	}, nil
 }
 
+type authService struct{}
+
+func (authService) Register(context.Context, auth.RegisterRequest) (auth.AuthResponse, error) {
+	return auth.AuthResponse{AccessToken: "jwt"}, nil
+}
+
+func (authService) Login(context.Context, auth.LoginRequest) (auth.AuthResponse, error) {
+	return auth.AuthResponse{AccessToken: "jwt"}, nil
+}
+
+func (authService) CurrentUser(context.Context, string) (auth.User, error) {
+	return auth.User{ID: testID, Email: "user@example.com"}, nil
+}
+
 func TestRegisterRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	vehicleHandler := vehicle.NewHandler(vehicleService{}, logger)
@@ -155,6 +170,7 @@ func TestRegisterRoutes(t *testing.T) {
 		telemetryIngestionService{},
 		logger,
 	)
+	authHandler := auth.NewHandler(authService{}, logger)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -166,6 +182,7 @@ func TestRegisterRoutes(t *testing.T) {
 		statusHandler,
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
+		authHandler,
 	)
 
 	routes := []struct {
@@ -190,6 +207,18 @@ func TestRegisterRoutes(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/api/v1/devices/esp32-demo-001/telemetry",
 		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/auth/register",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/auth/login",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/auth/me",
+		},
 	}
 
 	for _, route := range routes {
@@ -205,13 +234,32 @@ func TestRegisterRoutes(t *testing.T) {
 					"fuel_level":63.5
 				}`)
 			}
+			if route.path == "/api/v1/auth/register" {
+				body = strings.NewReader(`{
+					"email":"user@example.com",
+					"password":"StrongPassword123!",
+					"first_name":"Viktor"
+				}`)
+			}
+			if route.path == "/api/v1/auth/login" {
+				body = strings.NewReader(`{
+					"email":"user@example.com",
+					"password":"StrongPassword123!"
+				}`)
+			}
 			request := httptest.NewRequest(route.method, route.path, body)
+			if route.path == "/api/v1/auth/me" {
+				request.Header.Set("Authorization", "Bearer jwt")
+			}
 			recorder := httptest.NewRecorder()
 
 			mux.ServeHTTP(recorder, request)
 
 			wantStatus := http.StatusOK
 			if route.path == "/api/v1/devices/esp32-demo-001/telemetry" {
+				wantStatus = http.StatusCreated
+			}
+			if route.path == "/api/v1/auth/register" {
 				wantStatus = http.StatusCreated
 			}
 			if recorder.Code != wantStatus {

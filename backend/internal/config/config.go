@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"time"
 )
 
 const (
@@ -23,6 +24,8 @@ const (
 	defaultMQTTBrokerPort   = 1883
 	defaultMQTTClientID     = "autonexis-backend"
 	defaultMQTTTopic        = "autonexis/devices/+/telemetry"
+	defaultJWTSecret        = "local-development-autonexis-change-me"
+	defaultJWTAccessTTL     = time.Hour
 )
 
 type Config struct {
@@ -30,6 +33,7 @@ type Config struct {
 	HTTP     HTTPConfig
 	Database DatabaseConfig
 	MQTT     MQTTConfig
+	JWT      JWTConfig
 }
 
 type HTTPConfig struct {
@@ -56,6 +60,11 @@ type MQTTConfig struct {
 	BrokerPort     int
 	ClientID       string
 	TelemetryTopic string
+}
+
+type JWTConfig struct {
+	Secret         string
+	AccessTokenTTL time.Duration
 }
 
 func (c MQTTConfig) BrokerURL() string {
@@ -98,6 +107,11 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	jwtAccessTTL, err := envDuration("JWT_ACCESS_TOKEN_TTL", defaultJWTAccessTTL)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		AppEnv: envOrDefault("APP_ENV", defaultAppEnv),
 		HTTP: HTTPConfig{
@@ -118,6 +132,10 @@ func Load() (Config, error) {
 			BrokerPort:     mqttBrokerPort,
 			ClientID:       envOrDefault("MQTT_CLIENT_ID", defaultMQTTClientID),
 			TelemetryTopic: envOrDefault("MQTT_TELEMETRY_TOPIC", defaultMQTTTopic),
+		},
+		JWT: JWTConfig{
+			Secret:         envOrDefault("JWT_SECRET", defaultJWTSecret),
+			AccessTokenTTL: jwtAccessTTL,
 		},
 	}
 
@@ -143,6 +161,12 @@ func Load() (Config, error) {
 		if cfg.MQTT.TelemetryTopic == "" {
 			return Config{}, fmt.Errorf("MQTT_TELEMETRY_TOPIC must not be empty")
 		}
+	}
+	if cfg.JWT.Secret == "" {
+		return Config{}, fmt.Errorf("JWT_SECRET must not be empty")
+	}
+	if cfg.JWT.AccessTokenTTL <= 0 {
+		return Config{}, fmt.Errorf("JWT_ACCESS_TOKEN_TTL must be positive")
 	}
 
 	return cfg, nil
@@ -179,6 +203,20 @@ func envBool(key string, fallback bool) (bool, error) {
 	parsed, err := strconv.ParseBool(value)
 	if err != nil {
 		return false, fmt.Errorf("%s must be true or false", key)
+	}
+
+	return parsed, nil
+}
+
+func envDuration(key string, fallback time.Duration) (time.Duration, error) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+
+	parsed, err := time.ParseDuration(value)
+	if err != nil || parsed <= 0 {
+		return 0, fmt.Errorf("%s must be a positive duration", key)
 	}
 
 	return parsed, nil

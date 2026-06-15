@@ -12,6 +12,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/database"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
@@ -102,6 +103,13 @@ func main() {
 		telemetryIngestionService,
 		log,
 	)
+	authRepository := auth.NewPostgresRepository(db)
+	authService := auth.NewService(
+		authRepository,
+		auth.BcryptHasher{},
+		auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.AccessTokenTTL),
+	)
+	authHandler := auth.NewHandler(authService, log)
 
 	signalCtx, stop := signal.NotifyContext(
 		context.Background(),
@@ -137,6 +145,7 @@ func main() {
 		statusHandler,
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
+		authHandler,
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)

@@ -12,9 +12,10 @@ The current implementation provides:
 - read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status;
 - explicit threshold evaluation that can create active alerts;
 - REST telemetry ingestion for simulating IoT input;
-- optional MQTT telemetry consumption through the same ingestion service.
+- optional MQTT telemetry consumption through the same ingestion service;
+- email/password authentication foundation with JWT access tokens.
 
-Authentication, general CRUD operations, and other business functions are intentionally not implemented yet.
+Google OAuth, refresh tokens/logout, user profile editing, role management, protected vehicle-specific access, general CRUD operations, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -44,8 +45,10 @@ The backend reads configuration directly from process environment variables. It 
 | `MQTT_BROKER_PORT` | `1883` | MQTT broker TCP port |
 | `MQTT_CLIENT_ID` | `autonexis-backend` | Unique MQTT client identifier |
 | `MQTT_TELEMETRY_TOPIC` | `autonexis/devices/+/telemetry` | MQTT telemetry subscription filter |
+| `JWT_SECRET` | `local-development-autonexis-change-me` | Secret used to sign JWT access tokens |
+| `JWT_ACCESS_TOKEN_TTL` | `1h` | Access token lifetime as a Go duration |
 
-The default password is intended only for local development. Set secure credentials in non-local environments.
+The default database password and JWT secret are intended only for local development. Change `JWT_SECRET` outside local development.
 
 ## Start Docker services
 
@@ -253,6 +256,80 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/vehicles/{vehicle_id}/status` | Get the combined current vehicle status |
 | `POST` | `/api/v1/vehicles/{vehicle_id}/alerts/evaluate` | Evaluate latest telemetry and create missing active alerts |
 | `POST` | `/api/v1/devices/{device_uid}/telemetry` | Save device telemetry and evaluate alerts |
+| `POST` | `/api/v1/auth/register` | Register a user with the `vehicle_owner` role |
+| `POST` | `/api/v1/auth/login` | Login with email and password |
+| `GET` | `/api/v1/auth/me` | Return the current user from a Bearer token |
+
+### Authentication
+
+Registration always assigns the `vehicle_owner` role from the `roles` table. The client cannot choose `administrator` or `technical_specialist` during registration. Existing telemetry, status, device, vehicle, and alert endpoints remain public in this step; only `/api/v1/auth/me` requires a Bearer token.
+
+Register:
+
+```powershell
+$registerBody = @{
+  email = "user@example.com"
+  password = "StrongPassword123!"
+  first_name = "Viktor"
+  last_name = "Novomlynskyi"
+} | ConvertTo-Json
+
+$registerResponse = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/auth/register" `
+  -ContentType "application/json" `
+  -Body $registerBody
+
+$registerResponse
+```
+
+Login:
+
+```powershell
+$loginBody = @{
+  email = "user@example.com"
+  password = "StrongPassword123!"
+} | ConvertTo-Json
+
+$loginResponse = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/auth/login" `
+  -ContentType "application/json" `
+  -Body $loginBody
+
+$token = $loginResponse.access_token
+```
+
+Get current user:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/auth/me" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Example auth response:
+
+```json
+{
+  "user": {
+    "id": "generated-user-uuid",
+    "role_id": "00000000-0000-0000-0000-000000000001",
+    "role": "vehicle_owner",
+    "email": "user@example.com",
+    "full_name": "Viktor Novomlynskyi",
+    "is_active": true,
+    "created_at": "2026-06-16T10:00:00Z",
+    "updated_at": "2026-06-16T10:00:00Z"
+  },
+  "access_token": "jwt-access-token",
+  "token_type": "Bearer",
+  "expires_at": 1781607600
+}
+```
+
+Duplicate registration returns `409`. Invalid login returns `401` without revealing whether the email or password was wrong. Missing, invalid, or expired Bearer tokens for `/api/v1/auth/me` return `401`. Password hashes are never returned in API responses.
 
 List vehicles:
 
@@ -561,4 +638,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry ingestion and validation, alert validation, current-status aggregation, and threshold evaluation.
+The current tests cover configuration, liveness, readiness, API routing, authentication helpers and handlers, vehicle/device handlers, telemetry ingestion and validation, alert validation, current-status aggregation, MQTT topic/payload handling, and threshold evaluation.
