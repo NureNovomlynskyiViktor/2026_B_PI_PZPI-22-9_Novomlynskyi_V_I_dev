@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,7 @@ const (
 	defaultMQTTTopic        = "autonexis/devices/+/telemetry"
 	defaultJWTSecret        = "local-development-autonexis-change-me"
 	defaultJWTAccessTTL     = time.Hour
+	defaultCORSOrigins      = "http://localhost:5173"
 )
 
 type Config struct {
@@ -34,6 +36,7 @@ type Config struct {
 	Database DatabaseConfig
 	MQTT     MQTTConfig
 	JWT      JWTConfig
+	CORS     CORSConfig
 }
 
 type HTTPConfig struct {
@@ -65,6 +68,10 @@ type MQTTConfig struct {
 type JWTConfig struct {
 	Secret         string
 	AccessTokenTTL time.Duration
+}
+
+type CORSConfig struct {
+	AllowedOrigins []string
 }
 
 func (c MQTTConfig) BrokerURL() string {
@@ -137,6 +144,9 @@ func Load() (Config, error) {
 			Secret:         envOrDefault("JWT_SECRET", defaultJWTSecret),
 			AccessTokenTTL: jwtAccessTTL,
 		},
+		CORS: CORSConfig{
+			AllowedOrigins: envList("CORS_ALLOWED_ORIGINS", defaultCORSOrigins),
+		},
 	}
 
 	if cfg.HTTP.Host == "" {
@@ -167,6 +177,9 @@ func Load() (Config, error) {
 	}
 	if cfg.JWT.AccessTokenTTL <= 0 {
 		return Config{}, fmt.Errorf("JWT_ACCESS_TOKEN_TTL must be positive")
+	}
+	if len(cfg.CORS.AllowedOrigins) == 0 {
+		return Config{}, fmt.Errorf("CORS_ALLOWED_ORIGINS must contain at least one origin")
 	}
 
 	return cfg, nil
@@ -220,4 +233,18 @@ func envDuration(key string, fallback time.Duration) (time.Duration, error) {
 	}
 
 	return parsed, nil
+}
+
+func envList(key, fallback string) []string {
+	value := envOrDefault(key, fallback)
+	parts := strings.Split(value, ",")
+	items := make([]string, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item != "" {
+			items = append(items, item)
+		}
+	}
+
+	return items
 }

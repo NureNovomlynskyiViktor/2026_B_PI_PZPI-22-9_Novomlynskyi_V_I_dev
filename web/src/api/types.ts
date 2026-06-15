@@ -1,0 +1,100 @@
+export type User = {
+  id: string;
+  role_id: string;
+  role: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AuthResponse = {
+  user: User;
+  access_token: string;
+  token_type: 'Bearer';
+  expires_at: number;
+};
+
+export type Vehicle = {
+  id: string;
+  owner_id: string;
+  vin: string | null;
+  brand: string;
+  model: string;
+  year: number | null;
+  license_plate: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Device = {
+  id: string;
+  vehicle_id: string;
+  device_uid: string;
+  name: string | null;
+  status: string;
+  last_seen_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TelemetryRecord = {
+  id: number;
+  vehicle_id: string;
+  device_id: string;
+  measured_at: string;
+  received_at: string;
+  engine_temperature: number;
+  battery_voltage: number;
+  vibration_level: number;
+  rpm: number;
+  speed: number;
+  fuel_level: number;
+};
+
+export type Alert = {
+  id: string;
+  vehicle_id: string;
+  telemetry_record_id: number | null;
+  type: string;
+  severity: string;
+  status: string;
+  message: string;
+  recommendation: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+export type VehicleStatus = {
+  vehicle: Vehicle;
+  device: Device | null;
+  latest_telemetry: TelemetryRecord | null;
+  active_alerts: Alert[];
+  overall_status: 'normal' | 'warning' | 'critical' | string;
+};
+
+export type RegisterRequest = {
+  email: string;
+  password: string;
+  first_name: string;
+  last_name: string;
+};
+
+export type LoginRequest = {
+  email: string;
+  password: string;
+};
+
+export type CreateVehicleRequest = {
+  vin: string;
+  brand: string;
+  model: string;
+  year: number;
+  license_plate: string;
+};
+
+export type CreateDeviceRequest = {
+  device_uid: string;
+  name: string;
+};

@@ -22,6 +22,7 @@ func TestLoadFromEnvironment(t *testing.T) {
 	t.Setenv("MQTT_TELEMETRY_TOPIC", "autonexis/devices/+/telemetry")
 	t.Setenv("JWT_SECRET", "test-secret")
 	t.Setenv("JWT_ACCESS_TOKEN_TTL", "30m")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 
 	cfg, err := Load()
 	if err != nil {
@@ -62,6 +63,12 @@ func TestLoadFromEnvironment(t *testing.T) {
 	if cfg.JWT.AccessTokenTTL.String() != "30m0s" {
 		t.Fatalf("unexpected JWT access token TTL: %s", cfg.JWT.AccessTokenTTL)
 	}
+	if len(cfg.CORS.AllowedOrigins) != 2 {
+		t.Fatalf("expected two CORS origins, got %+v", cfg.CORS.AllowedOrigins)
+	}
+	if cfg.CORS.AllowedOrigins[0] != "http://localhost:5173" {
+		t.Fatalf("unexpected CORS origins: %+v", cfg.CORS.AllowedOrigins)
+	}
 }
 
 func TestLoadRejectsInvalidPort(t *testing.T) {
@@ -100,5 +107,13 @@ func TestLoadRejectsInvalidJWTAccessTokenTTL(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected an error for invalid JWT_ACCESS_TOKEN_TTL")
+	}
+}
+
+func TestLoadRejectsEmptyCORSOrigins(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", " , ")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for empty CORS origins")
 	}
 }

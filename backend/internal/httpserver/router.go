@@ -9,6 +9,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
@@ -42,6 +43,7 @@ func NewRouter(
 	ownerVehicleHandler *ownervehicle.Handler,
 	ownerDeviceHandler *ownerdevice.Handler,
 	authService auth.Service,
+	corsConfig config.CORSConfig,
 	logger *slog.Logger,
 ) http.Handler {
 	mux := http.NewServeMux()
@@ -63,7 +65,7 @@ func NewRouter(
 		logger,
 	)
 
-	return requestLogger(mux, logger)
+	return requestLogger(withCORS(mux, corsConfig), logger)
 }
 
 func requestLogger(next http.Handler, logger *slog.Logger) http.Handler {

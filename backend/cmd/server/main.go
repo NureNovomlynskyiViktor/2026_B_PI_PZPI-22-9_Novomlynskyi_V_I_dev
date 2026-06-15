@@ -161,6 +161,7 @@ func main() {
 		ownerVehicleHandler,
 		ownerDeviceHandler,
 		authService,
+		cfg.CORS,
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)

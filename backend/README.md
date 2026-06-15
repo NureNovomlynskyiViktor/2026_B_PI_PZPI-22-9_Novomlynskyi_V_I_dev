@@ -48,6 +48,7 @@ The backend reads configuration directly from process environment variables. It 
 | `MQTT_TELEMETRY_TOPIC` | `autonexis/devices/+/telemetry` | MQTT telemetry subscription filter |
 | `JWT_SECRET` | `local-development-autonexis-change-me` | Secret used to sign JWT access tokens |
 | `JWT_ACCESS_TOKEN_TTL` | `1h` | Access token lifetime as a Go duration |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
 
 The default database password and JWT secret are intended only for local development. Change `JWT_SECRET` outside local development.
 

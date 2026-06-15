@@ -1,0 +1,124 @@
+import type {
+  AuthResponse,
+  CreateDeviceRequest,
+  CreateVehicleRequest,
+  Device,
+  LoginRequest,
+  RegisterRequest,
+  User,
+  Vehicle,
+  VehicleStatus,
+} from './types';
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? 'http://localhost:8080';
+
+type ApiErrorBody = {
+  error?: string;
+};
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string,
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  if (options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const body = (await response.json()) as ApiErrorBody;
+      if (body.error) {
+        message = body.error;
+      }
+    } catch {
+      // Keep the status-based fallback.
+    }
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as T;
+}
+
+export const api = {
+  register(request: RegisterRequest): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  },
+
+  login(request: LoginRequest): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  },
+
+  me(token: string): Promise<User> {
+    return apiRequest<User>('/api/v1/auth/me', {}, token);
+  },
+
+  listVehicles(token: string): Promise<Vehicle[]> {
+    return apiRequest<Vehicle[]>('/api/v1/me/vehicles', {}, token);
+  },
+
+  createVehicle(token: string, request: CreateVehicleRequest): Promise<Vehicle> {
+    return apiRequest<Vehicle>(
+      '/api/v1/me/vehicles',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
+  },
+
+  getVehicleStatus(token: string, vehicleID: string): Promise<VehicleStatus> {
+    return apiRequest<VehicleStatus>(
+      `/api/v1/me/vehicles/${vehicleID}/status`,
+      {},
+      token,
+    );
+  },
+
+  listVehicleDevices(token: string, vehicleID: string): Promise<Device[]> {
+    return apiRequest<Device[]>(
+      `/api/v1/me/vehicles/${vehicleID}/devices`,
+      {},
+      token,
+    );
+  },
+
+  listDevices(token: string): Promise<Device[]> {
+    return apiRequest<Device[]>('/api/v1/me/devices', {}, token);
+  },
+
+  createDevice(
+    token: string,
+    vehicleID: string,
+    request: CreateDeviceRequest,
+  ): Promise<Device> {
+    return apiRequest<Device>(
+      `/api/v1/me/vehicles/${vehicleID}/devices`,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
+  },
+};
