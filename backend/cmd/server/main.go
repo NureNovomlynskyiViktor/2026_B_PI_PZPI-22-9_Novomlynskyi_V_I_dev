@@ -18,6 +18,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/mqttconsumer"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -102,6 +103,31 @@ func main() {
 		log,
 	)
 
+	signalCtx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	var mqttTelemetryConsumer *mqttconsumer.Consumer
+	if cfg.MQTT.Enabled {
+		mqttTelemetryConsumer, err = mqttconsumer.New(
+			cfg.MQTT,
+			telemetryIngestionService,
+			log,
+		)
+		if err != nil {
+			log.Error("failed to configure MQTT consumer", "error", err)
+			os.Exit(1)
+		}
+		if err := mqttTelemetryConsumer.Start(signalCtx); err != nil {
+			log.Error("failed to start MQTT consumer", "error", err)
+			mqttTelemetryConsumer.Close()
+			os.Exit(1)
+		}
+	}
+
 	router := httpserver.NewRouter(
 		healthHandler,
 		vehicleHandler,
@@ -114,13 +140,6 @@ func main() {
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)
-
-	signalCtx, stop := signal.NotifyContext(
-		context.Background(),
-		os.Interrupt,
-		syscall.SIGTERM,
-	)
-	defer stop()
 
 	serverErrors := make(chan error, 1)
 	go func() {
@@ -139,6 +158,10 @@ func main() {
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("HTTP server stopped unexpectedly", "error", err)
 		}
+	}
+
+	if mqttTelemetryConsumer != nil {
+		mqttTelemetryConsumer.Close()
 	}
 
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)

@@ -18,12 +18,18 @@ const (
 	defaultPostgresUser     = "vehicle_monitoring"
 	defaultPostgresPassword = "change_me"
 	defaultPostgresSSLMode  = "disable"
+	defaultMQTTEnabled      = false
+	defaultMQTTBrokerHost   = "localhost"
+	defaultMQTTBrokerPort   = 1883
+	defaultMQTTClientID     = "autonexis-backend"
+	defaultMQTTTopic        = "autonexis/devices/+/telemetry"
 )
 
 type Config struct {
 	AppEnv   string
 	HTTP     HTTPConfig
 	Database DatabaseConfig
+	MQTT     MQTTConfig
 }
 
 type HTTPConfig struct {
@@ -42,6 +48,18 @@ type DatabaseConfig struct {
 	User     string
 	Password string
 	SSLMode  string
+}
+
+type MQTTConfig struct {
+	Enabled        bool
+	BrokerHost     string
+	BrokerPort     int
+	ClientID       string
+	TelemetryTopic string
+}
+
+func (c MQTTConfig) BrokerURL() string {
+	return "tcp://" + net.JoinHostPort(c.BrokerHost, strconv.Itoa(c.BrokerPort))
 }
 
 func (c DatabaseConfig) DSN() string {
@@ -70,6 +88,16 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	mqttEnabled, err := envBool("MQTT_ENABLED", defaultMQTTEnabled)
+	if err != nil {
+		return Config{}, err
+	}
+
+	mqttBrokerPort, err := envPort("MQTT_BROKER_PORT", defaultMQTTBrokerPort)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		AppEnv: envOrDefault("APP_ENV", defaultAppEnv),
 		HTTP: HTTPConfig{
@@ -84,6 +112,13 @@ func Load() (Config, error) {
 			Password: envOrDefault("POSTGRES_PASSWORD", defaultPostgresPassword),
 			SSLMode:  envOrDefault("POSTGRES_SSLMODE", defaultPostgresSSLMode),
 		},
+		MQTT: MQTTConfig{
+			Enabled:        mqttEnabled,
+			BrokerHost:     envOrDefault("MQTT_BROKER_HOST", defaultMQTTBrokerHost),
+			BrokerPort:     mqttBrokerPort,
+			ClientID:       envOrDefault("MQTT_CLIENT_ID", defaultMQTTClientID),
+			TelemetryTopic: envOrDefault("MQTT_TELEMETRY_TOPIC", defaultMQTTTopic),
+		},
 	}
 
 	if cfg.HTTP.Host == "" {
@@ -97,6 +132,17 @@ func Load() (Config, error) {
 	}
 	if cfg.Database.User == "" {
 		return Config{}, fmt.Errorf("POSTGRES_USER must not be empty")
+	}
+	if cfg.MQTT.Enabled {
+		if cfg.MQTT.BrokerHost == "" {
+			return Config{}, fmt.Errorf("MQTT_BROKER_HOST must not be empty")
+		}
+		if cfg.MQTT.ClientID == "" {
+			return Config{}, fmt.Errorf("MQTT_CLIENT_ID must not be empty")
+		}
+		if cfg.MQTT.TelemetryTopic == "" {
+			return Config{}, fmt.Errorf("MQTT_TELEMETRY_TOPIC must not be empty")
+		}
 	}
 
 	return cfg, nil
@@ -122,4 +168,18 @@ func envPort(key string, fallback int) (int, error) {
 	}
 
 	return port, nil
+}
+
+func envBool(key string, fallback bool) (bool, error) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("%s must be true or false", key)
+	}
+
+	return parsed, nil
 }

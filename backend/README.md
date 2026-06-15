@@ -11,9 +11,10 @@ The current implementation provides:
 - liveness and readiness endpoints;
 - read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status;
 - explicit threshold evaluation that can create active alerts;
-- REST telemetry ingestion for simulating future IoT/MQTT input.
+- REST telemetry ingestion for simulating IoT input;
+- optional MQTT telemetry consumption through the same ingestion service.
 
-Authentication, general CRUD operations, MQTT consumption, and other business functions are intentionally not implemented yet.
+Authentication, general CRUD operations, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -38,15 +39,20 @@ The backend reads configuration directly from process environment variables. It 
 | `POSTGRES_USER` | `vehicle_monitoring` | Database user |
 | `POSTGRES_PASSWORD` | `change_me` | Database password for local development |
 | `POSTGRES_SSLMODE` | `disable` | PostgreSQL SSL mode |
+| `MQTT_ENABLED` | `false` | Enables the MQTT telemetry consumer |
+| `MQTT_BROKER_HOST` | `localhost` | MQTT broker host used by the Go backend |
+| `MQTT_BROKER_PORT` | `1883` | MQTT broker TCP port |
+| `MQTT_CLIENT_ID` | `autonexis-backend` | Unique MQTT client identifier |
+| `MQTT_TELEMETRY_TOPIC` | `autonexis/devices/+/telemetry` | MQTT telemetry subscription filter |
 
 The default password is intended only for local development. Set secure credentials in non-local environments.
 
-## Start PostgreSQL
+## Start Docker services
 
-From the repository root, start the existing PostgreSQL service:
+From the repository root, start PostgreSQL and Mosquitto:
 
 ```powershell
-docker-compose --env-file .env.example up -d postgres
+docker-compose --env-file .env.example up -d postgres mosquitto
 ```
 
 The Compose configuration publishes PostgreSQL on `localhost:5432`. The backend's local defaults match the database name, user, and password from `.env.example`.
@@ -103,6 +109,78 @@ go run ./cmd/server
 ```
 
 Stop the process with `Ctrl+C`. The server will stop accepting new requests and wait briefly for active requests to complete.
+
+## MQTT telemetry consumer
+
+The MQTT consumer is disabled by default, so HTTP development does not depend on broker availability. To enable it for a backend running locally on Windows:
+
+```powershell
+$env:MQTT_ENABLED = "true"
+$env:MQTT_BROKER_HOST = "localhost"
+$env:MQTT_BROKER_PORT = "1883"
+$env:MQTT_CLIENT_ID = "autonexis-backend-local"
+$env:MQTT_TELEMETRY_TOPIC = "autonexis/devices/+/telemetry"
+go run ./cmd/server
+```
+
+The consumer subscribes to:
+
+```text
+autonexis/devices/+/telemetry
+```
+
+The `+` segment is interpreted as `device_uid`. For example:
+
+```text
+autonexis/devices/esp32-demo-001/telemetry
+```
+
+Payload:
+
+```json
+{
+  "measured_at": "2026-06-15T14:30:00+03:00",
+  "engine_temperature": 98.2,
+  "battery_voltage": 13.5,
+  "vibration_level": 2.3,
+  "rpm": 2700,
+  "speed": 75,
+  "fuel_level": 62.1
+}
+```
+
+Publish the message through the existing Mosquitto container. Passing the JSON through standard input avoids PowerShell quote conversion:
+
+```powershell
+$mqttPayload = @{
+  measured_at = "2026-06-15T14:30:00+03:00"
+  engine_temperature = 98.2
+  battery_voltage = 13.5
+  vibration_level = 2.3
+  rpm = 2700
+  speed = 75
+  fuel_level = 62.1
+} | ConvertTo-Json -Compress
+
+$mqttPayload | docker exec -i vehicle-monitoring-mosquitto mosquitto_pub `
+  -h localhost `
+  -p 1883 `
+  -q 1 `
+  -t "autonexis/devices/esp32-demo-001/telemetry" `
+  -s
+```
+
+The backend logs the device UID, inserted telemetry ID, created-alert count, and overall result. Invalid topics or payloads are logged and skipped without stopping the backend.
+
+Verify ingestion:
+
+```powershell
+$vehicleId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/latest"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
+```
+
+When the backend runs in another Docker container on the Compose network, use `MQTT_BROKER_HOST=mosquitto`. A locally launched backend should use `localhost` because Mosquitto publishes port `1883` to Windows.
 
 ## Health endpoints
 

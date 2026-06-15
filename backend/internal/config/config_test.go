@@ -15,6 +15,11 @@ func TestLoadFromEnvironment(t *testing.T) {
 	t.Setenv("POSTGRES_USER", "autonexis")
 	t.Setenv("POSTGRES_PASSWORD", "secret")
 	t.Setenv("POSTGRES_SSLMODE", "require")
+	t.Setenv("MQTT_ENABLED", "true")
+	t.Setenv("MQTT_BROKER_HOST", "mosquitto")
+	t.Setenv("MQTT_BROKER_PORT", "1884")
+	t.Setenv("MQTT_CLIENT_ID", "autonexis-test")
+	t.Setenv("MQTT_TELEMETRY_TOPIC", "autonexis/devices/+/telemetry")
 
 	cfg, err := Load()
 	if err != nil {
@@ -40,6 +45,15 @@ func TestLoadFromEnvironment(t *testing.T) {
 	if !strings.Contains(cfg.Database.DSN(), "sslmode=require") {
 		t.Fatalf("expected SSL mode in DSN, got %s", cfg.Database.DSN())
 	}
+	if !cfg.MQTT.Enabled {
+		t.Fatal("expected MQTT to be enabled")
+	}
+	if cfg.MQTT.BrokerURL() != "tcp://mosquitto:1884" {
+		t.Fatalf("unexpected MQTT broker URL: %s", cfg.MQTT.BrokerURL())
+	}
+	if cfg.MQTT.ClientID != "autonexis-test" {
+		t.Fatalf("unexpected MQTT client ID: %s", cfg.MQTT.ClientID)
+	}
 }
 
 func TestLoadRejectsInvalidPort(t *testing.T) {
@@ -47,5 +61,28 @@ func TestLoadRejectsInvalidPort(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected an error for invalid HTTP_PORT")
+	}
+}
+
+func TestLoadDefaultsMQTTToDisabled(t *testing.T) {
+	t.Setenv("MQTT_ENABLED", "false")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned an error: %v", err)
+	}
+	if cfg.MQTT.Enabled {
+		t.Fatal("expected MQTT to be disabled by default")
+	}
+	if cfg.MQTT.TelemetryTopic != defaultMQTTTopic {
+		t.Fatalf("unexpected default MQTT topic: %s", cfg.MQTT.TelemetryTopic)
+	}
+}
+
+func TestLoadRejectsInvalidMQTTEnabled(t *testing.T) {
+	t.Setenv("MQTT_ENABLED", "sometimes")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for invalid MQTT_ENABLED")
 	}
 }
