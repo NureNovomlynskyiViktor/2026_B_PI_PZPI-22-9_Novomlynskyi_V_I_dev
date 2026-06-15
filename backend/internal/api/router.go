@@ -8,6 +8,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -19,6 +20,7 @@ func RegisterRoutes(
 	alertHandler *alert.Handler,
 	statusHandler *vehiclestatus.Handler,
 	alertEvaluationHandler *alertevaluation.Handler,
+	telemetryIngestionHandler *telemetryingestion.Handler,
 ) {
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)
@@ -48,5 +50,9 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"POST /api/v1/vehicles/{vehicle_id}/alerts/evaluate",
 		alertEvaluationHandler.Evaluate,
+	)
+	mux.HandleFunc(
+		"POST /api/v1/devices/{device_uid}/telemetry",
+		telemetryIngestionHandler.Ingest,
 	)
 }

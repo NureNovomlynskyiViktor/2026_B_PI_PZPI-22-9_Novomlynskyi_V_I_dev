@@ -1,5 +1,9 @@
 package identifier
 
+import "regexp"
+
+var deviceUIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
+
 func IsUUID(value string) bool {
 	if len(value) != 36 {
 		return false
@@ -19,6 +23,10 @@ func IsUUID(value string) bool {
 	}
 
 	return true
+}
+
+func IsDeviceUID(value string) bool {
+	return deviceUIDPattern.MatchString(value)
 }
 
 func isHex(character rune) bool {

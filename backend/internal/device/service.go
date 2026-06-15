@@ -9,6 +9,7 @@ import (
 type Service interface {
 	List(ctx context.Context) ([]Device, error)
 	GetByID(ctx context.Context, id string) (Device, error)
+	GetByUID(ctx context.Context, deviceUID string) (Device, error)
 	GetByVehicleID(ctx context.Context, vehicleID string) (Device, error)
 }
 
@@ -30,6 +31,17 @@ func (s *service) GetByID(ctx context.Context, id string) (Device, error) {
 	}
 
 	return s.repository.GetByID(ctx, id)
+}
+
+func (s *service) GetByUID(
+	ctx context.Context,
+	deviceUID string,
+) (Device, error) {
+	if !identifier.IsDeviceUID(deviceUID) {
+		return Device{}, ErrNotFound
+	}
+
+	return s.repository.GetByUID(ctx, deviceUID)
 }
 
 func (s *service) GetByVehicleID(

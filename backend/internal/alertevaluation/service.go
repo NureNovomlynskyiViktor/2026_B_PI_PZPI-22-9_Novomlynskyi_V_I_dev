@@ -39,6 +39,7 @@ type AlertWriter interface {
 
 type Service interface {
 	Evaluate(ctx context.Context, vehicleID string) (Result, error)
+	EvaluateRecord(ctx context.Context, record telemetry.Record) (Result, error)
 }
 
 type service struct {
@@ -81,13 +82,20 @@ func (s *service) Evaluate(ctx context.Context, vehicleID string) (Result, error
 		return Result{}, err
 	}
 
-	settings, err := s.thresholds.ListByVehicle(ctx, vehicleID)
+	return s.EvaluateRecord(ctx, record)
+}
+
+func (s *service) EvaluateRecord(
+	ctx context.Context,
+	record telemetry.Record,
+) (Result, error) {
+	settings, err := s.thresholds.ListByVehicle(ctx, record.VehicleID)
 	if err != nil {
 		return Result{}, err
 	}
 
 	result := Result{
-		VehicleID:         vehicleID,
+		VehicleID:         record.VehicleID,
 		TelemetryRecordID: record.ID,
 		EvaluatedRules:    len(settings),
 		CreatedAlerts:     make([]alert.Alert, 0),
@@ -111,7 +119,7 @@ func (s *service) Evaluate(ctx context.Context, vehicleID string) (Result, error
 		item, created, err := s.alerts.CreateOrGetActive(
 			ctx,
 			alert.NewAlert{
-				VehicleID:         vehicleID,
+				VehicleID:         record.VehicleID,
 				TelemetryRecordID: record.ID,
 				Type:              setting.Parameter,
 				Severity:          severity,

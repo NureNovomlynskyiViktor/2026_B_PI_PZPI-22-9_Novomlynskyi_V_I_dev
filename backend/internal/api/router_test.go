@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
@@ -13,6 +14,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -36,6 +38,10 @@ func (deviceService) List(context.Context) ([]device.Device, error) {
 
 func (deviceService) GetByID(context.Context, string) (device.Device, error) {
 	return device.Device{ID: testID}, nil
+}
+
+func (deviceService) GetByUID(context.Context, string) (device.Device, error) {
+	return device.Device{ID: testID, VehicleID: testID}, nil
 }
 
 func (deviceService) GetByVehicleID(context.Context, string) (device.Device, error) {
@@ -107,6 +113,33 @@ func (alertEvaluationService) Evaluate(
 	}, nil
 }
 
+func (alertEvaluationService) EvaluateRecord(
+	context.Context,
+	telemetry.Record,
+) (alertevaluation.Result, error) {
+	return alertevaluation.Result{
+		VehicleID:      testID,
+		CreatedAlerts:  []alert.Alert{},
+		ExistingAlerts: []alert.Alert{},
+		OverallResult:  "normal",
+	}, nil
+}
+
+type telemetryIngestionService struct{}
+
+func (telemetryIngestionService) Ingest(
+	context.Context,
+	string,
+	telemetryingestion.Input,
+) (telemetryingestion.Result, error) {
+	return telemetryingestion.Result{
+		Telemetry:      telemetry.Record{ID: 1},
+		CreatedAlerts:  []alert.Alert{},
+		ExistingAlerts: []alert.Alert{},
+		OverallResult:  "normal",
+	}, nil
+}
+
 func TestRegisterRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	vehicleHandler := vehicle.NewHandler(vehicleService{}, logger)
@@ -116,6 +149,10 @@ func TestRegisterRoutes(t *testing.T) {
 	statusHandler := vehiclestatus.NewHandler(statusService{}, logger)
 	alertEvaluationHandler := alertevaluation.NewHandler(
 		alertEvaluationService{},
+		logger,
+	)
+	telemetryIngestionHandler := telemetryingestion.NewHandler(
+		telemetryIngestionService{},
 		logger,
 	)
 
@@ -128,6 +165,7 @@ func TestRegisterRoutes(t *testing.T) {
 		alertHandler,
 		statusHandler,
 		alertEvaluationHandler,
+		telemetryIngestionHandler,
 	)
 
 	routes := []struct {
@@ -148,17 +186,36 @@ func TestRegisterRoutes(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/api/v1/vehicles/" + testID + "/alerts/evaluate",
 		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/devices/esp32-demo-001/telemetry",
+		},
 	}
 
 	for _, route := range routes {
 		t.Run(route.method+" "+route.path, func(t *testing.T) {
-			request := httptest.NewRequest(route.method, route.path, nil)
+			var body io.Reader
+			if route.path == "/api/v1/devices/esp32-demo-001/telemetry" {
+				body = strings.NewReader(`{
+					"engine_temperature":96.5,
+					"battery_voltage":13.6,
+					"vibration_level":2.1,
+					"rpm":2600,
+					"speed":72,
+					"fuel_level":63.5
+				}`)
+			}
+			request := httptest.NewRequest(route.method, route.path, body)
 			recorder := httptest.NewRecorder()
 
 			mux.ServeHTTP(recorder, request)
 
-			if recorder.Code != http.StatusOK {
-				t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
+			wantStatus := http.StatusOK
+			if route.path == "/api/v1/devices/esp32-demo-001/telemetry" {
+				wantStatus = http.StatusCreated
+			}
+			if recorder.Code != wantStatus {
+				t.Fatalf("expected status %d, got %d", wantStatus, recorder.Code)
 			}
 		})
 	}

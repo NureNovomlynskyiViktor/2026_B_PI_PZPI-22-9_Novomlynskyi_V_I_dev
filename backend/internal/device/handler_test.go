@@ -25,6 +25,10 @@ func (s stubService) GetByID(context.Context, string) (Device, error) {
 	return s.device, s.err
 }
 
+func (s stubService) GetByUID(context.Context, string) (Device, error) {
+	return s.device, s.err
+}
+
 func (s stubService) GetByVehicleID(context.Context, string) (Device, error) {
 	return s.device, s.err
 }

@@ -10,9 +10,10 @@ The current implementation provides:
 - graceful HTTP server startup and shutdown;
 - liveness and readiness endpoints;
 - read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status;
-- explicit threshold evaluation that can create active alerts.
+- explicit threshold evaluation that can create active alerts;
+- REST telemetry ingestion for simulating future IoT/MQTT input.
 
-Authentication, general CRUD operations, MQTT consumption, telemetry ingestion, and other business functions are intentionally not implemented yet.
+Authentication, general CRUD operations, MQTT consumption, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -173,6 +174,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/alerts/{id}` | Get one alert by UUID |
 | `GET` | `/api/v1/vehicles/{vehicle_id}/status` | Get the combined current vehicle status |
 | `POST` | `/api/v1/vehicles/{vehicle_id}/alerts/evaluate` | Evaluate latest telemetry and create missing active alerts |
+| `POST` | `/api/v1/devices/{device_uid}/telemetry` | Save device telemetry and evaluate alerts |
 
 List vehicles:
 
@@ -378,6 +380,99 @@ The current database schema has no `is_active` column in `threshold_settings`, s
 
 An equivalent active alert is identified by vehicle, telemetry parameter (`type`), and severity. Repeating the request returns that alert in `existing_alerts` instead of creating a duplicate. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
 
+### Telemetry ingestion
+
+The REST ingestion endpoint simulates the future ESP32/MQTT input flow. It resolves the device by `device_uid`, stores telemetry for its linked vehicle, updates the device `last_seen_at`, and evaluates the saved record against vehicle thresholds.
+
+```powershell
+$deviceUid = "esp32-demo-001"
+$body = @{
+  measured_at = "2026-06-15T14:00:00+03:00"
+  engine_temperature = 96.5
+  battery_voltage = 13.6
+  vibration_level = 2.1
+  rpm = 2600
+  speed = 72
+  fuel_level = 63.5
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/devices/$deviceUid/telemetry" `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+Successful ingestion returns HTTP status `201`:
+
+```json
+{
+  "telemetry": {
+    "id": 6,
+    "vehicle_id": "22222222-2222-2222-2222-222222222222",
+    "device_id": "33333333-3333-3333-3333-333333333333",
+    "measured_at": "2026-06-15T14:00:00+03:00",
+    "received_at": "2026-06-15T20:49:12+03:00",
+    "engine_temperature": 96.5,
+    "battery_voltage": 13.6,
+    "vibration_level": 2.1,
+    "rpm": 2600,
+    "speed": 72,
+    "fuel_level": 63.5
+  },
+  "created_alerts": [
+    {
+      "id": "66666666-6666-6666-6666-666666666666",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 6,
+      "type": "rpm",
+      "severity": "warning",
+      "status": "active",
+      "message": "rpm reached warning level (measured value: 2600.000).",
+      "recommendation": "Reduce vehicle load and monitor rpm; schedule an inspection if the condition persists.",
+      "created_at": "2026-06-15T20:49:12+03:00",
+      "resolved_at": null
+    }
+  ],
+  "existing_alerts": [
+    {
+      "id": "44444444-4444-4444-4444-444444444442",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 4,
+      "type": "vibration_level",
+      "severity": "critical",
+      "status": "active",
+      "message": "Vehicle vibration reached a critical level.",
+      "recommendation": "Stop the vehicle safely and inspect the engine and mounting components.",
+      "created_at": "2026-06-15T10:17:00Z",
+      "resolved_at": null
+    }
+  ],
+  "overall_result": "critical"
+}
+```
+
+`measured_at` is optional and defaults to the server receipt time. When provided, it must be RFC 3339 and cannot be more than five minutes in the future. The numeric ranges match the PostgreSQL constraints:
+
+| Field | Accepted range |
+|---|---:|
+| `engine_temperature` | `-40` to `150` |
+| `battery_voltage` | `0` to `24` |
+| `vibration_level` | `0` to `100` |
+| `rpm` | `0` to `10000` |
+| `speed` | `0` to `300` |
+| `fuel_level` | `0` to `100` |
+
+Device UIDs must match `^[A-Za-z0-9_-]{3,64}$`. Invalid UIDs, malformed JSON, unknown fields, missing telemetry fields, and out-of-range values return `400`. A valid but unknown device UID returns `404`.
+
+Confirm that the saved record is current:
+
+```powershell
+$vehicleId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/latest"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
+```
+
 Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
 ## Tests
@@ -388,4 +483,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry and alert validation, current-status aggregation, and threshold evaluation.
+The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry ingestion and validation, alert validation, current-status aggregation, and threshold evaluation.

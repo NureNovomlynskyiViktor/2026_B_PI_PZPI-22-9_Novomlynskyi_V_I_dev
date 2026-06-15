@@ -15,3 +15,16 @@ type Record struct {
 	Speed             float64   `json:"speed"`
 	FuelLevel         float64   `json:"fuel_level"`
 }
+
+type NewRecord struct {
+	VehicleID         string
+	DeviceID          string
+	MeasuredAt        time.Time
+	ReceivedAt        time.Time
+	EngineTemperature float64
+	BatteryVoltage    float64
+	VibrationLevel    float64
+	RPM               int
+	Speed             float64
+	FuelLevel         float64
+}

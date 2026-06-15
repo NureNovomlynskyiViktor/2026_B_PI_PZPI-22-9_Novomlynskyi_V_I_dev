@@ -12,6 +12,7 @@ var ErrNotFound = errors.New("device not found")
 type Repository interface {
 	List(ctx context.Context) ([]Device, error)
 	GetByID(ctx context.Context, id string) (Device, error)
+	GetByUID(ctx context.Context, deviceUID string) (Device, error)
 	GetByVehicleID(ctx context.Context, vehicleID string) (Device, error)
 }
 
@@ -81,6 +82,35 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Device, er
 	}
 	if err != nil {
 		return Device{}, fmt.Errorf("query device by ID: %w", err)
+	}
+
+	return item, nil
+}
+
+func (r *PostgresRepository) GetByUID(
+	ctx context.Context,
+	deviceUID string,
+) (Device, error) {
+	const query = `
+		SELECT
+			id,
+			vehicle_id,
+			device_uid,
+			name,
+			status,
+			last_seen_at,
+			created_at,
+			updated_at
+		FROM devices
+		WHERE device_uid = $1
+	`
+
+	item, err := scanDevice(r.db.QueryRowContext(ctx, query, deviceUID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, fmt.Errorf("query device by UID: %w", err)
 	}
 
 	return item, nil

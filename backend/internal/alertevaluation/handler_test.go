@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 )
 
 type stubService struct {
@@ -17,6 +19,13 @@ type stubService struct {
 }
 
 func (s stubService) Evaluate(context.Context, string) (Result, error) {
+	return s.result, s.err
+}
+
+func (s stubService) EvaluateRecord(
+	context.Context,
+	telemetry.Record,
+) (Result, error) {
 	return s.result, s.err
 }
 

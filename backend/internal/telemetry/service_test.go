@@ -24,6 +24,10 @@ func (s *stubRepository) LatestByVehicle(context.Context, string) (Record, error
 	return s.record, s.err
 }
 
+func (s *stubRepository) Create(context.Context, NewRecord) (Record, error) {
+	return s.record, s.err
+}
+
 func TestParseLimit(t *testing.T) {
 	tests := []struct {
 		name    string
