@@ -19,6 +19,15 @@ type PostgresRepository struct {
 	db *sql.DB
 }
 
+type NewAlert struct {
+	VehicleID         string
+	TelemetryRecordID int64
+	Type              string
+	Severity          string
+	Message           string
+	Recommendation    string
+}
+
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
@@ -100,6 +109,114 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Alert, err
 	}
 
 	return item, nil
+}
+
+func (r *PostgresRepository) CreateOrGetActive(
+	ctx context.Context,
+	input NewAlert,
+) (Alert, bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Alert{}, false, fmt.Errorf("begin alert transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	lockKey := input.VehicleID + ":" + input.Type + ":" + input.Severity
+	if _, err := tx.ExecContext(
+		ctx,
+		`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+		lockKey,
+	); err != nil {
+		return Alert{}, false, fmt.Errorf("lock equivalent alert: %w", err)
+	}
+
+	const existingQuery = `
+		SELECT
+			id,
+			vehicle_id,
+			telemetry_record_id,
+			type,
+			severity,
+			status,
+			message,
+			recommendation,
+			created_at,
+			resolved_at
+		FROM alerts
+		WHERE vehicle_id = $1
+		  AND type = $2
+		  AND severity = $3
+		  AND status = 'active'
+		ORDER BY created_at DESC, id
+		LIMIT 1
+	`
+
+	existing, err := scanAlert(
+		tx.QueryRowContext(
+			ctx,
+			existingQuery,
+			input.VehicleID,
+			input.Type,
+			input.Severity,
+		),
+	)
+	if err == nil {
+		if err := tx.Commit(); err != nil {
+			return Alert{}, false, fmt.Errorf("commit existing alert lookup: %w", err)
+		}
+		return existing, false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Alert{}, false, fmt.Errorf("query equivalent active alert: %w", err)
+	}
+
+	const insertQuery = `
+		INSERT INTO alerts (
+			vehicle_id,
+			telemetry_record_id,
+			type,
+			severity,
+			status,
+			message,
+			recommendation
+		)
+		VALUES ($1, $2, $3, $4, 'active', $5, $6)
+		RETURNING
+			id,
+			vehicle_id,
+			telemetry_record_id,
+			type,
+			severity,
+			status,
+			message,
+			recommendation,
+			created_at,
+			resolved_at
+	`
+
+	created, err := scanAlert(
+		tx.QueryRowContext(
+			ctx,
+			insertQuery,
+			input.VehicleID,
+			input.TelemetryRecordID,
+			input.Type,
+			input.Severity,
+			input.Message,
+			input.Recommendation,
+		),
+	)
+	if err != nil {
+		return Alert{}, false, fmt.Errorf("insert alert: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Alert{}, false, fmt.Errorf("commit alert: %w", err)
+	}
+
+	return created, true, nil
 }
 
 type queryer interface {

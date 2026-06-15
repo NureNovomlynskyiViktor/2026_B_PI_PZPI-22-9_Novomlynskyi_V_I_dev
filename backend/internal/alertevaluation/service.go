@@ -1,0 +1,210 @@
+package alertevaluation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/identifier"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/threshold"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
+)
+
+var (
+	ErrInvalidVehicleID  = errors.New("invalid vehicle ID")
+	ErrVehicleNotFound   = errors.New("vehicle not found")
+	ErrTelemetryNotFound = errors.New("telemetry not found")
+)
+
+type VehicleService interface {
+	GetByID(ctx context.Context, id string) (vehicle.Vehicle, error)
+}
+
+type TelemetryService interface {
+	LatestByVehicle(ctx context.Context, vehicleID string) (telemetry.Record, error)
+}
+
+type ThresholdService interface {
+	ListByVehicle(ctx context.Context, vehicleID string) ([]threshold.Setting, error)
+}
+
+type AlertWriter interface {
+	CreateOrGetActive(
+		ctx context.Context,
+		input alert.NewAlert,
+	) (alert.Alert, bool, error)
+}
+
+type Service interface {
+	Evaluate(ctx context.Context, vehicleID string) (Result, error)
+}
+
+type service struct {
+	vehicles   VehicleService
+	telemetry  TelemetryService
+	thresholds ThresholdService
+	alerts     AlertWriter
+}
+
+func NewService(
+	vehicles VehicleService,
+	telemetryService TelemetryService,
+	thresholds ThresholdService,
+	alerts AlertWriter,
+) Service {
+	return &service{
+		vehicles:   vehicles,
+		telemetry:  telemetryService,
+		thresholds: thresholds,
+		alerts:     alerts,
+	}
+}
+
+func (s *service) Evaluate(ctx context.Context, vehicleID string) (Result, error) {
+	if !identifier.IsUUID(vehicleID) {
+		return Result{}, ErrInvalidVehicleID
+	}
+
+	if _, err := s.vehicles.GetByID(ctx, vehicleID); errors.Is(err, vehicle.ErrNotFound) {
+		return Result{}, ErrVehicleNotFound
+	} else if err != nil {
+		return Result{}, err
+	}
+
+	record, err := s.telemetry.LatestByVehicle(ctx, vehicleID)
+	if errors.Is(err, telemetry.ErrNotFound) {
+		return Result{}, ErrTelemetryNotFound
+	}
+	if err != nil {
+		return Result{}, err
+	}
+
+	settings, err := s.thresholds.ListByVehicle(ctx, vehicleID)
+	if err != nil {
+		return Result{}, err
+	}
+
+	result := Result{
+		VehicleID:         vehicleID,
+		TelemetryRecordID: record.ID,
+		EvaluatedRules:    len(settings),
+		CreatedAlerts:     make([]alert.Alert, 0),
+		ExistingAlerts:    make([]alert.Alert, 0),
+		OverallResult:     "normal",
+	}
+	processed := make(map[string]struct{})
+
+	for _, setting := range settings {
+		value, severity, exceeded := evaluate(record, setting)
+		if !exceeded {
+			continue
+		}
+
+		key := setting.Parameter + ":" + severity
+		if _, exists := processed[key]; exists {
+			continue
+		}
+		processed[key] = struct{}{}
+
+		item, created, err := s.alerts.CreateOrGetActive(
+			ctx,
+			alert.NewAlert{
+				VehicleID:         vehicleID,
+				TelemetryRecordID: record.ID,
+				Type:              setting.Parameter,
+				Severity:          severity,
+				Message:           alertMessage(setting.Parameter, severity, value),
+				Recommendation:    recommendation(setting.Parameter, severity),
+			},
+		)
+		if err != nil {
+			return Result{}, err
+		}
+
+		if created {
+			result.CreatedAlerts = append(result.CreatedAlerts, item)
+		} else {
+			result.ExistingAlerts = append(result.ExistingAlerts, item)
+		}
+		result.OverallResult = higherSeverity(result.OverallResult, severity)
+	}
+
+	return result, nil
+}
+
+func evaluate(
+	record telemetry.Record,
+	setting threshold.Setting,
+) (float64, string, bool) {
+	value, lowerIsWorse, ok := telemetryValue(record, setting.Parameter)
+	if !ok {
+		return 0, "", false
+	}
+
+	if lowerIsWorse {
+		if value <= setting.CriticalValue {
+			return value, "critical", true
+		}
+		if value <= setting.WarningValue {
+			return value, "warning", true
+		}
+		return value, "", false
+	}
+
+	if value >= setting.CriticalValue {
+		return value, "critical", true
+	}
+	if value >= setting.WarningValue {
+		return value, "warning", true
+	}
+
+	return value, "", false
+}
+
+func telemetryValue(record telemetry.Record, parameter string) (float64, bool, bool) {
+	switch parameter {
+	case "engine_temperature":
+		return record.EngineTemperature, false, true
+	case "battery_voltage":
+		return record.BatteryVoltage, true, true
+	case "vibration_level":
+		return record.VibrationLevel, false, true
+	case "rpm":
+		return float64(record.RPM), false, true
+	case "speed":
+		return record.Speed, false, true
+	case "fuel_level":
+		return record.FuelLevel, true, true
+	default:
+		return 0, false, false
+	}
+}
+
+func alertMessage(parameter, severity string, value float64) string {
+	return fmt.Sprintf(
+		"%s reached %s level (measured value: %.3f).",
+		parameter,
+		severity,
+		value,
+	)
+}
+
+func recommendation(parameter, severity string) string {
+	if severity == "critical" {
+		return "Stop the vehicle safely and arrange an immediate technical inspection for " + parameter + "."
+	}
+
+	return "Reduce vehicle load and monitor " + parameter + "; schedule an inspection if the condition persists."
+}
+
+func higherSeverity(current, candidate string) string {
+	if candidate == "critical" {
+		return "critical"
+	}
+	if candidate == "warning" && current == "normal" {
+		return "warning"
+	}
+	return current
+}

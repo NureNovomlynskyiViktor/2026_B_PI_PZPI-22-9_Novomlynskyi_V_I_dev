@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/database"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
@@ -19,6 +20,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/threshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -77,6 +79,19 @@ func main() {
 	)
 	statusHandler := vehiclestatus.NewHandler(statusService, log)
 
+	thresholdRepository := threshold.NewPostgresRepository(db)
+	thresholdService := threshold.NewService(thresholdRepository)
+	alertEvaluationService := alertevaluation.NewService(
+		vehicleService,
+		telemetryService,
+		thresholdService,
+		alertRepository,
+	)
+	alertEvaluationHandler := alertevaluation.NewHandler(
+		alertEvaluationService,
+		log,
+	)
+
 	router := httpserver.NewRouter(
 		healthHandler,
 		vehicleHandler,
@@ -84,6 +99,7 @@ func main() {
 		telemetryHandler,
 		alertHandler,
 		statusHandler,
+		alertEvaluationHandler,
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)

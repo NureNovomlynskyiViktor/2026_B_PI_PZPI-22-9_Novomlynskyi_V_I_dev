@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -92,6 +93,20 @@ func (statusService) GetByVehicleID(
 	}, nil
 }
 
+type alertEvaluationService struct{}
+
+func (alertEvaluationService) Evaluate(
+	context.Context,
+	string,
+) (alertevaluation.Result, error) {
+	return alertevaluation.Result{
+		VehicleID:      testID,
+		CreatedAlerts:  []alert.Alert{},
+		ExistingAlerts: []alert.Alert{},
+		OverallResult:  "normal",
+	}, nil
+}
+
 func TestRegisterRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	vehicleHandler := vehicle.NewHandler(vehicleService{}, logger)
@@ -99,6 +114,10 @@ func TestRegisterRoutes(t *testing.T) {
 	telemetryHandler := telemetry.NewHandler(telemetryService{}, logger)
 	alertHandler := alert.NewHandler(alertService{}, logger)
 	statusHandler := vehiclestatus.NewHandler(statusService{}, logger)
+	alertEvaluationHandler := alertevaluation.NewHandler(
+		alertEvaluationService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -108,24 +127,32 @@ func TestRegisterRoutes(t *testing.T) {
 		telemetryHandler,
 		alertHandler,
 		statusHandler,
+		alertEvaluationHandler,
 	)
 
-	paths := []string{
-		"/api/v1/vehicles",
-		"/api/v1/vehicles/" + testID,
-		"/api/v1/devices",
-		"/api/v1/devices/" + testID,
-		"/api/v1/vehicles/" + testID + "/telemetry",
-		"/api/v1/vehicles/" + testID + "/telemetry/latest",
-		"/api/v1/vehicles/" + testID + "/alerts",
-		"/api/v1/vehicles/" + testID + "/alerts/active",
-		"/api/v1/alerts/" + testID,
-		"/api/v1/vehicles/" + testID + "/status",
+	routes := []struct {
+		method string
+		path   string
+	}{
+		{method: http.MethodGet, path: "/api/v1/vehicles"},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID},
+		{method: http.MethodGet, path: "/api/v1/devices"},
+		{method: http.MethodGet, path: "/api/v1/devices/" + testID},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID + "/telemetry"},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID + "/telemetry/latest"},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID + "/alerts"},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID + "/alerts/active"},
+		{method: http.MethodGet, path: "/api/v1/alerts/" + testID},
+		{method: http.MethodGet, path: "/api/v1/vehicles/" + testID + "/status"},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/vehicles/" + testID + "/alerts/evaluate",
+		},
 	}
 
-	for _, path := range paths {
-		t.Run(path, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, path, nil)
+	for _, route := range routes {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			request := httptest.NewRequest(route.method, route.path, nil)
 			recorder := httptest.NewRecorder()
 
 			mux.ServeHTTP(recorder, request)

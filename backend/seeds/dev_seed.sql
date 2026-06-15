@@ -173,6 +173,59 @@ WHERE NOT EXISTS (
       AND existing.measured_at = seed.measured_at::TIMESTAMPTZ
 );
 
+INSERT INTO threshold_settings (
+    id,
+    vehicle_id,
+    parameter,
+    warning_value,
+    critical_value,
+    created_at,
+    updated_at
+)
+VALUES
+    (
+        '55555555-5555-5555-5555-555555555551',
+        '22222222-2222-2222-2222-222222222222',
+        'engine_temperature',
+        90.000,
+        105.000,
+        '2026-06-15T09:15:00Z',
+        '2026-06-15T09:15:00Z'
+    ),
+    (
+        '55555555-5555-5555-5555-555555555552',
+        '22222222-2222-2222-2222-222222222222',
+        'battery_voltage',
+        12.200,
+        11.500,
+        '2026-06-15T09:15:00Z',
+        '2026-06-15T09:15:00Z'
+    ),
+    (
+        '55555555-5555-5555-5555-555555555553',
+        '22222222-2222-2222-2222-222222222222',
+        'vibration_level',
+        1.500,
+        1.800,
+        '2026-06-15T09:15:00Z',
+        '2026-06-15T09:15:00Z'
+    ),
+    (
+        '55555555-5555-5555-5555-555555555554',
+        '22222222-2222-2222-2222-222222222222',
+        'rpm',
+        2200.000,
+        3500.000,
+        '2026-06-15T09:15:00Z',
+        '2026-06-15T09:15:00Z'
+    )
+ON CONFLICT (id) DO UPDATE SET
+    vehicle_id = EXCLUDED.vehicle_id,
+    parameter = EXCLUDED.parameter,
+    warning_value = EXCLUDED.warning_value,
+    critical_value = EXCLUDED.critical_value,
+    updated_at = EXCLUDED.updated_at;
+
 INSERT INTO alerts (
     id,
     vehicle_id,

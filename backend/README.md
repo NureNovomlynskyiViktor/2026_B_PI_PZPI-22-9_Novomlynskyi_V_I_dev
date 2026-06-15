@@ -9,9 +9,10 @@ The current implementation provides:
 - structured JSON logging;
 - graceful HTTP server startup and shutdown;
 - liveness and readiness endpoints;
-- read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status.
+- read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status;
+- explicit threshold evaluation that can create active alerts.
 
-Authentication, write operations, MQTT consumption, telemetry ingestion, and other business functions are intentionally not implemented yet.
+Authentication, general CRUD operations, MQTT consumption, telemetry ingestion, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -59,6 +60,7 @@ The optional `seeds/dev_seed.sql` file inserts:
 - one demo vehicle;
 - one demo ESP32 device;
 - five telemetry records;
+- four vehicle threshold settings;
 - three alerts: active warning, active critical, and resolved.
 
 The seed is separate from migrations and uses stable identifiers:
@@ -170,6 +172,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/vehicles/{vehicle_id}/alerts/active` | List active vehicle alerts |
 | `GET` | `/api/v1/alerts/{id}` | Get one alert by UUID |
 | `GET` | `/api/v1/vehicles/{vehicle_id}/status` | Get the combined current vehicle status |
+| `POST` | `/api/v1/vehicles/{vehicle_id}/alerts/evaluate` | Evaluate latest telemetry and create missing active alerts |
 
 List vehicles:
 
@@ -311,6 +314,70 @@ Example response:
 
 The overall status is `critical` when any active critical alert exists, otherwise `warning` when any active warning alert exists, and `normal` when neither exists. If the vehicle has no assigned device or telemetry, the corresponding response field is `null`. Invalid vehicle UUIDs return `400`; unknown vehicles return `404`.
 
+Evaluate the latest telemetry against the demo vehicle thresholds:
+
+```powershell
+$vehicleId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/vehicles/$vehicleId/alerts/evaluate"
+```
+
+Example first-call response:
+
+```json
+{
+  "vehicle_id": "22222222-2222-2222-2222-222222222222",
+  "telemetry_record_id": 5,
+  "evaluated_rules": 4,
+  "created_alerts": [
+    {
+      "id": "66666666-6666-6666-6666-666666666666",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 5,
+      "type": "rpm",
+      "severity": "warning",
+      "status": "active",
+      "message": "rpm reached warning level (measured value: 2400.000).",
+      "recommendation": "Reduce vehicle load and monitor rpm; schedule an inspection if the condition persists.",
+      "created_at": "2026-06-15T12:00:00Z",
+      "resolved_at": null
+    }
+  ],
+  "existing_alerts": [
+    {
+      "id": "44444444-4444-4444-4444-444444444441",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 3,
+      "type": "engine_temperature",
+      "severity": "warning",
+      "status": "active",
+      "message": "Engine temperature is above the warning threshold.",
+      "recommendation": "Reduce engine load and monitor the temperature.",
+      "created_at": "2026-06-15T10:12:00Z",
+      "resolved_at": null
+    },
+    {
+      "id": "44444444-4444-4444-4444-444444444442",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 4,
+      "type": "vibration_level",
+      "severity": "critical",
+      "status": "active",
+      "message": "Vehicle vibration reached a critical level.",
+      "recommendation": "Stop the vehicle safely and inspect the engine and mounting components.",
+      "created_at": "2026-06-15T10:17:00Z",
+      "resolved_at": null
+    }
+  ],
+  "overall_result": "critical"
+}
+```
+
+The current database schema has no `is_active` column in `threshold_settings`, so every threshold row assigned to the vehicle is evaluated. The evaluator checks `critical_value` before `warning_value`. Higher values are worse for engine temperature, vibration, RPM, and speed; lower values are worse for battery voltage and fuel level.
+
+An equivalent active alert is identified by vehicle, telemetry parameter (`type`), and severity. Repeating the request returns that alert in `existing_alerts` instead of creating a duplicate. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
+
 Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
 ## Tests
@@ -321,4 +388,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry and alert validation, and current-status aggregation.
+The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry and alert validation, current-status aggregation, and threshold evaluation.

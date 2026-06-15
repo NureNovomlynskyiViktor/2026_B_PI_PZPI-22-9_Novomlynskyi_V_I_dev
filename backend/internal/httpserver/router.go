@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
@@ -31,6 +32,7 @@ func NewRouter(
 	telemetryHandler *telemetry.Handler,
 	alertHandler *alert.Handler,
 	statusHandler *vehiclestatus.Handler,
+	alertEvaluationHandler *alertevaluation.Handler,
 	logger *slog.Logger,
 ) http.Handler {
 	mux := http.NewServeMux()
@@ -43,6 +45,7 @@ func NewRouter(
 		telemetryHandler,
 		alertHandler,
 		statusHandler,
+		alertEvaluationHandler,
 	)
 
 	return requestLogger(mux, logger)
