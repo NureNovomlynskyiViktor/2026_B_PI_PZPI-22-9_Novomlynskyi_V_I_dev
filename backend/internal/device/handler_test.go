@@ -33,6 +33,27 @@ func (s stubService) GetByVehicleID(context.Context, string) (Device, error) {
 	return s.device, s.err
 }
 
+func (s stubService) ListByOwner(context.Context, string) ([]Device, error) {
+	return s.devices, s.err
+}
+
+func (s stubService) ListByVehicleForOwner(context.Context, string, string) ([]Device, error) {
+	return s.devices, s.err
+}
+
+func (s stubService) GetByIDForOwner(context.Context, string, string) (Device, error) {
+	return s.device, s.err
+}
+
+func (s stubService) CreateForOwnedVehicle(
+	context.Context,
+	string,
+	string,
+	CreateRequest,
+) (Device, error) {
+	return s.device, s.err
+}
+
 func TestHandlerList(t *testing.T) {
 	handler := NewHandler(stubService{
 		devices: []Device{{

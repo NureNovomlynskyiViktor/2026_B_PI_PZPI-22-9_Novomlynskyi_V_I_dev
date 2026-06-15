@@ -14,7 +14,7 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
-- protected current-user vehicle endpoints.
+- protected current-user vehicle and device endpoints.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -264,6 +264,10 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `POST` | `/api/v1/me/vehicles` | Create a vehicle owned by the current user |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}` | Get one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/status` | Get current status for one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/devices` | List devices assigned to one current-user vehicle |
+| `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
+| `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
+| `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
 
 ### Authentication
 
@@ -391,6 +395,91 @@ Invoke-RestMethod `
 ```
 
 Vehicle creation requires `vin`, `brand`, `model`, `year`, and `license_plate`. The year must be between `1886` and `2100`. Duplicate VIN values return `409` when the database unique constraint is triggered. Invalid vehicle UUIDs return `400`; missing or invalid Bearer tokens return `401`.
+
+### Current user's devices
+
+The `/api/v1/me/.../devices` endpoints are protected with the same JWT Bearer token. A user can create and view devices only for vehicles where `vehicles.owner_id` matches the current authenticated user. If a vehicle or device exists but belongs to another user, the API returns `404`.
+
+Create a device for the current user's vehicle:
+
+```powershell
+$deviceBody = @{
+  device_uid = "esp32-user-001"
+  name = "My ESP32"
+} | ConvertTo-Json
+
+$createdDevice = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/devices" `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $deviceBody
+
+$createdDevice
+```
+
+List devices for the current user's vehicle:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/devices" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+List all current-user devices:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/devices" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Get the created device:
+
+```powershell
+$ownedDeviceId = $createdDevice.id
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/devices/$ownedDeviceId" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Device creation requires `device_uid` and `name`. Device UIDs must match `^[A-Za-z0-9_-]{3,64}$`. New devices are created with status `active`. Duplicate `device_uid` values return `409`. Invalid vehicle or device UUIDs return `400`; missing or invalid Bearer tokens return `401`.
+
+Telemetry for the created device can be sent through REST:
+
+```powershell
+$telemetryBody = @{
+  measured_at = "2026-06-15T14:00:00+03:00"
+  engine_temperature = 92.5
+  battery_voltage = 13.8
+  vibration_level = 1.8
+  rpm = 2200
+  speed = 64
+  fuel_level = 70.0
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/devices/$($createdDevice.device_uid)/telemetry" `
+  -ContentType "application/json" `
+  -Body $telemetryBody
+```
+
+For MQTT ingestion, publish telemetry to:
+
+```text
+autonexis/devices/{device_uid}/telemetry
+```
+
+For the example above:
+
+```text
+autonexis/devices/esp32-user-001/telemetry
+```
 
 List vehicles:
 

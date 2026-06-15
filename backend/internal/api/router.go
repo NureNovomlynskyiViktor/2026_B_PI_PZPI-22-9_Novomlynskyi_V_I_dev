@@ -8,6 +8,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -26,6 +27,7 @@ func RegisterRoutes(
 	telemetryIngestionHandler *telemetryingestion.Handler,
 	authHandler *auth.Handler,
 	ownerVehicleHandler *ownervehicle.Handler,
+	ownerDeviceHandler *ownerdevice.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
 ) {
@@ -47,6 +49,22 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/me/vehicles/{vehicle_id}/status",
 		auth.RequireUser(authService, logger, ownerVehicleHandler.Status),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/vehicles/{vehicle_id}/devices",
+		auth.RequireUser(authService, logger, ownerDeviceHandler.ListByVehicle),
+	)
+	mux.HandleFunc(
+		"POST /api/v1/me/vehicles/{vehicle_id}/devices",
+		auth.RequireUser(authService, logger, ownerDeviceHandler.CreateForVehicle),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/devices",
+		auth.RequireUser(authService, logger, ownerDeviceHandler.List),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/devices/{device_id}",
+		auth.RequireUser(authService, logger, ownerDeviceHandler.GetByID),
 	)
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)

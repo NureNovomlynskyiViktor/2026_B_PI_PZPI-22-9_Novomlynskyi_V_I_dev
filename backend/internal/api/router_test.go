@@ -13,6 +13,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -68,6 +69,35 @@ func (deviceService) GetByUID(context.Context, string) (device.Device, error) {
 
 func (deviceService) GetByVehicleID(context.Context, string) (device.Device, error) {
 	return device.Device{ID: testID}, nil
+}
+
+func (deviceService) ListByOwner(context.Context, string) ([]device.Device, error) {
+	return []device.Device{}, nil
+}
+
+func (deviceService) ListByVehicleForOwner(
+	context.Context,
+	string,
+	string,
+) ([]device.Device, error) {
+	return []device.Device{}, nil
+}
+
+func (deviceService) GetByIDForOwner(
+	context.Context,
+	string,
+	string,
+) (device.Device, error) {
+	return device.Device{ID: testID, VehicleID: testID, DeviceUID: "esp32-user-001"}, nil
+}
+
+func (deviceService) CreateForOwnedVehicle(
+	context.Context,
+	string,
+	string,
+	device.CreateRequest,
+) (device.Device, error) {
+	return device.Device{ID: testID, VehicleID: testID, DeviceUID: "esp32-user-001"}, nil
 }
 
 type telemetryService struct{}
@@ -197,6 +227,11 @@ func TestRegisterRoutes(t *testing.T) {
 		statusService{},
 		logger,
 	)
+	ownerDeviceHandler := ownerdevice.NewHandler(
+		deviceService{},
+		vehicleService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -210,6 +245,7 @@ func TestRegisterRoutes(t *testing.T) {
 		telemetryIngestionHandler,
 		authHandler,
 		ownerVehicleHandler,
+		ownerDeviceHandler,
 		authService{},
 		logger,
 	)
@@ -264,6 +300,22 @@ func TestRegisterRoutes(t *testing.T) {
 			method: http.MethodGet,
 			path:   "/api/v1/me/vehicles/" + testID + "/status",
 		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/devices",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/me/vehicles/" + testID + "/devices",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/devices",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/devices/" + testID,
+		},
 	}
 
 	for _, route := range routes {
@@ -301,6 +353,14 @@ func TestRegisterRoutes(t *testing.T) {
 					"license_plate":"AA1234BB"
 				}`)
 			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/devices") {
+				body = strings.NewReader(`{
+					"device_uid":"esp32-user-001",
+					"name":"My ESP32"
+				}`)
+			}
 			request := httptest.NewRequest(route.method, route.path, body)
 			if route.path == "/api/v1/auth/me" || strings.HasPrefix(route.path, "/api/v1/me/") {
 				request.Header.Set("Authorization", "Bearer jwt")
@@ -317,6 +377,11 @@ func TestRegisterRoutes(t *testing.T) {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodPost && route.path == "/api/v1/me/vehicles" {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/devices") {
 				wantStatus = http.StatusCreated
 			}
 			if recorder.Code != wantStatus {

@@ -12,3 +12,8 @@ type Device struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
+
+type CreateRequest struct {
+	DeviceUID string `json:"device_uid"`
+	Name      string `json:"name"`
+}
