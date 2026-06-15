@@ -16,6 +16,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -58,7 +59,17 @@ func main() {
 	deviceService := device.NewService(deviceRepository)
 	deviceHandler := device.NewHandler(deviceService, log)
 
-	router := httpserver.NewRouter(healthHandler, vehicleHandler, deviceHandler, log)
+	telemetryRepository := telemetry.NewPostgresRepository(db)
+	telemetryService := telemetry.NewService(telemetryRepository)
+	telemetryHandler := telemetry.NewHandler(telemetryService, log)
+
+	router := httpserver.NewRouter(
+		healthHandler,
+		vehicleHandler,
+		deviceHandler,
+		telemetryHandler,
+		log,
+	)
 	server := httpserver.New(cfg.HTTP, router)
 
 	signalCtx, stop := signal.NotifyContext(

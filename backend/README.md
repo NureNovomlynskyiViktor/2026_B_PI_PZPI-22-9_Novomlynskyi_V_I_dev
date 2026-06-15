@@ -9,9 +9,9 @@ The current implementation provides:
 - structured JSON logging;
 - graceful HTTP server startup and shutdown;
 - liveness and readiness endpoints;
-- read-only API v1 endpoints for vehicles and devices.
+- read-only API v1 endpoints for vehicles, devices, and telemetry.
 
-Authentication, write operations, telemetry APIs, MQTT consumption, and other business functions are intentionally not implemented yet.
+Authentication, write operations, MQTT consumption, telemetry ingestion, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -50,6 +50,32 @@ docker-compose --env-file .env.example up -d postgres
 The Compose configuration publishes PostgreSQL on `localhost:5432`. The backend's local defaults match the database name, user, and password from `.env.example`.
 
 The initial database migration must already be applied to the PostgreSQL database. Migration execution is intentionally outside the current backend foundation.
+
+## Development seed
+
+The optional `seeds/dev_seed.sql` file inserts:
+
+- one demo vehicle owner;
+- one demo vehicle;
+- one demo ESP32 device;
+- five telemetry records.
+
+The seed is separate from migrations and uses stable identifiers:
+
+| Entity | ID |
+|---|---|
+| Demo owner | `11111111-1111-1111-1111-111111111111` |
+| Demo vehicle | `22222222-2222-2222-2222-222222222222` |
+| Demo device | `33333333-3333-3333-3333-333333333333` |
+
+After PostgreSQL is running and the initial migration has been applied, run these commands from the repository root:
+
+```powershell
+docker cp backend/seeds/dev_seed.sql vehicle-monitoring-postgres:/tmp/autonexis_dev_seed.sql
+docker exec vehicle-monitoring-postgres psql -U vehicle_monitoring -d vehicle_monitoring -f /tmp/autonexis_dev_seed.sql
+```
+
+The seed can be applied repeatedly. Existing demo entities and telemetry records with the same vehicle, device, and measurement time are skipped.
 
 ## Run locally
 
@@ -126,7 +152,7 @@ If PostgreSQL is unavailable, the endpoint returns HTTP status `503`:
 
 ## API v1
 
-The current API reads data from the existing `vehicles` and `devices` PostgreSQL tables.
+The current API reads data from the existing `vehicles`, `devices`, and `telemetry_records` PostgreSQL tables.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -134,6 +160,8 @@ The current API reads data from the existing `vehicles` and `devices` PostgreSQL
 | `GET` | `/api/v1/vehicles/{id}` | Get one vehicle by UUID |
 | `GET` | `/api/v1/devices` | List all devices |
 | `GET` | `/api/v1/devices/{id}` | Get one device by UUID |
+| `GET` | `/api/v1/vehicles/{vehicle_id}/telemetry` | List vehicle telemetry, newest first |
+| `GET` | `/api/v1/vehicles/{vehicle_id}/telemetry/latest` | Get the latest vehicle telemetry record |
 
 List vehicles:
 
@@ -144,7 +172,7 @@ Invoke-RestMethod http://localhost:8080/api/v1/vehicles
 Get a vehicle by ID:
 
 ```powershell
-$vehicleId = "11111111-1111-1111-1111-111111111111"
+$vehicleId = "22222222-2222-2222-2222-222222222222"
 Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId"
 ```
 
@@ -157,11 +185,34 @@ Invoke-RestMethod http://localhost:8080/api/v1/devices
 Get a device by ID:
 
 ```powershell
-$deviceId = "22222222-2222-2222-2222-222222222222"
+$deviceId = "33333333-3333-3333-3333-333333333333"
 Invoke-RestMethod "http://localhost:8080/api/v1/devices/$deviceId"
 ```
 
-List endpoints return an empty JSON array when the corresponding table has no rows. Detail endpoints return HTTP status `404` for an invalid or unknown UUID. Unexpected database errors are logged internally and returned as HTTP status `500` with a generic JSON error.
+List telemetry for the demo vehicle:
+
+```powershell
+$vehicleId = "22222222-2222-2222-2222-222222222222"
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry"
+```
+
+Use the optional `limit` query parameter:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry?limit=3"
+```
+
+The default limit is `50`; the accepted range is `1` to `200`.
+
+Get the latest telemetry record:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/latest"
+```
+
+Telemetry list requests return an empty JSON array when no records exist. An invalid telemetry `vehicle_id` or `limit` returns HTTP status `400`. The latest endpoint returns `404` when no telemetry exists for the vehicle. Unexpected database errors are logged internally and returned as HTTP status `500` with a generic JSON error.
+
+Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
 ## Tests
 
@@ -171,4 +222,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, and vehicle/device handler responses.
+The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, and telemetry validation and handlers.

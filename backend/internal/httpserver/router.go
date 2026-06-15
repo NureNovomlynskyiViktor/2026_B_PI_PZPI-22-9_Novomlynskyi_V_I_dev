@@ -8,6 +8,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -25,12 +26,13 @@ func NewRouter(
 	healthHandler *health.Handler,
 	vehicleHandler *vehicle.Handler,
 	deviceHandler *device.Handler,
+	telemetryHandler *telemetry.Handler,
 	logger *slog.Logger,
 ) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler.Health)
 	mux.HandleFunc("GET /ready", healthHandler.Ready)
-	api.RegisterRoutes(mux, vehicleHandler, deviceHandler)
+	api.RegisterRoutes(mux, vehicleHandler, deviceHandler, telemetryHandler)
 
 	return requestLogger(mux, logger)
 }

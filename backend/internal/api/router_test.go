@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -34,19 +35,39 @@ func (deviceService) GetByID(context.Context, string) (device.Device, error) {
 	return device.Device{ID: testID}, nil
 }
 
+type telemetryService struct{}
+
+func (telemetryService) ListByVehicle(
+	context.Context,
+	string,
+	int,
+) ([]telemetry.Record, error) {
+	return []telemetry.Record{}, nil
+}
+
+func (telemetryService) LatestByVehicle(
+	context.Context,
+	string,
+) (telemetry.Record, error) {
+	return telemetry.Record{VehicleID: testID}, nil
+}
+
 func TestRegisterRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	vehicleHandler := vehicle.NewHandler(vehicleService{}, logger)
 	deviceHandler := device.NewHandler(deviceService{}, logger)
+	telemetryHandler := telemetry.NewHandler(telemetryService{}, logger)
 
 	mux := http.NewServeMux()
-	RegisterRoutes(mux, vehicleHandler, deviceHandler)
+	RegisterRoutes(mux, vehicleHandler, deviceHandler, telemetryHandler)
 
 	paths := []string{
 		"/api/v1/vehicles",
 		"/api/v1/vehicles/" + testID,
 		"/api/v1/devices",
 		"/api/v1/devices/" + testID,
+		"/api/v1/vehicles/" + testID + "/telemetry",
+		"/api/v1/vehicles/" + testID + "/telemetry/latest",
 	}
 
 	for _, path := range paths {
