@@ -13,6 +13,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -28,6 +29,26 @@ func (vehicleService) List(context.Context) ([]vehicle.Vehicle, error) {
 }
 
 func (vehicleService) GetByID(context.Context, string) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{ID: testID}, nil
+}
+
+func (vehicleService) ListByOwner(context.Context, string) ([]vehicle.Vehicle, error) {
+	return []vehicle.Vehicle{}, nil
+}
+
+func (vehicleService) GetByIDForOwner(
+	context.Context,
+	string,
+	string,
+) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{ID: testID}, nil
+}
+
+func (vehicleService) CreateForOwner(
+	context.Context,
+	string,
+	vehicle.CreateRequest,
+) (vehicle.Vehicle, error) {
 	return vehicle.Vehicle{ID: testID}, nil
 }
 
@@ -171,6 +192,11 @@ func TestRegisterRoutes(t *testing.T) {
 		logger,
 	)
 	authHandler := auth.NewHandler(authService{}, logger)
+	ownerVehicleHandler := ownervehicle.NewHandler(
+		vehicleService{},
+		statusService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -183,6 +209,9 @@ func TestRegisterRoutes(t *testing.T) {
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
 		authHandler,
+		ownerVehicleHandler,
+		authService{},
+		logger,
 	)
 
 	routes := []struct {
@@ -219,6 +248,22 @@ func TestRegisterRoutes(t *testing.T) {
 			method: http.MethodGet,
 			path:   "/api/v1/auth/me",
 		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/me/vehicles",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID,
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/status",
+		},
 	}
 
 	for _, route := range routes {
@@ -247,8 +292,17 @@ func TestRegisterRoutes(t *testing.T) {
 					"password":"StrongPassword123!"
 				}`)
 			}
+			if route.method == http.MethodPost && route.path == "/api/v1/me/vehicles" {
+				body = strings.NewReader(`{
+					"vin":"TESTVIN0000000001",
+					"brand":"Toyota",
+					"model":"Corolla",
+					"year":2020,
+					"license_plate":"AA1234BB"
+				}`)
+			}
 			request := httptest.NewRequest(route.method, route.path, body)
-			if route.path == "/api/v1/auth/me" {
+			if route.path == "/api/v1/auth/me" || strings.HasPrefix(route.path, "/api/v1/me/") {
 				request.Header.Set("Authorization", "Bearer jwt")
 			}
 			recorder := httptest.NewRecorder()
@@ -260,6 +314,9 @@ func TestRegisterRoutes(t *testing.T) {
 				wantStatus = http.StatusCreated
 			}
 			if route.path == "/api/v1/auth/register" {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost && route.path == "/api/v1/me/vehicles" {
 				wantStatus = http.StatusCreated
 			}
 			if recorder.Code != wantStatus {

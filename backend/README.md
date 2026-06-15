@@ -13,9 +13,10 @@ The current implementation provides:
 - explicit threshold evaluation that can create active alerts;
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
-- email/password authentication foundation with JWT access tokens.
+- email/password authentication foundation with JWT access tokens;
+- protected current-user vehicle endpoints.
 
-Google OAuth, refresh tokens/logout, user profile editing, role management, protected vehicle-specific access, general CRUD operations, and other business functions are intentionally not implemented yet.
+Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -259,10 +260,14 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `POST` | `/api/v1/auth/register` | Register a user with the `vehicle_owner` role |
 | `POST` | `/api/v1/auth/login` | Login with email and password |
 | `GET` | `/api/v1/auth/me` | Return the current user from a Bearer token |
+| `GET` | `/api/v1/me/vehicles` | List vehicles owned by the current user |
+| `POST` | `/api/v1/me/vehicles` | Create a vehicle owned by the current user |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}` | Get one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/status` | Get current status for one current-user vehicle |
 
 ### Authentication
 
-Registration always assigns the `vehicle_owner` role from the `roles` table. The client cannot choose `administrator` or `technical_specialist` during registration. Existing telemetry, status, device, vehicle, and alert endpoints remain public in this step; only `/api/v1/auth/me` requires a Bearer token.
+Registration always assigns the `vehicle_owner` role from the `roles` table. The client cannot choose `administrator` or `technical_specialist` during registration. Existing telemetry, status, device, vehicle, and alert endpoints remain public in this step. `/api/v1/auth/me` and `/api/v1/me/...` endpoints require a Bearer token.
 
 Register:
 
@@ -329,7 +334,63 @@ Example auth response:
 }
 ```
 
-Duplicate registration returns `409`. Invalid login returns `401` without revealing whether the email or password was wrong. Missing, invalid, or expired Bearer tokens for `/api/v1/auth/me` return `401`. Password hashes are never returned in API responses.
+Duplicate registration returns `409`. Invalid login returns `401` without revealing whether the email or password was wrong. Missing, invalid, or expired Bearer tokens for protected endpoints return `401`. Password hashes are never returned in API responses.
+
+### Current user's vehicles
+
+The `/api/v1/me/vehicles` endpoints are protected with the JWT Bearer token. They only return or modify vehicles where `vehicles.owner_id` matches the current authenticated user. If a vehicle exists but belongs to another user, the API returns `404`.
+
+Create a vehicle for the current user:
+
+```powershell
+$vehicleBody = @{
+  vin = "TESTVIN0000000001"
+  brand = "Toyota"
+  model = "Corolla"
+  year = 2020
+  license_plate = "AA1234BB"
+} | ConvertTo-Json
+
+$createdVehicle = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/me/vehicles" `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $vehicleBody
+
+$createdVehicle
+```
+
+List the current user's vehicles:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Get the created vehicle:
+
+```powershell
+$ownedVehicleId = $createdVehicle.id
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Get current status for the created vehicle:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/status" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Vehicle creation requires `vin`, `brand`, `model`, `year`, and `license_plate`. The year must be between `1886` and `2100`. Duplicate VIN values return `409` when the database unique constraint is triggered. Invalid vehicle UUIDs return `400`; missing or invalid Bearer tokens return `401`.
 
 List vehicles:
 

@@ -13,3 +13,11 @@ type Vehicle struct {
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
+
+type CreateRequest struct {
+	VIN          string `json:"vin"`
+	Brand        string `json:"brand"`
+	Model        string `json:"model"`
+	Year         int    `json:"year"`
+	LicensePlate string `json:"license_plate"`
+}

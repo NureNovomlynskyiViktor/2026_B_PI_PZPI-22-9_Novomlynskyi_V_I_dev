@@ -38,6 +38,10 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+type contextKey string
+
+const userContextKey contextKey = "auth_user"
+
 type AuthResponse struct {
 	User        User   `json:"user"`
 	AccessToken string `json:"access_token"`

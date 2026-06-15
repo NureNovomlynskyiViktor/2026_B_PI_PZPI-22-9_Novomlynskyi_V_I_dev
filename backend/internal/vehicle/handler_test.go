@@ -25,6 +25,18 @@ func (s stubService) GetByID(context.Context, string) (Vehicle, error) {
 	return s.vehicle, s.err
 }
 
+func (s stubService) ListByOwner(context.Context, string) ([]Vehicle, error) {
+	return s.vehicles, s.err
+}
+
+func (s stubService) GetByIDForOwner(context.Context, string, string) (Vehicle, error) {
+	return s.vehicle, s.err
+}
+
+func (s stubService) CreateForOwner(context.Context, string, CreateRequest) (Vehicle, error) {
+	return s.vehicle, s.err
+}
+
 func TestHandlerList(t *testing.T) {
 	handler := NewHandler(stubService{
 		vehicles: []Vehicle{{ID: "11111111-1111-1111-1111-111111111111", Brand: "Toyota"}},

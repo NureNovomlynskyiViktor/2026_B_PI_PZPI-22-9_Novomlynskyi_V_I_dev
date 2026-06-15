@@ -20,6 +20,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/mqttconsumer"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -110,6 +111,11 @@ func main() {
 		auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.AccessTokenTTL),
 	)
 	authHandler := auth.NewHandler(authService, log)
+	ownerVehicleHandler := ownervehicle.NewHandler(
+		vehicleService,
+		statusService,
+		log,
+	)
 
 	signalCtx, stop := signal.NotifyContext(
 		context.Background(),
@@ -146,6 +152,8 @@ func main() {
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
 		authHandler,
+		ownerVehicleHandler,
+		authService,
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)
