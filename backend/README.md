@@ -58,7 +58,8 @@ The optional `seeds/dev_seed.sql` file inserts:
 - one demo vehicle owner;
 - one demo vehicle;
 - one demo ESP32 device;
-- five telemetry records.
+- five telemetry records;
+- three alerts: active warning, active critical, and resolved.
 
 The seed is separate from migrations and uses stable identifiers:
 
@@ -67,6 +68,9 @@ The seed is separate from migrations and uses stable identifiers:
 | Demo owner | `11111111-1111-1111-1111-111111111111` |
 | Demo vehicle | `22222222-2222-2222-2222-222222222222` |
 | Demo device | `33333333-3333-3333-3333-333333333333` |
+| Active warning alert | `44444444-4444-4444-4444-444444444441` |
+| Active critical alert | `44444444-4444-4444-4444-444444444442` |
+| Resolved alert | `44444444-4444-4444-4444-444444444443` |
 
 After PostgreSQL is running and the initial migration has been applied, run these commands from the repository root:
 
@@ -75,7 +79,7 @@ docker cp backend/seeds/dev_seed.sql vehicle-monitoring-postgres:/tmp/autonexis_
 docker exec vehicle-monitoring-postgres psql -U vehicle_monitoring -d vehicle_monitoring -f /tmp/autonexis_dev_seed.sql
 ```
 
-The seed can be applied repeatedly. Existing demo entities and telemetry records with the same vehicle, device, and measurement time are skipped.
+The seed can be applied repeatedly. Existing demo entities, telemetry records, and alerts are skipped.
 
 ## Run locally
 
@@ -152,7 +156,7 @@ If PostgreSQL is unavailable, the endpoint returns HTTP status `503`:
 
 ## API v1
 
-The current API reads data from the existing `vehicles`, `devices`, and `telemetry_records` PostgreSQL tables.
+The current API reads data from the existing `vehicles`, `devices`, `telemetry_records`, and `alerts` PostgreSQL tables.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -162,6 +166,9 @@ The current API reads data from the existing `vehicles`, `devices`, and `telemet
 | `GET` | `/api/v1/devices/{id}` | Get one device by UUID |
 | `GET` | `/api/v1/vehicles/{vehicle_id}/telemetry` | List vehicle telemetry, newest first |
 | `GET` | `/api/v1/vehicles/{vehicle_id}/telemetry/latest` | Get the latest vehicle telemetry record |
+| `GET` | `/api/v1/vehicles/{vehicle_id}/alerts` | List vehicle alerts, newest first |
+| `GET` | `/api/v1/vehicles/{vehicle_id}/alerts/active` | List active vehicle alerts |
+| `GET` | `/api/v1/alerts/{id}` | Get one alert by UUID |
 
 List vehicles:
 
@@ -212,6 +219,33 @@ Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/la
 
 Telemetry list requests return an empty JSON array when no records exist. An invalid telemetry `vehicle_id` or `limit` returns HTTP status `400`. The latest endpoint returns `404` when no telemetry exists for the vehicle. Unexpected database errors are logged internally and returned as HTTP status `500` with a generic JSON error.
 
+List alerts for the demo vehicle:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/alerts"
+```
+
+Use the optional `limit` query parameter:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/alerts?limit=2"
+```
+
+List active alerts:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/alerts/active"
+```
+
+Get the active warning alert:
+
+```powershell
+$alertId = "44444444-4444-4444-4444-444444444441"
+Invoke-RestMethod "http://localhost:8080/api/v1/alerts/$alertId"
+```
+
+Alert lists return an empty JSON array when no records exist. An invalid alert `vehicle_id`, alert UUID, or `limit` returns HTTP status `400`. An unknown valid alert UUID returns `404`.
+
 Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
 ## Tests
@@ -222,4 +256,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, and telemetry validation and handlers.
+The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry validation and handlers, and alert validation and handlers.

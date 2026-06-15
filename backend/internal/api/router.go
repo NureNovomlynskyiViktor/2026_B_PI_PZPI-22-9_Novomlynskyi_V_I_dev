@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
@@ -13,6 +14,7 @@ func RegisterRoutes(
 	vehicleHandler *vehicle.Handler,
 	deviceHandler *device.Handler,
 	telemetryHandler *telemetry.Handler,
+	alertHandler *alert.Handler,
 ) {
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)
@@ -26,4 +28,13 @@ func RegisterRoutes(
 		"GET /api/v1/vehicles/{vehicle_id}/telemetry/latest",
 		telemetryHandler.LatestByVehicle,
 	)
+	mux.HandleFunc(
+		"GET /api/v1/vehicles/{vehicle_id}/alerts",
+		alertHandler.ListByVehicle,
+	)
+	mux.HandleFunc(
+		"GET /api/v1/vehicles/{vehicle_id}/alerts/active",
+		alertHandler.ListActiveByVehicle,
+	)
+	mux.HandleFunc("GET /api/v1/alerts/{id}", alertHandler.GetByID)
 }

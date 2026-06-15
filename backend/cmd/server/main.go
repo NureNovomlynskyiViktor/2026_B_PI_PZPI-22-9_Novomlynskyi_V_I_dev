@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/database"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
@@ -63,11 +64,16 @@ func main() {
 	telemetryService := telemetry.NewService(telemetryRepository)
 	telemetryHandler := telemetry.NewHandler(telemetryService, log)
 
+	alertRepository := alert.NewPostgresRepository(db)
+	alertService := alert.NewService(alertRepository)
+	alertHandler := alert.NewHandler(alertService, log)
+
 	router := httpserver.NewRouter(
 		healthHandler,
 		vehicleHandler,
 		deviceHandler,
 		telemetryHandler,
+		alertHandler,
 		log,
 	)
 	server := httpserver.New(cfg.HTTP, router)

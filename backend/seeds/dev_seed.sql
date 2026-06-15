@@ -173,4 +173,91 @@ WHERE NOT EXISTS (
       AND existing.measured_at = seed.measured_at::TIMESTAMPTZ
 );
 
+INSERT INTO alerts (
+    id,
+    vehicle_id,
+    telemetry_record_id,
+    type,
+    severity,
+    status,
+    message,
+    recommendation,
+    created_at,
+    resolved_at
+)
+SELECT
+    '44444444-4444-4444-4444-444444444441',
+    telemetry.vehicle_id,
+    telemetry.id,
+    'engine_temperature',
+    'warning',
+    'active',
+    'Engine temperature is above the warning threshold.',
+    'Reduce engine load and monitor the temperature.',
+    '2026-06-15T10:12:00Z',
+    NULL
+FROM telemetry_records telemetry
+WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
+  AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
+  AND telemetry.measured_at = '2026-06-15T10:10:00Z'
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO alerts (
+    id,
+    vehicle_id,
+    telemetry_record_id,
+    type,
+    severity,
+    status,
+    message,
+    recommendation,
+    created_at,
+    resolved_at
+)
+SELECT
+    '44444444-4444-4444-4444-444444444442',
+    telemetry.vehicle_id,
+    telemetry.id,
+    'vibration_level',
+    'critical',
+    'active',
+    'Vehicle vibration reached a critical level.',
+    'Stop the vehicle safely and inspect the engine and mounting components.',
+    '2026-06-15T10:17:00Z',
+    NULL
+FROM telemetry_records telemetry
+WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
+  AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
+  AND telemetry.measured_at = '2026-06-15T10:15:00Z'
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO alerts (
+    id,
+    vehicle_id,
+    telemetry_record_id,
+    type,
+    severity,
+    status,
+    message,
+    recommendation,
+    created_at,
+    resolved_at
+)
+SELECT
+    '44444444-4444-4444-4444-444444444443',
+    telemetry.vehicle_id,
+    telemetry.id,
+    'battery_voltage',
+    'warning',
+    'resolved',
+    'Battery voltage temporarily dropped below the expected level.',
+    'Check battery terminals during the next maintenance inspection.',
+    '2026-06-15T10:03:00Z',
+    '2026-06-15T10:08:00Z'
+FROM telemetry_records telemetry
+WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
+  AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
+  AND telemetry.measured_at = '2026-06-15T10:00:00Z'
+ON CONFLICT (id) DO NOTHING;
+
 COMMIT;

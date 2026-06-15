@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
@@ -52,14 +53,42 @@ func (telemetryService) LatestByVehicle(
 	return telemetry.Record{VehicleID: testID}, nil
 }
 
+type alertService struct{}
+
+func (alertService) ListByVehicle(
+	context.Context,
+	string,
+	int,
+) ([]alert.Alert, error) {
+	return []alert.Alert{}, nil
+}
+
+func (alertService) ListActiveByVehicle(
+	context.Context,
+	string,
+) ([]alert.Alert, error) {
+	return []alert.Alert{}, nil
+}
+
+func (alertService) GetByID(context.Context, string) (alert.Alert, error) {
+	return alert.Alert{ID: testID}, nil
+}
+
 func TestRegisterRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	vehicleHandler := vehicle.NewHandler(vehicleService{}, logger)
 	deviceHandler := device.NewHandler(deviceService{}, logger)
 	telemetryHandler := telemetry.NewHandler(telemetryService{}, logger)
+	alertHandler := alert.NewHandler(alertService{}, logger)
 
 	mux := http.NewServeMux()
-	RegisterRoutes(mux, vehicleHandler, deviceHandler, telemetryHandler)
+	RegisterRoutes(
+		mux,
+		vehicleHandler,
+		deviceHandler,
+		telemetryHandler,
+		alertHandler,
+	)
 
 	paths := []string{
 		"/api/v1/vehicles",
@@ -68,6 +97,9 @@ func TestRegisterRoutes(t *testing.T) {
 		"/api/v1/devices/" + testID,
 		"/api/v1/vehicles/" + testID + "/telemetry",
 		"/api/v1/vehicles/" + testID + "/telemetry/latest",
+		"/api/v1/vehicles/" + testID + "/alerts",
+		"/api/v1/vehicles/" + testID + "/alerts/active",
+		"/api/v1/alerts/" + testID,
 	}
 
 	for _, path := range paths {
