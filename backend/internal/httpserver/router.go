@@ -9,6 +9,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
+	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
@@ -29,6 +30,7 @@ func NewRouter(
 	deviceHandler *device.Handler,
 	telemetryHandler *telemetry.Handler,
 	alertHandler *alert.Handler,
+	statusHandler *vehiclestatus.Handler,
 	logger *slog.Logger,
 ) http.Handler {
 	mux := http.NewServeMux()
@@ -40,6 +42,7 @@ func NewRouter(
 		deviceHandler,
 		telemetryHandler,
 		alertHandler,
+		statusHandler,
 	)
 
 	return requestLogger(mux, logger)

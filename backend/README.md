@@ -9,7 +9,7 @@ The current implementation provides:
 - structured JSON logging;
 - graceful HTTP server startup and shutdown;
 - liveness and readiness endpoints;
-- read-only API v1 endpoints for vehicles, devices, and telemetry.
+- read-only API v1 endpoints for vehicles, devices, telemetry, alerts, and current vehicle status.
 
 Authentication, write operations, MQTT consumption, telemetry ingestion, and other business functions are intentionally not implemented yet.
 
@@ -169,6 +169,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/vehicles/{vehicle_id}/alerts` | List vehicle alerts, newest first |
 | `GET` | `/api/v1/vehicles/{vehicle_id}/alerts/active` | List active vehicle alerts |
 | `GET` | `/api/v1/alerts/{id}` | Get one alert by UUID |
+| `GET` | `/api/v1/vehicles/{vehicle_id}/status` | Get the combined current vehicle status |
 
 List vehicles:
 
@@ -246,6 +247,70 @@ Invoke-RestMethod "http://localhost:8080/api/v1/alerts/$alertId"
 
 Alert lists return an empty JSON array when no records exist. An invalid alert `vehicle_id`, alert UUID, or `limit` returns HTTP status `400`. An unknown valid alert UUID returns `404`.
 
+Get the current status of the demo vehicle:
+
+```powershell
+Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
+```
+
+Example response:
+
+```json
+{
+  "vehicle": {
+    "id": "22222222-2222-2222-2222-222222222222",
+    "owner_id": "11111111-1111-1111-1111-111111111111",
+    "vin": "DEMOAUTONEXIS0001",
+    "brand": "Autonexis",
+    "model": "Demo Car",
+    "year": 2024,
+    "license_plate": "DEMO-001",
+    "created_at": "2026-06-15T09:05:00Z",
+    "updated_at": "2026-06-15T09:05:00Z"
+  },
+  "device": {
+    "id": "33333333-3333-3333-3333-333333333333",
+    "vehicle_id": "22222222-2222-2222-2222-222222222222",
+    "device_uid": "esp32-demo-001",
+    "name": "Demo ESP32",
+    "status": "active",
+    "last_seen_at": "2026-06-15T10:20:00Z",
+    "created_at": "2026-06-15T09:10:00Z",
+    "updated_at": "2026-06-15T10:20:00Z"
+  },
+  "latest_telemetry": {
+    "id": 5,
+    "vehicle_id": "22222222-2222-2222-2222-222222222222",
+    "device_id": "33333333-3333-3333-3333-333333333333",
+    "measured_at": "2026-06-15T10:20:00Z",
+    "received_at": "2026-06-15T10:20:01Z",
+    "engine_temperature": 94.1,
+    "battery_voltage": 13.7,
+    "vibration_level": 1.9,
+    "rpm": 2400,
+    "speed": 70,
+    "fuel_level": 65.7
+  },
+  "active_alerts": [
+    {
+      "id": "44444444-4444-4444-4444-444444444442",
+      "vehicle_id": "22222222-2222-2222-2222-222222222222",
+      "telemetry_record_id": 4,
+      "type": "vibration_level",
+      "severity": "critical",
+      "status": "active",
+      "message": "Vehicle vibration reached a critical level.",
+      "recommendation": "Stop the vehicle safely and inspect the engine and mounting components.",
+      "created_at": "2026-06-15T10:17:00Z",
+      "resolved_at": null
+    }
+  ],
+  "overall_status": "critical"
+}
+```
+
+The overall status is `critical` when any active critical alert exists, otherwise `warning` when any active warning alert exists, and `normal` when neither exists. If the vehicle has no assigned device or telemetry, the corresponding response field is `null`. Invalid vehicle UUIDs return `400`; unknown vehicles return `404`.
+
 Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
 ## Tests
@@ -256,4 +321,4 @@ Run backend tests from the `backend` directory:
 go test ./...
 ```
 
-The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry validation and handlers, and alert validation and handlers.
+The current tests cover configuration, liveness, readiness, API routing, vehicle/device handlers, telemetry and alert validation, and current-status aggregation.
