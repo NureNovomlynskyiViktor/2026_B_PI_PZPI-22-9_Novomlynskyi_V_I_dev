@@ -105,7 +105,7 @@ export function App() {
   }
 
   if (user.role === 'administrator') {
-    return <AdminDashboard user={user} onLogout={handleLogout} />;
+    return <AdminDashboard token={token} user={user} onLogout={handleLogout} />;
   }
 
   return <Dashboard token={token} onLogout={handleLogout} />;

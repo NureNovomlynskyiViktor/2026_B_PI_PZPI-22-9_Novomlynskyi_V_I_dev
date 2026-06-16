@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -178,11 +179,41 @@ func (specialistAssignmentService) AssignByEmail(
 	}, nil
 }
 
+func (specialistAssignmentService) AssignByID(
+	context.Context,
+	string,
+	string,
+	string,
+) (specialistassignment.Assignment, error) {
+	return specialistassignment.Assignment{
+		ID:           testID,
+		VehicleID:    testID,
+		SpecialistID: testID,
+		Specialist: auth.User{
+			ID:    testID,
+			Email: "specialist@example.com",
+			Role:  auth.TechnicalSpecialistRoleCode,
+		},
+	}, nil
+}
+
 func (specialistAssignmentService) ListByVehicle(
 	context.Context,
 	string,
 ) ([]specialistassignment.Assignment, error) {
 	return []specialistassignment.Assignment{}, nil
+}
+
+func (specialistAssignmentService) ListSpecialists(
+	context.Context,
+) ([]auth.User, error) {
+	return []auth.User{
+		{
+			ID:    testID,
+			Email: "specialist@example.com",
+			Role:  auth.TechnicalSpecialistRoleCode,
+		},
+	}, nil
 }
 
 func (specialistAssignmentService) Remove(context.Context, string, string) error {
@@ -268,11 +299,19 @@ func (authService) Login(context.Context, auth.LoginRequest) (auth.AuthResponse,
 	return auth.AuthResponse{AccessToken: "jwt"}, nil
 }
 
-func (authService) CurrentUser(context.Context, string) (auth.User, error) {
+func (authService) CurrentUser(_ context.Context, token string) (auth.User, error) {
+	role := auth.DefaultRoleCode
+	if token == "specialist-jwt" {
+		role = auth.TechnicalSpecialistRoleCode
+	}
+	if token == "admin-jwt" {
+		role = auth.AdministratorRoleCode
+	}
+
 	return auth.User{
 		ID:    testID,
 		Email: "user@example.com",
-		Role:  auth.TechnicalSpecialistRoleCode,
+		Role:  role,
 	}, nil
 }
 
@@ -328,6 +367,11 @@ func TestRegisterRoutes(t *testing.T) {
 		thresholdService{},
 		logger,
 	)
+	adminHandler := admin.NewHandler(
+		vehicleService{},
+		specialistAssignmentService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -347,6 +391,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerThresholdHandler,
 		ownerSpecialistHandler,
 		specialistVehicleHandler,
+		adminHandler,
 		authService{},
 		logger,
 	)
@@ -461,6 +506,26 @@ func TestRegisterRoutes(t *testing.T) {
 			method: http.MethodGet,
 			path:   "/api/v1/specialist/vehicles/" + testID + "/thresholds",
 		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/vehicles",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/specialists",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/vehicles/" + testID + "/specialists",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/admin/vehicles/" + testID + "/specialists",
+		},
+		{
+			method: http.MethodDelete,
+			path:   "/api/v1/admin/vehicles/" + testID + "/specialists/" + testID,
+		},
 	}
 
 	for _, route := range routes {
@@ -513,11 +578,24 @@ func TestRegisterRoutes(t *testing.T) {
 					"email":"specialist@example.com"
 				}`)
 			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/admin/vehicles/") &&
+				strings.HasSuffix(route.path, "/specialists") {
+				body = strings.NewReader(`{
+					"specialist_id":"11111111-1111-1111-1111-111111111111"
+				}`)
+			}
 			request := httptest.NewRequest(route.method, route.path, body)
 			if route.path == "/api/v1/auth/me" ||
 				strings.HasPrefix(route.path, "/api/v1/me/") ||
 				strings.HasPrefix(route.path, "/api/v1/specialist/") {
 				request.Header.Set("Authorization", "Bearer jwt")
+			}
+			if strings.HasPrefix(route.path, "/api/v1/specialist/") {
+				request.Header.Set("Authorization", "Bearer specialist-jwt")
+			}
+			if strings.HasPrefix(route.path, "/api/v1/admin/") {
+				request.Header.Set("Authorization", "Bearer admin-jwt")
 			}
 			recorder := httptest.NewRecorder()
 
@@ -540,6 +618,11 @@ func TestRegisterRoutes(t *testing.T) {
 			}
 			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/specialists") {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/admin/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
 				wantStatus = http.StatusCreated
 			}

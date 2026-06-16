@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
@@ -52,6 +53,7 @@ func NewRouter(
 	ownerThresholdHandler *ownerthreshold.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
+	adminHandler *admin.Handler,
 	authService auth.Service,
 	corsConfig config.CORSConfig,
 	logger *slog.Logger,
@@ -76,6 +78,7 @@ func NewRouter(
 		ownerThresholdHandler,
 		ownerSpecialistHandler,
 		specialistVehicleHandler,
+		adminHandler,
 		authService,
 		logger,
 	)

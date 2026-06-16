@@ -20,6 +20,8 @@ var (
 
 type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (auth.User, error)
+	GetUserByID(ctx context.Context, id string) (auth.User, error)
+	ListSpecialists(ctx context.Context) ([]auth.User, error)
 	Create(ctx context.Context, vehicleID string, specialist auth.User, assignedBy string) (Assignment, error)
 	ListByVehicle(ctx context.Context, vehicleID string) ([]Assignment, error)
 	Delete(ctx context.Context, vehicleID string, specialistID string) error
@@ -63,6 +65,72 @@ func (r *PostgresRepository) GetUserByEmail(
 	}
 
 	return user, nil
+}
+
+func (r *PostgresRepository) GetUserByID(ctx context.Context, id string) (auth.User, error) {
+	const query = `
+		SELECT
+			users.id,
+			users.role_id,
+			roles.code,
+			users.email,
+			users.full_name,
+			users.is_active,
+			users.created_at,
+			users.updated_at
+		FROM users
+		INNER JOIN roles ON roles.id = users.role_id
+		WHERE users.id = $1
+	`
+
+	user, err := scanUser(r.db.QueryRowContext(ctx, query, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return auth.User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return auth.User{}, fmt.Errorf("query user by ID: %w", err)
+	}
+
+	return user, nil
+}
+
+func (r *PostgresRepository) ListSpecialists(ctx context.Context) ([]auth.User, error) {
+	const query = `
+		SELECT
+			users.id,
+			users.role_id,
+			roles.code,
+			users.email,
+			users.full_name,
+			users.is_active,
+			users.created_at,
+			users.updated_at
+		FROM users
+		INNER JOIN roles ON roles.id = users.role_id
+		WHERE roles.code = $1
+		  AND users.is_active = TRUE
+		ORDER BY users.email, users.id
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, auth.TechnicalSpecialistRoleCode)
+	if err != nil {
+		return nil, fmt.Errorf("query technical specialists: %w", err)
+	}
+	defer rows.Close()
+
+	users := make([]auth.User, 0)
+	for rows.Next() {
+		user, err := scanUser(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan technical specialist: %w", err)
+		}
+		users = append(users, user)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate technical specialists: %w", err)
+	}
+
+	return users, nil
 }
 
 func (r *PostgresRepository) Create(

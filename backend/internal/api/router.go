@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -38,6 +39,7 @@ func RegisterRoutes(
 	ownerThresholdHandler *ownerthreshold.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
+	adminHandler *admin.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
 ) {
@@ -119,6 +121,26 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/specialist/vehicles/{vehicle_id}/thresholds",
 		auth.RequireUser(authService, logger, specialistVehicleHandler.Thresholds),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/vehicles",
+		auth.RequireUser(authService, logger, adminHandler.ListVehicles),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/specialists",
+		auth.RequireUser(authService, logger, adminHandler.ListSpecialists),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/vehicles/{vehicle_id}/specialists",
+		auth.RequireUser(authService, logger, adminHandler.ListVehicleSpecialists),
+	)
+	mux.HandleFunc(
+		"POST /api/v1/admin/vehicles/{vehicle_id}/specialists",
+		auth.RequireUser(authService, logger, adminHandler.AssignVehicleSpecialist),
+	)
+	mux.HandleFunc(
+		"DELETE /api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}",
+		auth.RequireUser(authService, logger, adminHandler.RemoveVehicleSpecialist),
 	)
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)

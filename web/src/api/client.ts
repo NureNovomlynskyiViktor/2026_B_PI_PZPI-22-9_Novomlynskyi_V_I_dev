@@ -232,6 +232,54 @@ export const api = {
     );
   },
 
+  listAdminVehicles(token: string): Promise<Vehicle[]> {
+    return apiRequest<Vehicle[]>('/api/v1/admin/vehicles', {}, token);
+  },
+
+  listAdminSpecialists(token: string): Promise<User[]> {
+    return apiRequest<User[]>('/api/v1/admin/specialists', {}, token);
+  },
+
+  listAdminVehicleSpecialists(
+    token: string,
+    vehicleID: string,
+  ): Promise<SpecialistAssignment[]> {
+    return apiRequest<SpecialistAssignment[]>(
+      `/api/v1/admin/vehicles/${vehicleID}/specialists`,
+      {},
+      token,
+    );
+  },
+
+  assignAdminVehicleSpecialist(
+    token: string,
+    vehicleID: string,
+    specialistID: string,
+  ): Promise<SpecialistAssignment> {
+    return apiRequest<SpecialistAssignment>(
+      `/api/v1/admin/vehicles/${vehicleID}/specialists`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ specialist_id: specialistID }),
+      },
+      token,
+    );
+  },
+
+  removeAdminVehicleSpecialist(
+    token: string,
+    vehicleID: string,
+    specialistID: string,
+  ): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/admin/vehicles/${vehicleID}/specialists/${specialistID}`,
+      {
+        method: 'DELETE',
+      },
+      token,
+    );
+  },
+
   listDevices(token: string): Promise<Device[]> {
     return apiRequest<Device[]>('/api/v1/me/devices', {}, token);
   },

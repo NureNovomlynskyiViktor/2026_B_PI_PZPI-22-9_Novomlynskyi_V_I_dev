@@ -14,7 +14,8 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
-- protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints.
+- protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints;
+- administrator specialist-assignment endpoints for organizational vehicle access management.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -280,6 +281,11 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/specialist/vehicles` | List vehicles assigned to the current technical specialist |
 | `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/status` | Get status for an assigned specialist vehicle |
 | `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/thresholds` | Get read-only thresholds for an assigned specialist vehicle |
+| `GET` | `/api/v1/admin/vehicles` | List all vehicles for administrator assignment management |
+| `GET` | `/api/v1/admin/specialists` | List active users with the `technical_specialist` role |
+| `GET` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | List specialists assigned to a vehicle |
+| `POST` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | Assign a technical specialist to a vehicle |
+| `DELETE` | `/api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}` | Remove a specialist assignment from a vehicle |
 
 ### Authentication
 
@@ -627,6 +633,72 @@ Invoke-RestMethod `
 ```
 
 Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds remain read-only in this step; specialist-managed threshold editing is planned later.
+
+### Administrator specialist assignment
+
+Administrator endpoints require a Bearer token for a user whose role is `administrator`. Users without the administrator role receive `403`.
+
+For local development, registration still creates `vehicle_owner` users. To convert a local test account into an administrator after registering it, run:
+
+```powershell
+docker exec vehicle-monitoring-postgres psql `
+  -U vehicle_monitoring `
+  -d vehicle_monitoring `
+  -c "UPDATE users SET role_id = (SELECT id FROM roles WHERE code = 'administrator') WHERE email = 'admin@example.com';"
+```
+
+List vehicles and technical specialists:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/admin/vehicles" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/admin/specialists" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+```
+
+Assign a technical specialist to a vehicle:
+
+```powershell
+$adminAssignmentBody = @{
+  specialist_id = $specialistUserId
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/admin/vehicles/$ownedVehicleId/specialists" `
+  -Headers @{ Authorization = "Bearer $adminToken" } `
+  -ContentType "application/json" `
+  -Body $adminAssignmentBody
+```
+
+The assignment request also accepts `email` instead of `specialist_id`:
+
+```json
+{
+  "email": "specialist@example.com"
+}
+```
+
+List and remove assigned specialists:
+
+```powershell
+$adminAssignments = Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/admin/vehicles/$ownedVehicleId/specialists" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+
+Invoke-RestMethod `
+  -Method Delete `
+  -Uri "http://localhost:8080/api/v1/admin/vehicles/$ownedVehicleId/specialists/$($adminAssignments[0].specialist_id)" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+```
+
+Only existing users with the `technical_specialist` role can be assigned. Unknown vehicles or specialists return `404`, invalid UUIDs return `400`, and duplicate assignments return `409`. The endpoints reuse the existing `vehicle_specialist_assignments` table; no new migration is required for this step. Threshold editing and specialist recommendation workflows are planned later.
 
 List vehicles:
 

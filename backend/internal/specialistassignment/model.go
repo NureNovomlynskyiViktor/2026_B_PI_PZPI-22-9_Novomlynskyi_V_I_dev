@@ -18,3 +18,8 @@ type Assignment struct {
 type AssignRequest struct {
 	Email string `json:"email"`
 }
+
+type AdminAssignRequest struct {
+	SpecialistID string `json:"specialist_id"`
+	Email        string `json:"email"`
+}

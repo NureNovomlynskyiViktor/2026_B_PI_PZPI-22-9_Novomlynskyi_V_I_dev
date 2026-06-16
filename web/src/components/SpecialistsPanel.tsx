@@ -36,7 +36,9 @@ export function SpecialistsPanel({
           <p className="muted">
             Specialists assigned to this vehicle can view its status and
             thresholds. Threshold editing is planned for a later, safer role
-            workflow.
+            workflow. In the final system, specialist assignment is managed by
+            administrators; this owner panel remains available for the current
+            demonstration flow.
           </p>
         </div>
         {isLoading && <span className="badge">Refreshing</span>}

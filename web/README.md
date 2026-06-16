@@ -22,13 +22,13 @@ The dashboard supports:
 - showing telemetry history in a compact table with lightweight trend cards;
 - resolving active alerts from the dashboard;
 - viewing technical monitoring thresholds without editing them;
-- managing technical specialist assignments by email;
+- showing the owner specialist assignment panel with a note that final assignment management belongs to administrators;
 - specialist view for assigned vehicles, status, and read-only thresholds;
-- administrator workspace placeholder for future management features;
+- administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, and removing assignments;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
-Charts, complex state management, full administrator management, specialist threshold editing, and mobile UI are intentionally not included yet.
+Charts, complex state management, full administrator management, specialist threshold editing, recommendation workflows, and mobile UI are intentionally not included yet.
 
 ## Requirements
 
@@ -111,15 +111,15 @@ npm run build
    - active alerts remain visible;
    - active alerts can be resolved with the `Resolve` button;
    - monitoring thresholds are visible as read-only technical limits;
-   - assigned technical specialists can be listed and managed by email;
+   - assigned technical specialists can be listed in the owner demonstration panel;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
 Role-aware behavior:
 
-- `vehicle_owner` sees the existing owner dashboard. The web dashboard remains useful for bachelor project demonstration, while the final product direction keeps the mobile app as the primary owner client.
+- `vehicle_owner` sees the existing owner dashboard. The web dashboard remains useful for bachelor project demonstration, while the final product direction keeps the mobile app as the primary owner client. The owner specialists panel now notes that administrator-managed assignment is the final system direction.
 - `technical_specialist` sees the specialist workspace with assigned vehicles, selected vehicle status, and read-only thresholds.
-- `administrator` sees an administration foundation placeholder for future user, role, specialist assignment, and recommendation management.
+- `administrator` sees an administration workspace for assigning technical specialists to vehicles. Broader user/role management, recommendations, and threshold editing are planned later.
 
 The dashboard sends demo telemetry through the backend REST ingestion endpoint:
 
@@ -180,7 +180,7 @@ POST /api/v1/me/vehicles/{vehicle_id}/specialists
 DELETE /api/v1/me/vehicles/{vehicle_id}/specialists/{specialist_id}
 ```
 
-The dashboard provides a small assignment panel for vehicle owners. The assigned user must already exist with the `technical_specialist` role. Specialist-facing dashboard screens are intentionally left for a later step; the backend already exposes assigned-vehicle access endpoints for future UI work.
+The owner dashboard keeps this panel for the current demonstration flow, but the final product direction moves specialist assignment to the administrator web workspace. The assigned user must already exist with the `technical_specialist` role.
 
 Specialist dashboard endpoints:
 
@@ -191,6 +191,29 @@ GET /api/v1/specialist/vehicles/{vehicle_id}/thresholds
 ```
 
 The specialist workspace does not expose owner-only actions such as vehicle creation, device creation, demo telemetry sending, alert resolution, or specialist assignment.
+
+Administrator dashboard endpoints:
+
+```http
+GET /api/v1/admin/vehicles
+GET /api/v1/admin/specialists
+GET /api/v1/admin/vehicles/{vehicle_id}/specialists
+POST /api/v1/admin/vehicles/{vehicle_id}/specialists
+DELETE /api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}
+```
+
+The administrator workspace shows all vehicles, active technical specialists, and assignments for the selected vehicle. To test the workflow:
+
+1. Register or login as an administrator.
+2. Ensure at least one user has the `technical_specialist` role.
+3. Select a vehicle.
+4. Select a specialist from the dropdown.
+5. Click `Assign specialist`.
+6. Verify the specialist appears in the assigned specialists table.
+7. Click `Remove` to delete the assignment.
+8. Login as the specialist and verify the vehicle appears in the specialist workspace after assignment.
+
+Duplicate assignments are reported by the backend as a conflict. Threshold editing is still unavailable in the administrator dashboard; specialist-managed thresholds and recommendation workflows are planned later.
 
 Telemetry for a created device can also be sent through MQTT.
 

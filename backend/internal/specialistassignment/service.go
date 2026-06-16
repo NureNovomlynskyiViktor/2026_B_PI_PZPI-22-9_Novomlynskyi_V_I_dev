@@ -20,7 +20,9 @@ var (
 
 type Service interface {
 	AssignByEmail(ctx context.Context, vehicleID string, email string, assignedBy string) (Assignment, error)
+	AssignByID(ctx context.Context, vehicleID string, specialistID string, assignedBy string) (Assignment, error)
 	ListByVehicle(ctx context.Context, vehicleID string) ([]Assignment, error)
+	ListSpecialists(ctx context.Context) ([]auth.User, error)
 	Remove(ctx context.Context, vehicleID string, specialistID string) error
 	ListVehiclesForSpecialist(ctx context.Context, specialistID string) ([]vehicle.Vehicle, error)
 	GetAssignedVehicle(ctx context.Context, specialistID string, vehicleID string) (vehicle.Vehicle, error)
@@ -56,6 +58,29 @@ func (s *service) AssignByEmail(
 	return s.repository.Create(ctx, vehicleID, specialist, assignedBy)
 }
 
+func (s *service) AssignByID(
+	ctx context.Context,
+	vehicleID string,
+	specialistID string,
+	assignedBy string,
+) (Assignment, error) {
+	if !identifier.IsUUID(vehicleID) ||
+		!identifier.IsUUID(specialistID) ||
+		!identifier.IsUUID(assignedBy) {
+		return Assignment{}, ErrInvalidInput
+	}
+
+	specialist, err := s.repository.GetUserByID(ctx, specialistID)
+	if err != nil {
+		return Assignment{}, err
+	}
+	if specialist.Role != auth.TechnicalSpecialistRoleCode {
+		return Assignment{}, ErrInvalidRole
+	}
+
+	return s.repository.Create(ctx, vehicleID, specialist, assignedBy)
+}
+
 func (s *service) ListByVehicle(
 	ctx context.Context,
 	vehicleID string,
@@ -65,6 +90,10 @@ func (s *service) ListByVehicle(
 	}
 
 	return s.repository.ListByVehicle(ctx, vehicleID)
+}
+
+func (s *service) ListSpecialists(ctx context.Context) ([]auth.User, error) {
+	return s.repository.ListSpecialists(ctx)
 }
 
 func (s *service) Remove(

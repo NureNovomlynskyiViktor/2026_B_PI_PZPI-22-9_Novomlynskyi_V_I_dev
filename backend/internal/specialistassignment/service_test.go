@@ -28,6 +28,17 @@ func (r *stubRepository) GetUserByEmail(context.Context, string) (auth.User, err
 	return r.user, nil
 }
 
+func (r *stubRepository) GetUserByID(context.Context, string) (auth.User, error) {
+	if r.err != nil {
+		return auth.User{}, r.err
+	}
+	return r.user, nil
+}
+
+func (r *stubRepository) ListSpecialists(context.Context) ([]auth.User, error) {
+	return []auth.User{r.user}, r.err
+}
+
 func (r *stubRepository) Create(
 	context.Context,
 	string,
@@ -69,6 +80,23 @@ func TestAssignByEmailRequiresTechnicalSpecialist(t *testing.T) {
 		context.Background(),
 		testVehicleID,
 		"user@example.com",
+		testOwnerID,
+	)
+
+	if !errors.Is(err, ErrInvalidRole) {
+		t.Fatalf("expected ErrInvalidRole, got %v", err)
+	}
+}
+
+func TestAssignByIDRequiresTechnicalSpecialist(t *testing.T) {
+	service := NewService(&stubRepository{
+		user: auth.User{ID: testSpecialistID, Role: auth.DefaultRoleCode},
+	})
+
+	_, err := service.AssignByID(
+		context.Background(),
+		testVehicleID,
+		testSpecialistID,
 		testOwnerID,
 	)
 
