@@ -1,5 +1,9 @@
 # Mobile Client
 
-This directory is reserved for the mobile client of the basic functional version.
+This directory contains mobile client work for the basic functional version of Autonexis.
 
-No mobile framework has been selected or initialized yet.
+The initial Android vehicle owner app foundation is located in:
+
+- `mobile/android`
+
+See `mobile/android/README.md` for Android Studio setup, backend URL notes, and the current owner app flow.

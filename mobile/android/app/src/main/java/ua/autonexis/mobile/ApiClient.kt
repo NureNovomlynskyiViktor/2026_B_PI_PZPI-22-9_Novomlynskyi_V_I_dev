@@ -1,0 +1,174 @@
+package ua.autonexis.mobile
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+class ApiException(val statusCode: Int, message: String) : Exception(message)
+
+class ApiClient(var baseUrl: String) {
+    fun login(email: String, password: String): AuthResult {
+        val body = JSONObject()
+            .put("email", email)
+            .put("password", password)
+
+        val json = JSONObject(request("POST", "/api/v1/auth/login", null, body.toString()))
+        return AuthResult(
+            user = parseUser(json.getJSONObject("user")),
+            accessToken = json.getString("access_token"),
+        )
+    }
+
+    fun currentUser(token: String): User {
+        return parseUser(JSONObject(request("GET", "/api/v1/auth/me", token)))
+    }
+
+    fun listOwnerVehicles(token: String): List<Vehicle> {
+        return parseVehicleArray(JSONArray(request("GET", "/api/v1/me/vehicles", token)))
+    }
+
+    fun getVehicleStatus(token: String, vehicleId: String): VehicleStatus {
+        val json = JSONObject(request("GET", "/api/v1/me/vehicles/$vehicleId/status", token))
+        val telemetryJson = json.optJSONObject("latest_telemetry")
+        val deviceJson = json.optJSONObject("device")
+
+        return VehicleStatus(
+            vehicle = parseVehicle(json.getJSONObject("vehicle")),
+            device = deviceJson?.let(::parseDevice),
+            latestTelemetry = telemetryJson?.let(::parseTelemetry),
+            activeAlerts = parseAlertArray(json.optJSONArray("active_alerts") ?: JSONArray()),
+            overallStatus = json.optString("overall_status", "normal"),
+        )
+    }
+
+    fun listVehicleThresholds(token: String, vehicleId: String): List<ThresholdRule> {
+        val payload = request("GET", "/api/v1/me/vehicles/$vehicleId/thresholds", token)
+        val items = JSONArray(payload)
+        return List(items.length()) { index -> parseThreshold(items.getJSONObject(index)) }
+    }
+
+    private fun request(method: String, path: String, token: String?, body: String? = null): String {
+        val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+        val connection = URL("$normalizedBaseUrl$path").openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 10_000
+        connection.setRequestProperty("Accept", "application/json")
+
+        if (!token.isNullOrBlank()) {
+            connection.setRequestProperty("Authorization", "Bearer $token")
+        }
+
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { stream ->
+                stream.write(body.toByteArray(Charsets.UTF_8))
+            }
+        }
+
+        val status = connection.responseCode
+        val responseText = if (status in 200..299) {
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } else {
+            connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        }
+
+        if (status !in 200..299) {
+            throw ApiException(status, parseError(responseText, status))
+        }
+
+        return responseText
+    }
+
+    private fun parseError(responseText: String, status: Int): String {
+        if (responseText.isBlank()) {
+            return "Request failed with status $status"
+        }
+
+        return try {
+            JSONObject(responseText).optString("error", "Request failed with status $status")
+        } catch (_: Exception) {
+            "Request failed with status $status"
+        }
+    }
+
+    private fun parseVehicleArray(items: JSONArray): List<Vehicle> {
+        return List(items.length()) { index -> parseVehicle(items.getJSONObject(index)) }
+    }
+
+    private fun parseAlertArray(items: JSONArray): List<Alert> {
+        return List(items.length()) { index -> parseAlert(items.getJSONObject(index)) }
+    }
+
+    private fun parseUser(json: JSONObject): User {
+        return User(
+            id = json.getString("id"),
+            email = json.getString("email"),
+            role = json.optString("role", ""),
+            fullName = json.optString("full_name", ""),
+        )
+    }
+
+    private fun parseVehicle(json: JSONObject): Vehicle {
+        return Vehicle(
+            id = json.getString("id"),
+            brand = json.optString("brand", ""),
+            model = json.optString("model", ""),
+            year = json.optionalInt("year"),
+            licensePlate = json.optionalString("license_plate"),
+        )
+    }
+
+    private fun parseDevice(json: JSONObject): Device {
+        return Device(
+            id = json.getString("id"),
+            deviceUid = json.optString("device_uid", ""),
+            name = json.optionalString("name"),
+            status = json.optString("status", ""),
+            lastSeenAt = json.optionalString("last_seen_at"),
+        )
+    }
+
+    private fun parseTelemetry(json: JSONObject): TelemetryRecord {
+        return TelemetryRecord(
+            measuredAt = json.optString("measured_at", ""),
+            engineTemperature = json.optDouble("engine_temperature", 0.0),
+            batteryVoltage = json.optDouble("battery_voltage", 0.0),
+            vibrationLevel = json.optDouble("vibration_level", 0.0),
+            rpm = json.optInt("rpm", 0),
+            speed = json.optInt("speed", 0),
+            fuelLevel = json.optDouble("fuel_level", 0.0),
+        )
+    }
+
+    private fun parseAlert(json: JSONObject): Alert {
+        return Alert(
+            id = json.getString("id"),
+            type = json.optString("type", ""),
+            severity = json.optString("severity", ""),
+            message = json.optString("message", ""),
+            recommendation = json.optionalString("recommendation"),
+            createdAt = json.optString("created_at", ""),
+        )
+    }
+
+    private fun parseThreshold(json: JSONObject): ThresholdRule {
+        return ThresholdRule(
+            metric = json.optString("metric", json.optString("parameter", "")),
+            severity = json.optString("severity", ""),
+            value = json.optDouble("value", 0.0),
+            unit = json.optString("unit", ""),
+            description = json.optString("description", ""),
+        )
+    }
+
+    private fun JSONObject.optionalString(name: String): String? {
+        return if (isNull(name)) null else optString(name)
+    }
+
+    private fun JSONObject.optionalInt(name: String): Int? {
+        return if (isNull(name)) null else optInt(name)
+    }
+}

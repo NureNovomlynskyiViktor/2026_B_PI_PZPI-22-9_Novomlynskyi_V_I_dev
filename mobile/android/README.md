@@ -1,0 +1,101 @@
+# Autonexis Android Owner App
+
+This directory contains the initial native Android Kotlin foundation for the Autonexis vehicle owner mobile app.
+
+The app is intentionally simple at this stage. It is meant to demonstrate the owner-facing flow of the basic functional version while the web dashboard remains focused on technical specialist and administrator workflows.
+
+## Implemented Screens
+
+- Login screen.
+- Owner vehicles screen.
+- Vehicle status/details screen.
+
+The vehicle details screen shows:
+
+- current user-owned vehicle data;
+- assigned device information if available;
+- overall vehicle status;
+- latest telemetry summary;
+- active alerts;
+- read-only technical thresholds.
+
+Threshold editing is not available in the owner mobile app.
+
+## Backend API Integration
+
+The app uses the existing backend endpoints:
+
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/me/vehicles`
+- `GET /api/v1/me/vehicles/{vehicle_id}/status`
+- `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
+
+The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
+
+## Demo Account
+
+Use the development seed account:
+
+- Email: `owner@example.com`
+- Password: `DemoPass123!`
+
+Seeded accounts are for local development and demonstration only.
+
+## Backend Base URL
+
+Default Android Emulator URL:
+
+```text
+http://10.0.2.2:8080
+```
+
+Use `10.0.2.2` because Android Emulator maps that address to the host machine running the Go backend.
+
+For a physical Android device, use your computer's local network IP address, for example:
+
+```text
+http://192.168.1.20:8080
+```
+
+The backend and the phone must be reachable on the same local network.
+
+## Run Backend Locally
+
+From the repository root:
+
+```powershell
+docker compose up -d
+```
+
+Apply migrations and the development seed as described in `backend/README.md`, then start the backend:
+
+```powershell
+cd backend
+go run ./cmd/server
+```
+
+## Open in Android Studio
+
+1. Open Android Studio.
+2. Select `Open`.
+3. Choose `mobile/android`.
+4. Let Android Studio sync Gradle.
+5. Start an Android Emulator.
+6. Run the `app` configuration.
+
+On the login screen, keep the default backend URL for the emulator:
+
+```text
+http://10.0.2.2:8080
+```
+
+Then log in as `owner@example.com` with password `DemoPass123!`.
+
+## Planned Next Steps
+
+- Improve secure token storage.
+- Add owner registration if the product flow requires it.
+- Add push-notification foundation for critical alerts.
+- Add better offline/error states.
+- Add vehicle and device creation flows only if they are needed in the mobile client.

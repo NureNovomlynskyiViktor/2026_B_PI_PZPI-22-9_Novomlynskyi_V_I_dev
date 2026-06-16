@@ -1,0 +1,64 @@
+package ua.autonexis.mobile
+
+data class User(
+    val id: String,
+    val email: String,
+    val role: String,
+    val fullName: String,
+)
+
+data class AuthResult(
+    val user: User,
+    val accessToken: String,
+)
+
+data class Vehicle(
+    val id: String,
+    val brand: String,
+    val model: String,
+    val year: Int?,
+    val licensePlate: String?,
+)
+
+data class Device(
+    val id: String,
+    val deviceUid: String,
+    val name: String?,
+    val status: String,
+    val lastSeenAt: String?,
+)
+
+data class TelemetryRecord(
+    val measuredAt: String,
+    val engineTemperature: Double,
+    val batteryVoltage: Double,
+    val vibrationLevel: Double,
+    val rpm: Int,
+    val speed: Int,
+    val fuelLevel: Double,
+)
+
+data class Alert(
+    val id: String,
+    val type: String,
+    val severity: String,
+    val message: String,
+    val recommendation: String?,
+    val createdAt: String,
+)
+
+data class ThresholdRule(
+    val metric: String,
+    val severity: String,
+    val value: Double,
+    val unit: String,
+    val description: String,
+)
+
+data class VehicleStatus(
+    val vehicle: Vehicle,
+    val device: Device?,
+    val latestTelemetry: TelemetryRecord?,
+    val activeAlerts: List<Alert>,
+    val overallStatus: String,
+)

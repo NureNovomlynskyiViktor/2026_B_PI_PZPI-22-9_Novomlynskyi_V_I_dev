@@ -1,0 +1,398 @@
+package ua.autonexis.mobile
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private lateinit var sessionStore: SessionStore
+    private lateinit var apiClient: ApiClient
+
+    private var currentUser: User? = null
+    private var vehicles: List<Vehicle> = emptyList()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        sessionStore = SessionStore(this)
+        apiClient = ApiClient(sessionStore.baseUrl)
+
+        val token = sessionStore.token
+        if (token.isNullOrBlank()) {
+            showLoginScreen()
+        } else {
+            loadOwnerDashboard(token)
+        }
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun showLoginScreen(message: String? = null) {
+        val content = verticalLayout()
+        content.addView(title("Autonexis"))
+        content.addView(subtitle("Vehicle owner mobile app foundation"))
+
+        val baseUrlInput = input("Backend base URL", sessionStore.baseUrl)
+        val emailInput = input("Email", "owner@example.com")
+        val passwordInput = input("Password", "DemoPass123!")
+        passwordInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
+        val loginButton = button("Log in")
+
+        content.addView(label("Backend URL"))
+        content.addView(baseUrlInput)
+        content.addView(label("Email"))
+        content.addView(emailInput)
+        content.addView(label("Password"))
+        content.addView(passwordInput)
+        content.addView(loginButton)
+        content.addView(statusView)
+        content.addView(info("Use http://10.0.2.2:8080 in the Android Emulator. Use your computer LAN IP for a physical device."))
+
+        loginButton.setOnClickListener {
+            val baseUrl = baseUrlInput.text.toString().trim()
+            val email = emailInput.text.toString().trim()
+            val password = passwordInput.text.toString()
+
+            if (baseUrl.isBlank() || email.isBlank() || password.isBlank()) {
+                statusView.text = "Backend URL, email, and password are required."
+                statusView.setTextColor(Color.rgb(180, 35, 24))
+                return@setOnClickListener
+            }
+
+            loginButton.isEnabled = false
+            statusView.text = "Logging in..."
+            statusView.setTextColor(Color.rgb(80, 80, 80))
+
+            runAsync(
+                task = {
+                    apiClient.baseUrl = baseUrl
+                    apiClient.login(email, password)
+                },
+                onSuccess = { result ->
+                    sessionStore.baseUrl = baseUrl
+                    sessionStore.token = result.accessToken
+                    currentUser = result.user
+                    if (result.user.role != "vehicle_owner") {
+                        showUnsupportedRoleScreen(result.user)
+                    } else {
+                        loadOwnerDashboard(result.accessToken)
+                    }
+                },
+                onError = { error ->
+                    loginButton.isEnabled = true
+                    statusView.text = error.userMessage()
+                    statusView.setTextColor(Color.rgb(180, 35, 24))
+                },
+            )
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun loadOwnerDashboard(token: String) {
+        showLoading("Loading owner dashboard...")
+        runAsync(
+            task = {
+                val user = apiClient.currentUser(token)
+                val ownerVehicles = apiClient.listOwnerVehicles(token)
+                Pair(user, ownerVehicles)
+            },
+            onSuccess = { result ->
+                val user = result.first
+                currentUser = user
+                if (user.role != "vehicle_owner") {
+                    showUnsupportedRoleScreen(user)
+                    return@runAsync
+                }
+
+                vehicles = result.second
+                showVehiclesScreen(user, vehicles)
+            },
+            onError = { error ->
+                sessionStore.clearToken()
+                showLoginScreen(error.userMessage())
+            },
+        )
+    }
+
+    private fun showUnsupportedRoleScreen(user: User) {
+        val content = verticalLayout()
+        content.addView(title("Autonexis"))
+        content.addView(subtitle("Signed in as ${user.email}"))
+        content.addView(text("Role: ${user.role}"))
+        content.addView(info("This mobile app foundation is intended for vehicle owners. Specialist and administrator workflows are available in the web dashboard."))
+        content.addView(button("Log out").apply {
+            setOnClickListener {
+                sessionStore.clearToken()
+                showLoginScreen()
+            }
+        })
+
+        setContentView(scroll(content))
+    }
+
+    private fun showVehiclesScreen(user: User, ownerVehicles: List<Vehicle>) {
+        val content = verticalLayout()
+        content.addView(title("Owner Vehicles"))
+        content.addView(text(user.email))
+        content.addView(text("Role: ${user.role}"))
+        content.addView(button("Refresh").apply {
+            setOnClickListener { sessionStore.token?.let(::loadOwnerDashboard) }
+        })
+        content.addView(button("Log out").apply {
+            setOnClickListener {
+                sessionStore.clearToken()
+                showLoginScreen()
+            }
+        })
+
+        if (ownerVehicles.isEmpty()) {
+            content.addView(info("No vehicles found for this owner account yet. Create one through the web demo or backend API."))
+        } else {
+            ownerVehicles.forEach { vehicle ->
+                content.addView(card {
+                    addView(subtitle("${vehicle.brand} ${vehicle.model}"))
+                    addView(text("Year: ${vehicle.year ?: "n/a"}"))
+                    addView(text("Plate: ${vehicle.licensePlate ?: "n/a"}"))
+                    addView(text("ID: ${vehicle.id}", small = true))
+                    addView(button("Open status").apply {
+                        setOnClickListener { showVehicleDetails(vehicle.id) }
+                    })
+                })
+            }
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun showVehicleDetails(vehicleId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Loading vehicle status...")
+
+        runAsync(
+            task = {
+                val status = apiClient.getVehicleStatus(token, vehicleId)
+                val thresholds = apiClient.listVehicleThresholds(token, vehicleId)
+                Pair(status, thresholds)
+            },
+            onSuccess = { result ->
+                showVehicleStatusScreen(result.first, result.second)
+            },
+            onError = { error ->
+                showErrorScreen(error.userMessage()) {
+                    val user = currentUser
+                    if (user == null) {
+                        showLoginScreen()
+                    } else {
+                        showVehiclesScreen(user, vehicles)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
+        val vehicle = status.vehicle
+        val content = verticalLayout()
+        content.addView(title("${vehicle.brand} ${vehicle.model}"))
+        content.addView(text("Overall status: ${status.overallStatus.uppercase()}"))
+        content.addView(text("Vehicle ID: ${vehicle.id}", small = true))
+        content.addView(button("Back to vehicles").apply {
+            setOnClickListener { currentUser?.let { showVehiclesScreen(it, vehicles) } }
+        })
+        content.addView(button("Refresh status").apply {
+            setOnClickListener { showVehicleDetails(vehicle.id) }
+        })
+
+        content.addView(card {
+            addView(subtitle("Assigned Device"))
+            val device = status.device
+            if (device == null) {
+                addView(info("No assigned device found."))
+            } else {
+                addView(text(device.name ?: "Unnamed device"))
+                addView(text("UID: ${device.deviceUid}"))
+                addView(text("Status: ${device.status}"))
+                addView(text("Last seen: ${device.lastSeenAt ?: "n/a"}"))
+            }
+        })
+
+        content.addView(card {
+            addView(subtitle("Latest Telemetry"))
+            val telemetry = status.latestTelemetry
+            if (telemetry == null) {
+                addView(info("No telemetry records yet."))
+            } else {
+                addView(text("Measured at: ${telemetry.measuredAt}"))
+                addView(text("Engine temperature: ${telemetry.engineTemperature} C"))
+                addView(text("Battery voltage: ${telemetry.batteryVoltage} V"))
+                addView(text("Vibration level: ${telemetry.vibrationLevel}"))
+                addView(text("RPM: ${telemetry.rpm}"))
+                addView(text("Speed: ${telemetry.speed} km/h"))
+                addView(text("Fuel level: ${telemetry.fuelLevel}%"))
+            }
+        })
+
+        content.addView(card {
+            addView(subtitle("Active Alerts"))
+            if (status.activeAlerts.isEmpty()) {
+                addView(info("No active alerts."))
+            } else {
+                status.activeAlerts.forEach { alert ->
+                    addView(text("${alert.severity.uppercase()} - ${alert.type}"))
+                    addView(text(alert.message))
+                    alert.recommendation?.let { addView(info("Recommendation: $it")) }
+                    addView(text("Created: ${alert.createdAt}", small = true))
+                }
+            }
+        })
+
+        content.addView(card {
+            addView(subtitle("Read-only Thresholds"))
+            if (thresholds.isEmpty()) {
+                addView(info("No thresholds configured for this vehicle."))
+            } else {
+                thresholds.forEach { threshold ->
+                    addView(text("${threshold.metric} / ${threshold.severity}: ${threshold.value} ${threshold.unit}"))
+                    if (threshold.description.isNotBlank()) {
+                        addView(text(threshold.description, small = true))
+                    }
+                }
+            }
+            addView(info("Threshold values are technical monitoring limits and are not editable in the owner mobile app."))
+        })
+
+        setContentView(scroll(content))
+    }
+
+    private fun showLoading(message: String) {
+        val content = verticalLayout()
+        content.gravity = android.view.Gravity.CENTER
+        content.addView(ProgressBar(this))
+        content.addView(text(message))
+        setContentView(content)
+    }
+
+    private fun showErrorScreen(message: String, onBack: () -> Unit) {
+        val content = verticalLayout()
+        content.addView(title("Something went wrong"))
+        content.addView(text(message))
+        content.addView(button("Back").apply { setOnClickListener { onBack() } })
+        setContentView(scroll(content))
+    }
+
+    private fun <T> runAsync(task: () -> T, onSuccess: (T) -> Unit, onError: (Exception) -> Unit) {
+        executor.execute {
+            try {
+                val result = task()
+                mainHandler.post { onSuccess(result) }
+            } catch (error: Exception) {
+                mainHandler.post { onError(error) }
+            }
+        }
+    }
+
+    private fun Exception.userMessage(): String {
+        return message ?: "Unexpected error"
+    }
+
+    private fun scroll(content: LinearLayout): ScrollView {
+        return ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(245, 247, 250))
+            addView(content)
+        }
+    }
+
+    private fun verticalLayout(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dp(), 24.dp(), 20.dp(), 24.dp())
+        }
+    }
+
+    private fun card(builder: LinearLayout.() -> Unit): LinearLayout {
+        return verticalLayout().apply {
+            setBackgroundColor(Color.WHITE)
+            val margin = 8.dp()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                setMargins(0, margin, 0, margin)
+            }
+            setPadding(16.dp(), 16.dp(), 16.dp(), 16.dp())
+            builder()
+        }
+    }
+
+    private fun title(value: String): TextView {
+        return text(value).apply {
+            textSize = 26f
+            setTextColor(Color.rgb(30, 58, 138))
+        }
+    }
+
+    private fun subtitle(value: String): TextView {
+        return text(value).apply {
+            textSize = 19f
+            setTextColor(Color.rgb(23, 32, 51))
+        }
+    }
+
+    private fun label(value: String): TextView {
+        return text(value, small = true).apply {
+            setTextColor(Color.rgb(80, 80, 80))
+        }
+    }
+
+    private fun info(value: String): TextView {
+        return text(value, small = true).apply {
+            setTextColor(Color.rgb(92, 104, 120))
+        }
+    }
+
+    private fun text(value: String, small: Boolean = false, muted: Boolean = false): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = if (small) 13f else 16f
+            setTextColor(if (muted) Color.rgb(92, 104, 120) else Color.rgb(23, 32, 51))
+            setPadding(0, 4.dp(), 0, 4.dp())
+        }
+    }
+
+    private fun input(hint: String, value: String = ""): EditText {
+        return EditText(this).apply {
+            this.hint = hint
+            setText(value)
+            setSingleLine()
+        }
+    }
+
+    private fun button(label: String): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+        }
+    }
+
+    private fun Int.dp(): Int {
+        return (this * resources.displayMetrics.density).toInt()
+    }
+}
