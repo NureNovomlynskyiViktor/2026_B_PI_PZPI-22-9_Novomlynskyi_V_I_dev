@@ -48,6 +48,12 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseThreshold(items.getJSONObject(index)) }
     }
 
+    fun listVehicleTelemetry(token: String, vehicleId: String, limit: Int = 20): List<TelemetryRecord> {
+        val payload = request("GET", "/api/v1/me/vehicles/$vehicleId/telemetry?limit=$limit", token)
+        val items = JSONArray(payload)
+        return List(items.length()) { index -> parseTelemetry(items.getJSONObject(index)) }
+    }
+
     fun resolveAlert(token: String, alertId: String): Alert {
         val payload = request("PATCH", "/api/v1/me/alerts/$alertId/resolve", token)
         return parseAlert(JSONObject(payload))

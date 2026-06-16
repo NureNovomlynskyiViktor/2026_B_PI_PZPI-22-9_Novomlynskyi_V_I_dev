@@ -227,6 +227,54 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun showTelemetryHistory(vehicleId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Loading recent telemetry...")
+
+        runAsync(
+            task = {
+                apiClient.listVehicleTelemetry(token, vehicleId)
+            },
+            onSuccess = { records ->
+                showTelemetryHistoryScreen(vehicleId, records)
+            },
+            onError = { error ->
+                showErrorScreen("Could not load recent telemetry: ${error.userMessage()}") {
+                    showVehicleDetails(vehicleId)
+                }
+            },
+        )
+    }
+
+    private fun showTelemetryHistoryScreen(vehicleId: String, records: List<TelemetryRecord>) {
+        val content = verticalLayout()
+        content.addView(title("Recent Telemetry"))
+        content.addView(button("Back to status").apply {
+            setOnClickListener { showVehicleDetails(vehicleId) }
+        })
+        content.addView(button("Refresh telemetry").apply {
+            setOnClickListener { showTelemetryHistory(vehicleId) }
+        })
+
+        if (records.isEmpty()) {
+            content.addView(info("No telemetry records found for this vehicle."))
+        } else {
+            records.forEach { telemetry ->
+                content.addView(card {
+                    addView(text("Measured at: ${telemetry.measuredAt}"))
+                    addView(text("Engine temperature: ${telemetry.engineTemperature} C"))
+                    addView(text("Battery voltage: ${telemetry.batteryVoltage} V"))
+                    addView(text("Vibration level: ${telemetry.vibrationLevel}"))
+                    addView(text("RPM: ${telemetry.rpm}"))
+                    addView(text("Speed: ${telemetry.speed} km/h"))
+                    addView(text("Fuel level: ${telemetry.fuelLevel}%"))
+                })
+            }
+        }
+
+        setContentView(scroll(content))
+    }
+
     private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
         val vehicle = status.vehicle
         val content = verticalLayout()
@@ -267,6 +315,14 @@ class MainActivity : Activity() {
                 addView(text("Speed: ${telemetry.speed} km/h"))
                 addView(text("Fuel level: ${telemetry.fuelLevel}%"))
             }
+        })
+
+        content.addView(card {
+            addView(subtitle("Recent Telemetry"))
+            addView(info("View the latest telemetry records received for this vehicle."))
+            addView(button("Load recent telemetry").apply {
+                setOnClickListener { showTelemetryHistory(vehicle.id) }
+            })
         })
 
         content.addView(card {
