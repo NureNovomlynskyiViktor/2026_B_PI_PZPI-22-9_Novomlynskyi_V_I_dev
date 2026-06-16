@@ -15,9 +15,12 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -155,6 +158,52 @@ func (thresholdService) ListByVehicle(
 	return []threshold.Setting{}, nil
 }
 
+type specialistAssignmentService struct{}
+
+func (specialistAssignmentService) AssignByEmail(
+	context.Context,
+	string,
+	string,
+	string,
+) (specialistassignment.Assignment, error) {
+	return specialistassignment.Assignment{
+		ID:           testID,
+		VehicleID:    testID,
+		SpecialistID: testID,
+		Specialist: auth.User{
+			ID:    testID,
+			Email: "specialist@example.com",
+			Role:  auth.TechnicalSpecialistRoleCode,
+		},
+	}, nil
+}
+
+func (specialistAssignmentService) ListByVehicle(
+	context.Context,
+	string,
+) ([]specialistassignment.Assignment, error) {
+	return []specialistassignment.Assignment{}, nil
+}
+
+func (specialistAssignmentService) Remove(context.Context, string, string) error {
+	return nil
+}
+
+func (specialistAssignmentService) ListVehiclesForSpecialist(
+	context.Context,
+	string,
+) ([]vehicle.Vehicle, error) {
+	return []vehicle.Vehicle{}, nil
+}
+
+func (specialistAssignmentService) GetAssignedVehicle(
+	context.Context,
+	string,
+	string,
+) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{ID: testID}, nil
+}
+
 type statusService struct{}
 
 func (statusService) GetByVehicleID(
@@ -220,7 +269,11 @@ func (authService) Login(context.Context, auth.LoginRequest) (auth.AuthResponse,
 }
 
 func (authService) CurrentUser(context.Context, string) (auth.User, error) {
-	return auth.User{ID: testID, Email: "user@example.com"}, nil
+	return auth.User{
+		ID:    testID,
+		Email: "user@example.com",
+		Role:  auth.TechnicalSpecialistRoleCode,
+	}, nil
 }
 
 func TestRegisterRoutes(t *testing.T) {
@@ -264,6 +317,17 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	ownerSpecialistHandler := ownerspecialist.NewHandler(
+		specialistAssignmentService{},
+		vehicleService{},
+		logger,
+	)
+	specialistVehicleHandler := specialistvehicle.NewHandler(
+		specialistAssignmentService{},
+		statusService{},
+		thresholdService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -281,6 +345,8 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerTelemetryHandler,
 		ownerAlertHandler,
 		ownerThresholdHandler,
+		ownerSpecialistHandler,
+		specialistVehicleHandler,
 		authService{},
 		logger,
 	)
@@ -356,6 +422,18 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/me/vehicles/" + testID + "/thresholds",
 		},
 		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/specialists",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/me/vehicles/" + testID + "/specialists",
+		},
+		{
+			method: http.MethodDelete,
+			path:   "/api/v1/me/vehicles/" + testID + "/specialists/" + testID,
+		},
+		{
 			method: http.MethodPost,
 			path:   "/api/v1/me/vehicles/" + testID + "/devices",
 		},
@@ -370,6 +448,18 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodPatch,
 			path:   "/api/v1/me/alerts/" + testID + "/resolve",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/vehicles",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/vehicles/" + testID + "/status",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/vehicles/" + testID + "/thresholds",
 		},
 	}
 
@@ -416,8 +506,17 @@ func TestRegisterRoutes(t *testing.T) {
 					"name":"My ESP32"
 				}`)
 			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/specialists") {
+				body = strings.NewReader(`{
+					"email":"specialist@example.com"
+				}`)
+			}
 			request := httptest.NewRequest(route.method, route.path, body)
-			if route.path == "/api/v1/auth/me" || strings.HasPrefix(route.path, "/api/v1/me/") {
+			if route.path == "/api/v1/auth/me" ||
+				strings.HasPrefix(route.path, "/api/v1/me/") ||
+				strings.HasPrefix(route.path, "/api/v1/specialist/") {
 				request.Header.Set("Authorization", "Bearer jwt")
 			}
 			recorder := httptest.NewRecorder()
@@ -438,6 +537,14 @@ func TestRegisterRoutes(t *testing.T) {
 				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
 				strings.HasSuffix(route.path, "/devices") {
 				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/specialists") {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodDelete {
+				wantStatus = http.StatusNoContent
 			}
 			if recorder.Code != wantStatus {
 				t.Fatalf("expected status %d, got %d", wantStatus, recorder.Code)

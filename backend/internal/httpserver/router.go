@@ -14,9 +14,11 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -48,6 +50,8 @@ func NewRouter(
 	ownerTelemetryHandler *ownertelemetry.Handler,
 	ownerAlertHandler *owneralert.Handler,
 	ownerThresholdHandler *ownerthreshold.Handler,
+	ownerSpecialistHandler *ownerspecialist.Handler,
+	specialistVehicleHandler *specialistvehicle.Handler,
 	authService auth.Service,
 	corsConfig config.CORSConfig,
 	logger *slog.Logger,
@@ -70,6 +74,8 @@ func NewRouter(
 		ownerTelemetryHandler,
 		ownerAlertHandler,
 		ownerThresholdHandler,
+		ownerSpecialistHandler,
+		specialistVehicleHandler,
 		authService,
 		logger,
 	)

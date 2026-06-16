@@ -2,7 +2,11 @@ package auth
 
 import "time"
 
-const DefaultRoleCode = "vehicle_owner"
+const (
+	DefaultRoleCode             = "vehicle_owner"
+	TechnicalSpecialistRoleCode = "technical_specialist"
+	AdministratorRoleCode       = "administrator"
+)
 
 type User struct {
 	ID        string    `json:"id"`

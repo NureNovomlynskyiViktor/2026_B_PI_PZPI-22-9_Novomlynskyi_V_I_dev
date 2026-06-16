@@ -94,10 +94,10 @@ func (h *Handler) ListByVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.JSON(w, http.StatusOK, buildRules(settings))
+	response.JSON(w, http.StatusOK, BuildRules(settings))
 }
 
-func buildRules(settings []threshold.Setting) []Rule {
+func BuildRules(settings []threshold.Setting) []Rule {
 	rules := make([]Rule, 0, len(settings)*2)
 	for _, setting := range settings {
 		meta := metricMetadata(setting.Parameter)

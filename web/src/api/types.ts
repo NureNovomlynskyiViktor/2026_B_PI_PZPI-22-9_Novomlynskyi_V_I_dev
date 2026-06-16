@@ -9,6 +9,15 @@ export type User = {
   updated_at: string;
 };
 
+export type SpecialistAssignment = {
+  id: string;
+  vehicle_id: string;
+  specialist_id: string;
+  specialist: User;
+  assigned_by: string | null;
+  created_at: string;
+};
+
 export type AuthResponse = {
   user: User;
   access_token: string;

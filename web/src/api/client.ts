@@ -6,6 +6,7 @@ import type {
   Device,
   LoginRequest,
   RegisterRequest,
+  SpecialistAssignment,
   TelemetryRecord,
   TelemetryIngestionRequest,
   TelemetryIngestionResponse,
@@ -53,6 +54,10 @@ async function apiRequest<T>(
     }
 
     throw new Error(message);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return (await response.json()) as T;
@@ -157,6 +162,46 @@ export const api = {
     return apiRequest<ThresholdRule[]>(
       `/api/v1/me/vehicles/${vehicleID}/thresholds`,
       {},
+      token,
+    );
+  },
+
+  listVehicleSpecialists(
+    token: string,
+    vehicleID: string,
+  ): Promise<SpecialistAssignment[]> {
+    return apiRequest<SpecialistAssignment[]>(
+      `/api/v1/me/vehicles/${vehicleID}/specialists`,
+      {},
+      token,
+    );
+  },
+
+  assignVehicleSpecialist(
+    token: string,
+    vehicleID: string,
+    email: string,
+  ): Promise<SpecialistAssignment> {
+    return apiRequest<SpecialistAssignment>(
+      `/api/v1/me/vehicles/${vehicleID}/specialists`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      },
+      token,
+    );
+  },
+
+  removeVehicleSpecialist(
+    token: string,
+    vehicleID: string,
+    specialistID: string,
+  ): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/me/vehicles/${vehicleID}/specialists/${specialistID}`,
+      {
+        method: 'DELETE',
+      },
       token,
     );
   },

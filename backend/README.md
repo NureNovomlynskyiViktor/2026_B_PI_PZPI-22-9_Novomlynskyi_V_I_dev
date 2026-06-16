@@ -270,10 +270,16 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts` | List alerts for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts/active` | List active alerts for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/thresholds` | List read-only threshold rules for one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/specialists` | List technical specialists assigned to one current-user vehicle |
+| `POST` | `/api/v1/me/vehicles/{vehicle_id}/specialists` | Assign a technical specialist to one current-user vehicle |
+| `DELETE` | `/api/v1/me/vehicles/{vehicle_id}/specialists/{specialist_id}` | Remove a specialist assignment from one current-user vehicle |
 | `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
 | `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
 | `PATCH` | `/api/v1/me/alerts/{alert_id}/resolve` | Resolve one current-user alert |
+| `GET` | `/api/v1/specialist/vehicles` | List vehicles assigned to the current technical specialist |
+| `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/status` | Get status for an assigned specialist vehicle |
+| `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/thresholds` | Get read-only thresholds for an assigned specialist vehicle |
 
 ### Authentication
 
@@ -552,6 +558,73 @@ Example response:
 ```
 
 Thresholds are technical monitoring limits. Vehicle owners can view them to understand what is monitored, but this backend step does not provide threshold editing. Editing is planned for future `technical_specialist` and `administrator` workflows with a safer access model.
+
+Assign a technical specialist to the current user's vehicle:
+
+```powershell
+$specialistBody = @{
+  email = "specialist@example.com"
+} | ConvertTo-Json
+
+$assignment = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/specialists" `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $specialistBody
+
+$assignment
+```
+
+List assigned specialists:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/specialists" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Remove a specialist assignment:
+
+```powershell
+Invoke-RestMethod `
+  -Method Delete `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/specialists/$($assignment.specialist_id)" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Only users with the `technical_specialist` role can be assigned. Assigning a `vehicle_owner` user returns `400`, and duplicate assignments return `409`.
+
+For local development, registration still creates `vehicle_owner` users. To convert a local test account into a technical specialist after registering it, run:
+
+```powershell
+docker exec vehicle-monitoring-postgres psql `
+  -U vehicle_monitoring `
+  -d vehicle_monitoring `
+  -c "UPDATE users SET role_id = (SELECT id FROM roles WHERE code = 'technical_specialist') WHERE email = 'specialist@example.com';"
+```
+
+Specialist access endpoints require a Bearer token for a user whose role is `technical_specialist`:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/specialist/vehicles" `
+  -Headers @{ Authorization = "Bearer $specialistToken" }
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/status" `
+  -Headers @{ Authorization = "Bearer $specialistToken" }
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/thresholds" `
+  -Headers @{ Authorization = "Bearer $specialistToken" }
+```
+
+Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds remain read-only in this step; specialist-managed threshold editing is planned later.
 
 List vehicles:
 

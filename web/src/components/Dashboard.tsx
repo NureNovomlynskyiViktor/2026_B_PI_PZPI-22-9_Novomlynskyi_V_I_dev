@@ -5,6 +5,7 @@ import type {
   CreateDeviceRequest,
   CreateVehicleRequest,
   Device,
+  SpecialistAssignment,
   TelemetryIngestionResponse,
   TelemetryRecord,
   ThresholdRule,
@@ -16,6 +17,7 @@ import { ActiveAlertsPanel } from './ActiveAlertsPanel';
 import { DemoTelemetryPanel } from './DemoTelemetryPanel';
 import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
+import { SpecialistsPanel } from './SpecialistsPanel';
 import { StatusPanel } from './StatusPanel';
 import { TelemetryHistory } from './TelemetryHistory';
 import { ThresholdsPanel } from './ThresholdsPanel';
@@ -36,6 +38,7 @@ export function Dashboard({ token, onLogout }: Props) {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
   const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
   const [thresholds, setThresholds] = useState<ThresholdRule[]>([]);
+  const [specialists, setSpecialists] = useState<SpecialistAssignment[]>([]);
   const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
@@ -43,9 +46,14 @@ export function Dashboard({ token, onLogout }: Props) {
   const [isLoadingTelemetryHistory, setIsLoadingTelemetryHistory] = useState(false);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
   const [isLoadingThresholds, setIsLoadingThresholds] = useState(false);
+  const [isLoadingSpecialists, setIsLoadingSpecialists] = useState(false);
+  const [isAssigningSpecialist, setIsAssigningSpecialist] = useState(false);
+  const [removingSpecialistID, setRemovingSpecialistID] = useState<string | null>(null);
   const [resolvingAlertID, setResolvingAlertID] = useState<string | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [alertError, setAlertError] = useState<string | null>(null);
+  const [specialistMessage, setSpecialistMessage] = useState<string | null>(null);
+  const [specialistError, setSpecialistError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const selectedVehicle = useMemo(
@@ -60,21 +68,24 @@ export function Dashboard({ token, onLogout }: Props) {
         setIsLoadingTelemetryHistory(true);
         setIsLoadingAlerts(true);
         setIsLoadingThresholds(true);
+        setIsLoadingSpecialists(true);
       }
 
       try {
-        const [status, devices, history, alerts, thresholdRules] = await Promise.all([
+        const [status, devices, history, alerts, thresholdRules, assignments] = await Promise.all([
           api.getVehicleStatus(token, vehicleID),
           api.listVehicleDevices(token, vehicleID),
           api.listVehicleTelemetry(token, vehicleID, 50),
           api.listActiveVehicleAlerts(token, vehicleID),
           api.listVehicleThresholds(token, vehicleID),
+          api.listVehicleSpecialists(token, vehicleID),
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
         setTelemetryHistory(history);
         setActiveAlerts(alerts);
         setThresholds(thresholdRules);
+        setSpecialists(assignments);
         setSelectedDeviceUID((current) => {
           if (current && devices.some((device) => device.device_uid === current)) {
             return current;
@@ -88,6 +99,7 @@ export function Dashboard({ token, onLogout }: Props) {
           setIsLoadingTelemetryHistory(false);
           setIsLoadingAlerts(false);
           setIsLoadingThresholds(false);
+          setIsLoadingSpecialists(false);
         }
       }
     },
@@ -120,6 +132,7 @@ export function Dashboard({ token, onLogout }: Props) {
         setTelemetryHistory([]);
         setActiveAlerts([]);
         setThresholds([]);
+        setSpecialists([]);
         setSelectedDeviceUID(null);
       }
     } catch (err) {
@@ -202,6 +215,58 @@ export function Dashboard({ token, onLogout }: Props) {
     }
   }
 
+  async function handleAssignSpecialist(email: string) {
+    if (!selectedVehicleID) {
+      setSpecialistError('Select a vehicle before assigning a specialist');
+      return;
+    }
+
+    setIsAssigningSpecialist(true);
+    setSpecialistMessage(null);
+    setSpecialistError(null);
+
+    try {
+      const assignment = await api.assignVehicleSpecialist(
+        token,
+        selectedVehicleID,
+        email,
+      );
+      setSpecialistMessage(`Assigned ${assignment.specialist.email}.`);
+      const assignments = await api.listVehicleSpecialists(token, selectedVehicleID);
+      setSpecialists(assignments);
+    } catch (err) {
+      setSpecialistError(
+        err instanceof Error ? err.message : 'Failed to assign specialist',
+      );
+    } finally {
+      setIsAssigningSpecialist(false);
+    }
+  }
+
+  async function handleRemoveSpecialist(specialistID: string) {
+    if (!selectedVehicleID) {
+      return;
+    }
+
+    setRemovingSpecialistID(specialistID);
+    setSpecialistMessage(null);
+    setSpecialistError(null);
+
+    try {
+      await api.removeVehicleSpecialist(token, selectedVehicleID, specialistID);
+      setSpecialistMessage('Specialist assignment removed.');
+      setSpecialists((current) =>
+        current.filter((assignment) => assignment.specialist_id !== specialistID),
+      );
+    } catch (err) {
+      setSpecialistError(
+        err instanceof Error ? err.message : 'Failed to remove specialist',
+      );
+    } finally {
+      setRemovingSpecialistID(null);
+    }
+  }
+
   async function handleRefresh() {
     await loadDashboard();
   }
@@ -213,8 +278,11 @@ export function Dashboard({ token, onLogout }: Props) {
     setTelemetryHistory([]);
     setActiveAlerts([]);
     setThresholds([]);
+    setSpecialists([]);
     setAlertMessage(null);
     setAlertError(null);
+    setSpecialistMessage(null);
+    setSpecialistError(null);
     setSelectedDeviceUID(null);
   }
 
@@ -285,6 +353,17 @@ export function Dashboard({ token, onLogout }: Props) {
           <ThresholdsPanel
             thresholds={thresholds}
             isLoading={isLoadingThresholds || isLoadingDashboard}
+          />
+          {specialistMessage && <div className="success-box">{specialistMessage}</div>}
+          {specialistError && <div className="error-box inline">{specialistError}</div>}
+          <SpecialistsPanel
+            assignments={specialists}
+            isLoading={isLoadingSpecialists || isLoadingDashboard}
+            isSubmitting={isAssigningSpecialist}
+            removingSpecialistID={removingSpecialistID}
+            disabled={!selectedVehicleID}
+            onAssign={handleAssignSpecialist}
+            onRemove={handleRemoveSpecialist}
           />
           <TelemetryHistory
             records={telemetryHistory}

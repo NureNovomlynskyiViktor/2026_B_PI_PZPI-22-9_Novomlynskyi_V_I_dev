@@ -14,12 +14,14 @@ The dashboard supports:
 - loading protected telemetry history for the selected vehicle;
 - loading protected active alerts for the selected vehicle;
 - loading read-only threshold rules for the selected vehicle;
+- listing and assigning technical specialists for the selected vehicle;
 - listing devices assigned to the selected vehicle;
 - creating a device for the selected vehicle;
 - sending randomized demo telemetry for a selected device;
 - showing telemetry history in a compact table with lightweight trend cards;
 - resolving active alerts from the dashboard;
 - viewing technical monitoring thresholds without editing them;
+- managing technical specialist assignments by email;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -106,6 +108,7 @@ npm run build
    - active alerts remain visible;
    - active alerts can be resolved with the `Resolve` button;
    - monitoring thresholds are visible as read-only technical limits;
+   - assigned technical specialists can be listed and managed by email;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
@@ -159,6 +162,16 @@ GET /api/v1/me/vehicles/{vehicle_id}/thresholds
 ```
 
 The dashboard presents thresholds as technical monitoring limits for warning and critical alert evaluation. Vehicle owners cannot edit these values in this basic functional version. Threshold editing is planned later for technical specialists and administrators.
+
+Technical specialists are managed through owner-protected endpoints:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/specialists
+POST /api/v1/me/vehicles/{vehicle_id}/specialists
+DELETE /api/v1/me/vehicles/{vehicle_id}/specialists/{specialist_id}
+```
+
+The dashboard provides a small assignment panel for vehicle owners. The assigned user must already exist with the `technical_specialist` role. Specialist-facing dashboard screens are intentionally left for a later step; the backend already exposes assigned-vehicle access endpoints for future UI work.
 
 Telemetry for a created device can also be sent through MQTT.
 
