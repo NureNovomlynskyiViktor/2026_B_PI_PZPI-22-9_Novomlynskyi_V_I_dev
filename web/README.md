@@ -13,11 +13,13 @@ The dashboard supports:
 - loading current vehicle status;
 - loading protected telemetry history for the selected vehicle;
 - loading protected active alerts for the selected vehicle;
+- loading read-only threshold rules for the selected vehicle;
 - listing devices assigned to the selected vehicle;
 - creating a device for the selected vehicle;
 - sending randomized demo telemetry for a selected device;
 - showing telemetry history in a compact table with lightweight trend cards;
 - resolving active alerts from the dashboard;
+- viewing technical monitoring thresholds without editing them;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -103,6 +105,7 @@ npm run build
    - telemetry history table receives the new records;
    - active alerts remain visible;
    - active alerts can be resolved with the `Resolve` button;
+   - monitoring thresholds are visible as read-only technical limits;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
@@ -148,6 +151,14 @@ PATCH /api/v1/me/alerts/{alert_id}/resolve
 ```
 
 After an alert is resolved, the dashboard reloads the selected vehicle status, active alerts, and telemetry history. Resolved alerts no longer appear in the active alerts panel.
+
+Thresholds are loaded through:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/thresholds
+```
+
+The dashboard presents thresholds as technical monitoring limits for warning and critical alert evaluation. Vehicle owners cannot edit these values in this basic functional version. Threshold editing is planned later for technical specialists and administrators.
 
 Telemetry for a created device can also be sent through MQTT.
 

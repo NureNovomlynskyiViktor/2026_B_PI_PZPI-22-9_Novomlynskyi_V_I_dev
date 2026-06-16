@@ -66,6 +66,20 @@ export type Alert = {
   resolved_at: string | null;
 };
 
+export type ThresholdRule = {
+  id: string;
+  vehicle_id: string;
+  parameter: string;
+  metric: string;
+  severity: 'warning' | 'critical' | string;
+  rule_type: string;
+  value: number;
+  unit: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type VehicleStatus = {
   vehicle: Vehicle;
   device: Device | null;

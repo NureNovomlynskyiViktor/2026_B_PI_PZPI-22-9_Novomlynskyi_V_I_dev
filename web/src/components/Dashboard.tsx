@@ -7,6 +7,7 @@ import type {
   Device,
   TelemetryIngestionResponse,
   TelemetryRecord,
+  ThresholdRule,
   User,
   Vehicle,
   VehicleStatus,
@@ -17,6 +18,7 @@ import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
 import { StatusPanel } from './StatusPanel';
 import { TelemetryHistory } from './TelemetryHistory';
+import { ThresholdsPanel } from './ThresholdsPanel';
 import { VehicleForm } from './VehicleForm';
 import { VehicleList } from './VehicleList';
 
@@ -33,12 +35,14 @@ export function Dashboard({ token, onLogout }: Props) {
   const [vehicleDevices, setVehicleDevices] = useState<Device[]>([]);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
   const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
+  const [thresholds, setThresholds] = useState<ThresholdRule[]>([]);
   const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [isLoadingTelemetryHistory, setIsLoadingTelemetryHistory] = useState(false);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
+  const [isLoadingThresholds, setIsLoadingThresholds] = useState(false);
   const [resolvingAlertID, setResolvingAlertID] = useState<string | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [alertError, setAlertError] = useState<string | null>(null);
@@ -55,19 +59,22 @@ export function Dashboard({ token, onLogout }: Props) {
         setIsRefreshingStatus(true);
         setIsLoadingTelemetryHistory(true);
         setIsLoadingAlerts(true);
+        setIsLoadingThresholds(true);
       }
 
       try {
-        const [status, devices, history, alerts] = await Promise.all([
+        const [status, devices, history, alerts, thresholdRules] = await Promise.all([
           api.getVehicleStatus(token, vehicleID),
           api.listVehicleDevices(token, vehicleID),
           api.listVehicleTelemetry(token, vehicleID, 50),
           api.listActiveVehicleAlerts(token, vehicleID),
+          api.listVehicleThresholds(token, vehicleID),
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
         setTelemetryHistory(history);
         setActiveAlerts(alerts);
+        setThresholds(thresholdRules);
         setSelectedDeviceUID((current) => {
           if (current && devices.some((device) => device.device_uid === current)) {
             return current;
@@ -80,6 +87,7 @@ export function Dashboard({ token, onLogout }: Props) {
           setIsRefreshingStatus(false);
           setIsLoadingTelemetryHistory(false);
           setIsLoadingAlerts(false);
+          setIsLoadingThresholds(false);
         }
       }
     },
@@ -111,6 +119,7 @@ export function Dashboard({ token, onLogout }: Props) {
         setVehicleDevices([]);
         setTelemetryHistory([]);
         setActiveAlerts([]);
+        setThresholds([]);
         setSelectedDeviceUID(null);
       }
     } catch (err) {
@@ -203,6 +212,7 @@ export function Dashboard({ token, onLogout }: Props) {
     setVehicleDevices([]);
     setTelemetryHistory([]);
     setActiveAlerts([]);
+    setThresholds([]);
     setAlertMessage(null);
     setAlertError(null);
     setSelectedDeviceUID(null);
@@ -271,6 +281,10 @@ export function Dashboard({ token, onLogout }: Props) {
             isLoading={isLoadingAlerts || isLoadingDashboard}
             resolvingAlertID={resolvingAlertID}
             onResolve={handleResolveAlert}
+          />
+          <ThresholdsPanel
+            thresholds={thresholds}
+            isLoading={isLoadingThresholds || isLoadingDashboard}
           />
           <TelemetryHistory
             records={telemetryHistory}

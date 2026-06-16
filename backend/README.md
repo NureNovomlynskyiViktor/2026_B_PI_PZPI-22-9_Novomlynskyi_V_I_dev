@@ -14,7 +14,7 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
-- protected current-user vehicle, device, telemetry history, and alert lifecycle endpoints.
+- protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -269,6 +269,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/telemetry` | List telemetry history for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts` | List alerts for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts/active` | List active alerts for one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/thresholds` | List read-only threshold rules for one current-user vehicle |
 | `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
 | `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
@@ -520,6 +521,37 @@ Invoke-RestMethod `
 ```
 
 Resolving an alert sets `status` to `resolved` and fills `resolved_at`. Calling the same resolve endpoint again is safe and returns the already resolved alert. Missing or invalid Bearer tokens return `401`; invalid UUIDs return `400`; another user's vehicle or alert returns `404`.
+
+List read-only threshold rules for the current user's vehicle:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/thresholds" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Example response:
+
+```json
+[
+  {
+    "id": "55555555-5555-5555-5555-555555555551",
+    "vehicle_id": "22222222-2222-2222-2222-222222222222",
+    "parameter": "engine_temperature",
+    "metric": "Engine temperature",
+    "severity": "warning",
+    "rule_type": "engine_temperature_warning",
+    "value": 90,
+    "unit": "C",
+    "description": "Warning limit for engine temperature.",
+    "created_at": "2026-06-15T09:15:00Z",
+    "updated_at": "2026-06-15T09:15:00Z"
+  }
+]
+```
+
+Thresholds are technical monitoring limits. Vehicle owners can view them to understand what is monitored, but this backend step does not provide threshold editing. Editing is planned for future `technical_specialist` and `administrator` workflows with a safer access model.
 
 List vehicles:
 

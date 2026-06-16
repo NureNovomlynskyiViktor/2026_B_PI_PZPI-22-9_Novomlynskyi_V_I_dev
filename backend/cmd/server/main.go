@@ -23,6 +23,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -134,6 +135,11 @@ func main() {
 		vehicleService,
 		log,
 	)
+	ownerThresholdHandler := ownerthreshold.NewHandler(
+		thresholdService,
+		vehicleService,
+		log,
+	)
 
 	signalCtx, stop := signal.NotifyContext(
 		context.Background(),
@@ -174,6 +180,7 @@ func main() {
 		ownerDeviceHandler,
 		ownerTelemetryHandler,
 		ownerAlertHandler,
+		ownerThresholdHandler,
 		authService,
 		cfg.CORS,
 		log,

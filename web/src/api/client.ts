@@ -9,6 +9,7 @@ import type {
   TelemetryRecord,
   TelemetryIngestionRequest,
   TelemetryIngestionResponse,
+  ThresholdRule,
   User,
   Vehicle,
   VehicleStatus,
@@ -145,6 +146,17 @@ export const api = {
       {
         method: 'PATCH',
       },
+      token,
+    );
+  },
+
+  listVehicleThresholds(
+    token: string,
+    vehicleID: string,
+  ): Promise<ThresholdRule[]> {
+    return apiRequest<ThresholdRule[]>(
+      `/api/v1/me/vehicles/${vehicleID}/thresholds`,
+      {},
       token,
     );
   },

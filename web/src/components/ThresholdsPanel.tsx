@@ -1,0 +1,65 @@
+import type { ThresholdRule } from '../api/types';
+
+type Props = {
+  thresholds: ThresholdRule[];
+  isLoading: boolean;
+};
+
+export function ThresholdsPanel({ thresholds, isLoading }: Props) {
+  return (
+    <section className="panel thresholds-panel">
+      <div className="panel-header">
+        <div>
+          <h2>Monitoring thresholds</h2>
+          <p className="muted">
+            Technical limits used for warning and critical alert evaluation.
+            Vehicle owners can view them, but editing is reserved for future
+            technical specialist and administrator workflows.
+          </p>
+        </div>
+        {isLoading && <span className="badge">Refreshing</span>}
+      </div>
+
+      {thresholds.length === 0 ? (
+        <p className="empty-state">
+          No thresholds are configured for this vehicle yet.
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Severity</th>
+                <th>Value</th>
+                <th>Rule type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              {thresholds.map((threshold) => (
+                <tr key={`${threshold.id}-${threshold.severity}`}>
+                  <td>{threshold.metric}</td>
+                  <td>
+                    <span className={`status-pill ${threshold.severity}`}>
+                      {threshold.severity}
+                    </span>
+                  </td>
+                  <td>
+                    {formatValue(threshold.value)} {threshold.unit}
+                  </td>
+                  <td>{threshold.rule_type}</td>
+                  <td>{threshold.description}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function formatValue(value: number): string {
+  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
+}

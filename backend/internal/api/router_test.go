@@ -16,10 +16,12 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/threshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -144,6 +146,15 @@ func (alertService) ResolveByID(context.Context, string) (alert.Alert, error) {
 	return alert.Alert{ID: testID, Status: "resolved"}, nil
 }
 
+type thresholdService struct{}
+
+func (thresholdService) ListByVehicle(
+	context.Context,
+	string,
+) ([]threshold.Setting, error) {
+	return []threshold.Setting{}, nil
+}
+
 type statusService struct{}
 
 func (statusService) GetByVehicleID(
@@ -248,6 +259,11 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	ownerThresholdHandler := ownerthreshold.NewHandler(
+		thresholdService{},
+		vehicleService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -264,6 +280,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerDeviceHandler,
 		ownerTelemetryHandler,
 		ownerAlertHandler,
+		ownerThresholdHandler,
 		authService{},
 		logger,
 	)
@@ -333,6 +350,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/me/vehicles/" + testID + "/alerts/active",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/thresholds",
 		},
 		{
 			method: http.MethodPost,
