@@ -3,19 +3,25 @@ import type { ThresholdRule } from '../api/types';
 type Props = {
   thresholds: ThresholdRule[];
   isLoading: boolean;
+  audience?: 'owner' | 'specialist';
 };
 
-export function ThresholdsPanel({ thresholds, isLoading }: Props) {
+export function ThresholdsPanel({
+  thresholds,
+  isLoading,
+  audience = 'owner',
+}: Props) {
+  const description =
+    audience === 'specialist'
+      ? 'Technical limits used for warning and critical alert evaluation. Thresholds are read-only in this foundation step; editing will be added later with a safer access model.'
+      : 'Technical limits used for warning and critical alert evaluation. Vehicle owners can view them, but editing is reserved for future technical specialist and administrator workflows.';
+
   return (
     <section className="panel thresholds-panel">
       <div className="panel-header">
         <div>
           <h2>Monitoring thresholds</h2>
-          <p className="muted">
-            Technical limits used for warning and critical alert evaluation.
-            Vehicle owners can view them, but editing is reserved for future
-            technical specialist and administrator workflows.
-          </p>
+          <p className="muted">{description}</p>
         </div>
         {isLoading && <span className="badge">Refreshing</span>}
       </div>

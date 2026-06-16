@@ -7,6 +7,7 @@ The dashboard supports:
 - user registration and login;
 - storing the JWT access token in `localStorage` for local demonstration;
 - loading the current authenticated user;
+- role-aware workspace rendering for `vehicle_owner`, `technical_specialist`, and `administrator`;
 - listing current-user vehicles;
 - creating a vehicle;
 - selecting a vehicle;
@@ -22,10 +23,12 @@ The dashboard supports:
 - resolving active alerts from the dashboard;
 - viewing technical monitoring thresholds without editing them;
 - managing technical specialist assignments by email;
+- specialist view for assigned vehicles, status, and read-only thresholds;
+- administrator workspace placeholder for future management features;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
-Charts, complex state management, frontend routing, and mobile UI are intentionally not included yet.
+Charts, complex state management, full administrator management, specialist threshold editing, and mobile UI are intentionally not included yet.
 
 ## Requirements
 
@@ -112,6 +115,12 @@ npm run build
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
+Role-aware behavior:
+
+- `vehicle_owner` sees the existing owner dashboard. The web dashboard remains useful for bachelor project demonstration, while the final product direction keeps the mobile app as the primary owner client.
+- `technical_specialist` sees the specialist workspace with assigned vehicles, selected vehicle status, and read-only thresholds.
+- `administrator` sees an administration foundation placeholder for future user, role, specialist assignment, and recommendation management.
+
 The dashboard sends demo telemetry through the backend REST ingestion endpoint:
 
 ```http
@@ -172,6 +181,16 @@ DELETE /api/v1/me/vehicles/{vehicle_id}/specialists/{specialist_id}
 ```
 
 The dashboard provides a small assignment panel for vehicle owners. The assigned user must already exist with the `technical_specialist` role. Specialist-facing dashboard screens are intentionally left for a later step; the backend already exposes assigned-vehicle access endpoints for future UI work.
+
+Specialist dashboard endpoints:
+
+```http
+GET /api/v1/specialist/vehicles
+GET /api/v1/specialist/vehicles/{vehicle_id}/status
+GET /api/v1/specialist/vehicles/{vehicle_id}/thresholds
+```
+
+The specialist workspace does not expose owner-only actions such as vehicle creation, device creation, demo telemetry sending, alert resolution, or specialist assignment.
 
 Telemetry for a created device can also be sent through MQTT.
 

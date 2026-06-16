@@ -285,6 +285,8 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 
 Registration always assigns the `vehicle_owner` role from the `roles` table. The client cannot choose `administrator` or `technical_specialist` during registration. Existing telemetry, status, device, vehicle, and alert endpoints remain public in this step. `/api/v1/auth/me` and `/api/v1/me/...` endpoints require a Bearer token.
 
+Auth responses and `/api/v1/auth/me` include the user's role code in the `role` field. The web dashboard uses that field to render the owner, technical specialist, or administrator workspace.
+
 Register:
 
 ```powershell

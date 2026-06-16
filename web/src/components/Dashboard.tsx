@@ -338,6 +338,12 @@ export function Dashboard({ token, onLogout }: Props) {
             </button>
           </div>
 
+          <section className="info-box">
+            Vehicle owners can use this web dashboard for demonstration. In the
+            final product direction, the mobile app is planned as the primary
+            client for vehicle owners.
+          </section>
+
           <StatusPanel
             status={vehicleStatus}
             isLoading={isRefreshingStatus || isLoadingDashboard}

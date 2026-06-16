@@ -206,6 +206,32 @@ export const api = {
     );
   },
 
+  listSpecialistVehicles(token: string): Promise<Vehicle[]> {
+    return apiRequest<Vehicle[]>('/api/v1/specialist/vehicles', {}, token);
+  },
+
+  getSpecialistVehicleStatus(
+    token: string,
+    vehicleID: string,
+  ): Promise<VehicleStatus> {
+    return apiRequest<VehicleStatus>(
+      `/api/v1/specialist/vehicles/${vehicleID}/status`,
+      {},
+      token,
+    );
+  },
+
+  listSpecialistVehicleThresholds(
+    token: string,
+    vehicleID: string,
+  ): Promise<ThresholdRule[]> {
+    return apiRequest<ThresholdRule[]>(
+      `/api/v1/specialist/vehicles/${vehicleID}/thresholds`,
+      {},
+      token,
+    );
+  },
+
   listDevices(token: string): Promise<Device[]> {
     return apiRequest<Device[]>('/api/v1/me/devices', {}, token);
   },
