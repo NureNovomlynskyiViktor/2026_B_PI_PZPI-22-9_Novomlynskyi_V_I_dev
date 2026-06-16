@@ -39,6 +39,10 @@ func (r *stubRepository) ListSpecialists(context.Context) ([]auth.User, error) {
 	return []auth.User{r.user}, r.err
 }
 
+func (r *stubRepository) CountBySpecialist(context.Context) (map[string]int, error) {
+	return map[string]int{testSpecialistID: 1}, r.err
+}
+
 func (r *stubRepository) Create(
 	context.Context,
 	string,

@@ -13,6 +13,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/response"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -36,24 +37,31 @@ type CompetencyService interface {
 	Replace(ctx context.Context, specialistID string, codes []string) ([]specialistcompetency.Competency, error)
 }
 
+type RecommendationService interface {
+	Recommend(ctx context.Context, vehicleID string) ([]specialistrecommendation.Recommendation, error)
+}
+
 type Handler struct {
-	vehicles     VehicleService
-	assignments  AssignmentService
-	competencies CompetencyService
-	logger       *slog.Logger
+	vehicles        VehicleService
+	assignments     AssignmentService
+	competencies    CompetencyService
+	recommendations RecommendationService
+	logger          *slog.Logger
 }
 
 func NewHandler(
 	vehicles VehicleService,
 	assignments AssignmentService,
 	competencies CompetencyService,
+	recommendations RecommendationService,
 	logger *slog.Logger,
 ) *Handler {
 	return &Handler{
-		vehicles:     vehicles,
-		assignments:  assignments,
-		competencies: competencies,
-		logger:       logger,
+		vehicles:        vehicles,
+		assignments:     assignments,
+		competencies:    competencies,
+		recommendations: recommendations,
+		logger:          logger,
 	}
 }
 
@@ -112,6 +120,27 @@ func (h *Handler) ListVehicleSpecialists(w http.ResponseWriter, r *http.Request)
 	}
 
 	response.JSON(w, http.StatusOK, assignments)
+}
+
+func (h *Handler) ListRecommendedSpecialists(w http.ResponseWriter, r *http.Request) {
+	user, vehicleID, ok := h.adminVehicle(w, r)
+	if !ok {
+		return
+	}
+
+	recommendations, err := h.recommendations.Recommend(r.Context(), vehicleID)
+	if err != nil {
+		h.logger.Error(
+			"failed to list recommended specialists",
+			"user_id", user.ID,
+			"vehicle_id", vehicleID,
+			"error", err,
+		)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, recommendations)
 }
 
 func (h *Handler) AssignVehicleSpecialist(w http.ResponseWriter, r *http.Request) {

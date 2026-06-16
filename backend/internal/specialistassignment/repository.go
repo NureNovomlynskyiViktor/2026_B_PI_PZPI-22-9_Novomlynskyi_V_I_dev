@@ -24,6 +24,7 @@ type Repository interface {
 	ListSpecialists(ctx context.Context) ([]auth.User, error)
 	Create(ctx context.Context, vehicleID string, specialist auth.User, assignedBy string) (Assignment, error)
 	ListByVehicle(ctx context.Context, vehicleID string) ([]Assignment, error)
+	CountBySpecialist(ctx context.Context) (map[string]int, error)
 	Delete(ctx context.Context, vehicleID string, specialistID string) error
 	ListVehiclesForSpecialist(ctx context.Context, specialistID string) ([]vehicle.Vehicle, error)
 	GetAssignedVehicle(ctx context.Context, specialistID string, vehicleID string) (vehicle.Vehicle, error)
@@ -208,6 +209,39 @@ func (r *PostgresRepository) ListByVehicle(
 	}
 
 	return assignments, nil
+}
+
+func (r *PostgresRepository) CountBySpecialist(
+	ctx context.Context,
+) (map[string]int, error) {
+	const query = `
+		SELECT specialist_id, COUNT(*)
+		FROM vehicle_specialist_assignments
+		GROUP BY specialist_id
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("query specialist assignment counts: %w", err)
+	}
+	defer rows.Close()
+
+	counts := make(map[string]int)
+	for rows.Next() {
+		var (
+			specialistID string
+			count        int
+		)
+		if err := rows.Scan(&specialistID, &count); err != nil {
+			return nil, fmt.Errorf("scan specialist assignment count: %w", err)
+		}
+		counts[specialistID] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate specialist assignment counts: %w", err)
+	}
+
+	return counts, nil
 }
 
 func (r *PostgresRepository) Delete(

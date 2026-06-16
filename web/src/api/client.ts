@@ -8,6 +8,7 @@ import type {
   RegisterRequest,
   SpecialistAssignment,
   SpecialistCompetency,
+  SpecialistRecommendation,
   TelemetryRecord,
   TelemetryIngestionRequest,
   TelemetryIngestionResponse,
@@ -247,6 +248,17 @@ export const api = {
   ): Promise<SpecialistAssignment[]> {
     return apiRequest<SpecialistAssignment[]>(
       `/api/v1/admin/vehicles/${vehicleID}/specialists`,
+      {},
+      token,
+    );
+  },
+
+  listAdminRecommendedSpecialists(
+    token: string,
+    vehicleID: string,
+  ): Promise<SpecialistRecommendation[]> {
+    return apiRequest<SpecialistRecommendation[]>(
+      `/api/v1/admin/vehicles/${vehicleID}/recommended-specialists`,
       {},
       token,
     );

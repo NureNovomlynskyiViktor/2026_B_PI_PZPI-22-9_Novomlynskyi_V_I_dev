@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type {
   SpecialistAssignment,
   SpecialistCompetency,
+  SpecialistRecommendation,
   User,
   Vehicle,
 } from '../api/types';
@@ -26,6 +27,9 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
+  const [recommendations, setRecommendations] = useState<SpecialistRecommendation[]>(
+    [],
+  );
   const [competencies, setCompetencies] = useState<SpecialistCompetency[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [selectedSpecialistID, setSelectedSpecialistID] = useState('');
@@ -36,8 +40,12 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
+  const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   const [isLoadingCompetencies, setIsLoadingCompetencies] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [assigningRecommendationID, setAssigningRecommendationID] = useState<
+    string | null
+  >(null);
   const [isSavingCompetencies, setIsSavingCompetencies] = useState(false);
   const [removingSpecialistID, setRemovingSpecialistID] = useState<string | null>(
     null,
@@ -124,6 +132,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   useEffect(() => {
     if (!selectedVehicleID) {
       setAssignments([]);
+      setRecommendations([]);
       return;
     }
 
@@ -150,6 +159,43 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       .finally(() => {
         if (isCurrent) {
           setIsLoadingAssignments(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedVehicleID, token]);
+
+  useEffect(() => {
+    if (!selectedVehicleID) {
+      setRecommendations([]);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsLoadingRecommendations(true);
+    setError(null);
+
+    api
+      .listAdminRecommendedSpecialists(token, selectedVehicleID)
+      .then((loadedRecommendations) => {
+        if (isCurrent) {
+          setRecommendations(loadedRecommendations);
+        }
+      })
+      .catch((err) => {
+        if (isCurrent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load recommended specialists',
+          );
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsLoadingRecommendations(false);
         }
       });
 
@@ -242,11 +288,12 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
         );
       }
       if (selectedVehicleID) {
-        const loadedAssignments = await api.listAdminVehicleSpecialists(
-          token,
-          selectedVehicleID,
-        );
+        const [loadedAssignments, loadedRecommendations] = await Promise.all([
+          api.listAdminVehicleSpecialists(token, selectedVehicleID),
+          api.listAdminRecommendedSpecialists(token, selectedVehicleID),
+        ]);
         setAssignments(loadedAssignments);
+        setRecommendations(loadedRecommendations);
       }
       setMessage('Admin data refreshed.');
     } catch (err) {
@@ -292,25 +339,27 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     }
   }
 
-  async function handleAssign() {
-    if (!selectedVehicleID || !selectedSpecialistID) {
+  async function handleAssign(specialistID = selectedSpecialistID) {
+    if (!selectedVehicleID || !specialistID) {
       return;
     }
 
     setIsAssigning(true);
+    setAssigningRecommendationID(specialistID);
     setError(null);
     setMessage(null);
     try {
       await api.assignAdminVehicleSpecialist(
         token,
         selectedVehicleID,
-        selectedSpecialistID,
+        specialistID,
       );
-      const loadedAssignments = await api.listAdminVehicleSpecialists(
-        token,
-        selectedVehicleID,
-      );
+      const [loadedAssignments, loadedRecommendations] = await Promise.all([
+        api.listAdminVehicleSpecialists(token, selectedVehicleID),
+        api.listAdminRecommendedSpecialists(token, selectedVehicleID),
+      ]);
       setAssignments(loadedAssignments);
+      setRecommendations(loadedRecommendations);
       setSelectedSpecialistID('');
       setMessage('Technical specialist assigned to vehicle.');
     } catch (err) {
@@ -319,6 +368,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       );
     } finally {
       setIsAssigning(false);
+      setAssigningRecommendationID(null);
     }
   }
 
@@ -335,6 +385,11 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       setAssignments((current) =>
         current.filter((assignment) => assignment.specialist_id !== specialistID),
       );
+      const loadedRecommendations = await api.listAdminRecommendedSpecialists(
+        token,
+        selectedVehicleID,
+      );
+      setRecommendations(loadedRecommendations);
       setMessage('Specialist assignment removed.');
     } catch (err) {
       setError(
@@ -395,6 +450,10 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
           <div className="metric-card">
             <span>Assigned to selected vehicle</span>
             <strong>{assignments.length}</strong>
+          </div>
+          <div className="metric-card">
+            <span>Recommended specialists</span>
+            <strong>{recommendations.length}</strong>
           </div>
           <div className="metric-card">
             <span>Selected specialist competencies</span>
@@ -583,6 +642,83 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
                 All available technical specialists are already assigned to this
                 vehicle.
               </p>
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Recommended specialists</h2>
+                <p className="muted">
+                  Rule-based advisory ranking from active alerts and positive
+                  specialist competencies. Administrator makes the final assignment.
+                </p>
+              </div>
+              {isLoadingRecommendations && <span className="badge">Refreshing</span>}
+            </div>
+
+            {recommendations.length === 0 ? (
+              <p className="empty-state">
+                No recommendations are available for this vehicle yet.
+              </p>
+            ) : (
+              <div className="list-stack">
+                {recommendations.map((recommendation) => (
+                  <div className="recommendation-card" key={recommendation.specialist.id}>
+                    <div>
+                      <div className="alert-title-row">
+                        <strong>{recommendation.specialist.email}</strong>
+                        <span className="badge">Score {recommendation.score}</span>
+                        {recommendation.already_assigned && (
+                          <span className="status-pill normal">Assigned</span>
+                        )}
+                      </div>
+                      <p className="muted">
+                        Active assignments:{' '}
+                        {recommendation.active_assignment_count}
+                      </p>
+                      <p>
+                        <strong>Matched competencies:</strong>{' '}
+                        {recommendation.matched_competencies.length > 0
+                          ? recommendation.matched_competencies.join(', ')
+                          : 'No direct matches'}
+                      </p>
+                      <p>
+                        <strong>All competencies:</strong>{' '}
+                        {recommendation.competencies.length > 0
+                          ? recommendation.competencies
+                              .map((competency) => competency.name)
+                              .join(', ')
+                          : 'No competencies configured'}
+                      </p>
+                      {recommendation.reasons.length > 0 && (
+                        <ul className="reason-list">
+                          {recommendation.reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <button
+                      className="primary-button"
+                      disabled={
+                        recommendation.already_assigned ||
+                        assigningRecommendationID === recommendation.specialist.id
+                      }
+                      type="button"
+                      onClick={() =>
+                        void handleAssign(recommendation.specialist.id)
+                      }
+                    >
+                      {recommendation.already_assigned
+                        ? 'Already assigned'
+                        : assigningRecommendationID === recommendation.specialist.id
+                          ? 'Assigning...'
+                          : 'Assign'}
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
 

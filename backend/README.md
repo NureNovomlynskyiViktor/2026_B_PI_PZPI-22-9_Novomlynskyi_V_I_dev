@@ -287,6 +287,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/admin/specialists/{specialist_id}/competencies` | List competencies for one technical specialist |
 | `PUT` | `/api/v1/admin/specialists/{specialist_id}/competencies` | Replace competencies for one technical specialist |
 | `GET` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | List specialists assigned to a vehicle |
+| `GET` | `/api/v1/admin/vehicles/{vehicle_id}/recommended-specialists` | List advisory specialist recommendations for a vehicle |
 | `POST` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | Assign a technical specialist to a vehicle |
 | `DELETE` | `/api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}` | Remove a specialist assignment from a vehicle |
 
@@ -701,11 +702,71 @@ Invoke-RestMethod `
   -Headers @{ Authorization = "Bearer $adminToken" }
 ```
 
-Only existing users with the `technical_specialist` role can be assigned. Unknown vehicles or specialists return `404`, invalid UUIDs return `400`, and duplicate assignments return `409`. The assignment endpoints reuse the existing `vehicle_specialist_assignments` table. Threshold editing and specialist recommendation workflows are planned later.
+Only existing users with the `technical_specialist` role can be assigned. Unknown vehicles or specialists return `404`, invalid UUIDs return `400`, and duplicate assignments return `409`. The assignment endpoints reuse the existing `vehicle_specialist_assignments` table. Threshold editing is planned later.
+
+### Recommended specialists
+
+Recommended specialists are advisory only. The backend does not assign specialists automatically; the administrator still makes the final assignment decision. The recommendation logic is rule-based and uses only positive specialist competencies, not weaknesses. No AI/ML is used.
+
+List recommended specialists for a vehicle:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/admin/vehicles/$ownedVehicleId/recommended-specialists" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+```
+
+The service uses active alerts for the selected vehicle and maps alert types to competencies:
+
+| Alert type | Competency |
+|---|---|
+| `engine_temperature`, `coolant_temperature`, `rpm` | `engine_diagnostics` |
+| `battery_voltage` | `battery_and_electrical` |
+| `vibration_level` | `vibration_analysis` |
+| `fuel_level` | `fuel_system` |
+| device, offline, or sensor-related alerts | `iot_device_setup` |
+| other alert types | `general_maintenance` |
+
+Scoring is intentionally simple:
+
+- `+50` for each competency that matches active alerts;
+- fallback score for `general_maintenance` or `iot_device_setup` when there are no active alerts;
+- small penalty for existing assignment count;
+- already assigned specialists are still returned and marked with `already_assigned`.
+
+Example response:
+
+```json
+[
+  {
+    "specialist": {
+      "id": "generated-specialist-uuid",
+      "role": "technical_specialist",
+      "email": "specialist@example.com",
+      "full_name": "Technical Specialist",
+      "is_active": true
+    },
+    "competencies": [
+      {
+        "code": "engine_diagnostics",
+        "name": "Engine diagnostics"
+      }
+    ],
+    "score": 50,
+    "matched_competencies": ["engine_diagnostics"],
+    "reasons": ["Matches active engine temperature alert"],
+    "active_assignment_count": 2,
+    "already_assigned": false
+  }
+]
+```
+
+Invalid vehicle UUIDs return `400`, unknown vehicles return `404`, and users without the administrator role receive `403`.
 
 ### Specialist competencies
 
-Specialist competencies are positive strong sides managed by administrators. They do not describe weaknesses and they do not trigger automatic recommendations yet. A later step can use competencies together with active vehicle alerts to suggest suitable technical specialists.
+Specialist competencies are positive strong sides managed by administrators. They do not describe weaknesses. The rule-based recommendation endpoint uses these competencies together with active vehicle alerts to suggest suitable technical specialists.
 
 Supported competency codes:
 

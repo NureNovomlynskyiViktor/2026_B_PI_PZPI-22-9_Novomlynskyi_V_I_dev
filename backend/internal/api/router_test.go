@@ -22,6 +22,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -217,6 +218,10 @@ func (specialistAssignmentService) ListSpecialists(
 	}, nil
 }
 
+func (specialistAssignmentService) CountBySpecialist(context.Context) (map[string]int, error) {
+	return map[string]int{testID: 1}, nil
+}
+
 func (specialistAssignmentService) Remove(context.Context, string, string) error {
 	return nil
 }
@@ -245,12 +250,27 @@ func (specialistCompetencyService) List(
 	return []specialistcompetency.Competency{}, nil
 }
 
+func (specialistCompetencyService) ListAll(
+	context.Context,
+) ([]specialistcompetency.Competency, error) {
+	return []specialistcompetency.Competency{}, nil
+}
+
 func (specialistCompetencyService) Replace(
 	context.Context,
 	string,
 	[]string,
 ) ([]specialistcompetency.Competency, error) {
 	return []specialistcompetency.Competency{}, nil
+}
+
+type specialistRecommendationService struct{}
+
+func (specialistRecommendationService) Recommend(
+	context.Context,
+	string,
+) ([]specialistrecommendation.Recommendation, error) {
+	return []specialistrecommendation.Recommendation{}, nil
 }
 
 type statusService struct{}
@@ -389,6 +409,7 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		specialistAssignmentService{},
 		specialistCompetencyService{},
+		specialistRecommendationService{},
 		logger,
 	)
 
@@ -544,6 +565,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/admin/vehicles/" + testID + "/specialists",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/vehicles/" + testID + "/recommended-specialists",
 		},
 		{
 			method: http.MethodPost,

@@ -24,11 +24,11 @@ The dashboard supports:
 - viewing technical monitoring thresholds without editing them;
 - showing the owner specialist assignment panel with a note that final assignment management belongs to administrators;
 - specialist view for assigned vehicles, status, and read-only thresholds;
-- administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, removing assignments, and editing specialist competencies;
+- administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, removing assignments, editing specialist competencies, and viewing advisory specialist recommendations;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
-Charts, complex state management, full administrator management, specialist threshold editing, recommendation workflows, and mobile UI are intentionally not included yet.
+Charts, complex state management, full administrator management, specialist threshold editing, automatic assignments, AI/ML recommendations, and mobile UI are intentionally not included yet.
 
 ## Requirements
 
@@ -119,7 +119,7 @@ Role-aware behavior:
 
 - `vehicle_owner` sees the existing owner dashboard. The web dashboard remains useful for bachelor project demonstration, while the final product direction keeps the mobile app as the primary owner client. The owner specialists panel now notes that administrator-managed assignment is the final system direction.
 - `technical_specialist` sees the specialist workspace with assigned vehicles, selected vehicle status, and read-only thresholds.
-- `administrator` sees an administration workspace for assigning technical specialists to vehicles and maintaining positive specialist competency profiles. Broader user/role management, recommendations, and threshold editing are planned later.
+- `administrator` sees an administration workspace for assigning technical specialists to vehicles, maintaining positive specialist competency profiles, and reviewing rule-based recommended specialists. Broader user/role management and threshold editing are planned later.
 
 The dashboard sends demo telemetry through the backend REST ingestion endpoint:
 
@@ -200,11 +200,12 @@ GET /api/v1/admin/specialists
 GET /api/v1/admin/specialists/{specialist_id}/competencies
 PUT /api/v1/admin/specialists/{specialist_id}/competencies
 GET /api/v1/admin/vehicles/{vehicle_id}/specialists
+GET /api/v1/admin/vehicles/{vehicle_id}/recommended-specialists
 POST /api/v1/admin/vehicles/{vehicle_id}/specialists
 DELETE /api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}
 ```
 
-The administrator workspace shows all vehicles, active technical specialists, assignments for the selected vehicle, and competency checkboxes for a selected specialist. Competencies are positive strong sides such as engine diagnostics, vibration analysis, fuel system, and IoT device setup.
+The administrator workspace shows all vehicles, active technical specialists, assignments for the selected vehicle, rule-based recommended specialists, and competency checkboxes for a selected specialist. Competencies are positive strong sides such as engine diagnostics, vibration analysis, fuel system, and IoT device setup.
 
 To test the assignment workflow:
 
@@ -225,7 +226,17 @@ To test the competency workflow:
 4. Click `Save competencies`.
 5. Refresh the dashboard and verify the selected competencies remain checked.
 
-Duplicate assignments are reported by the backend as a conflict. Unsupported competency codes are rejected by the backend. Threshold editing is still unavailable in the administrator dashboard; automatic recommended specialist selection will be implemented later using competencies and active vehicle alerts.
+To test the recommendation workflow:
+
+1. Login as an administrator.
+2. Select a vehicle with active alerts.
+3. Verify the `Recommended specialists` section shows score, matched competencies, reasons, assignment count, and assigned status.
+4. Configure competencies such as `Engine diagnostics` or `Vibration analysis` for a specialist.
+5. Refresh recommendations and verify matching specialists rank higher.
+6. Click `Assign` on a recommendation to use the existing admin assignment flow.
+7. Verify the recommendation changes to `Already assigned`.
+
+Duplicate assignments are reported by the backend as a conflict. Unsupported competency codes are rejected by the backend. Recommendations are advisory and rule-based; the administrator still makes the final assignment decision. Threshold editing is still unavailable in the administrator dashboard.
 
 Telemetry for a created device can also be sent through MQTT.
 

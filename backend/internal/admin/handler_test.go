@@ -12,6 +12,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -75,6 +76,10 @@ func (s assignmentServiceStub) ListSpecialists(context.Context) ([]auth.User, er
 	return []auth.User{testSpecialist()}, nil
 }
 
+func (s assignmentServiceStub) CountBySpecialist(context.Context) (map[string]int, error) {
+	return map[string]int{testUUID: 1}, nil
+}
+
 func (s assignmentServiceStub) Remove(context.Context, string, string) error {
 	return s.removeErr
 }
@@ -110,6 +115,26 @@ func (s competencyServiceStub) Replace(
 			SpecialistID: testUUID,
 			Code:         specialistcompetency.CodeEngineDiagnostics,
 			Name:         "Engine diagnostics",
+		},
+	}, nil
+}
+
+type recommendationServiceStub struct {
+	err error
+}
+
+func (s recommendationServiceStub) Recommend(
+	context.Context,
+	string,
+) ([]specialistrecommendation.Recommendation, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+
+	return []specialistrecommendation.Recommendation{
+		{
+			Specialist: testSpecialist(),
+			Score:      50,
 		},
 	}, nil
 }
@@ -156,6 +181,40 @@ func TestListVehicleSpecialistsReturnsNotFoundForMissingVehicle(t *testing.T) {
 
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("expected status %d, got %d", http.StatusNotFound, recorder.Code)
+	}
+}
+
+func TestListRecommendedSpecialists(t *testing.T) {
+	handler := newTestHandler(vehicleServiceStub{}, assignmentServiceStub{})
+	request := adminRequest(
+		http.MethodGet,
+		"/api/v1/admin/vehicles/"+testUUID+"/recommended-specialists",
+		nil,
+	)
+	request.SetPathValue("vehicle_id", testUUID)
+	recorder := httptest.NewRecorder()
+
+	handler.ListRecommendedSpecialists(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
+	}
+}
+
+func TestListRecommendedSpecialistsRejectsInvalidVehicleID(t *testing.T) {
+	handler := newTestHandler(vehicleServiceStub{}, assignmentServiceStub{})
+	request := adminRequest(
+		http.MethodGet,
+		"/api/v1/admin/vehicles/not-a-uuid/recommended-specialists",
+		nil,
+	)
+	request.SetPathValue("vehicle_id", "not-a-uuid")
+	recorder := httptest.NewRecorder()
+
+	handler.ListRecommendedSpecialists(recorder, request)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
 	}
 }
 
@@ -236,6 +295,7 @@ func TestReplaceSpecialistCompetenciesRejectsInvalidCode(t *testing.T) {
 		vehicleServiceStub{},
 		assignmentServiceStub{},
 		competencyServiceStub{replaceErr: specialistcompetency.ErrInvalidCompetencyCode},
+		recommendationServiceStub{},
 	)
 	request := adminRequest(
 		http.MethodPut,
@@ -277,6 +337,7 @@ func newTestHandler(
 		vehicles,
 		assignments,
 		competencyServiceStub{},
+		recommendationServiceStub{},
 	)
 }
 
@@ -284,11 +345,13 @@ func newTestHandlerWithCompetencies(
 	vehicles VehicleService,
 	assignments AssignmentService,
 	competencies CompetencyService,
+	recommendations RecommendationService,
 ) *Handler {
 	return NewHandler(
 		vehicles,
 		assignments,
 		competencies,
+		recommendations,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
 }

@@ -23,6 +23,7 @@ type Service interface {
 	AssignByID(ctx context.Context, vehicleID string, specialistID string, assignedBy string) (Assignment, error)
 	ListByVehicle(ctx context.Context, vehicleID string) ([]Assignment, error)
 	ListSpecialists(ctx context.Context) ([]auth.User, error)
+	CountBySpecialist(ctx context.Context) (map[string]int, error)
 	Remove(ctx context.Context, vehicleID string, specialistID string) error
 	ListVehiclesForSpecialist(ctx context.Context, specialistID string) ([]vehicle.Vehicle, error)
 	GetAssignedVehicle(ctx context.Context, specialistID string, vehicleID string) (vehicle.Vehicle, error)
@@ -94,6 +95,10 @@ func (s *service) ListByVehicle(
 
 func (s *service) ListSpecialists(ctx context.Context) ([]auth.User, error) {
 	return s.repository.ListSpecialists(ctx)
+}
+
+func (s *service) CountBySpecialist(ctx context.Context) (map[string]int, error) {
+	return s.repository.CountBySpecialist(ctx)
 }
 
 func (s *service) Remove(

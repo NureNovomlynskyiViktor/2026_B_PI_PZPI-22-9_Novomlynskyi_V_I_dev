@@ -28,6 +28,10 @@ func (repositoryStub) ListBySpecialist(
 	return []Competency{}, nil
 }
 
+func (repositoryStub) ListAll(context.Context) ([]Competency, error) {
+	return []Competency{}, nil
+}
+
 func (repositoryStub) ReplaceForSpecialist(
 	_ context.Context,
 	specialistID string,

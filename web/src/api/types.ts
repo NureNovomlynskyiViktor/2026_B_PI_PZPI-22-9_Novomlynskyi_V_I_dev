@@ -26,6 +26,16 @@ export type SpecialistCompetency = {
   created_at: string;
 };
 
+export type SpecialistRecommendation = {
+  specialist: User;
+  competencies: SpecialistCompetency[];
+  score: number;
+  matched_competencies: string[];
+  reasons: string[];
+  active_assignment_count: number;
+  already_assigned: boolean;
+};
+
 export type AuthResponse = {
   user: User;
   access_token: string;

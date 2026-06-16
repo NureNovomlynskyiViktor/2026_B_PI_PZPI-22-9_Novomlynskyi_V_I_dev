@@ -442,6 +442,32 @@ select:disabled {
   padding: 14px;
 }
 
+.recommendation-card {
+  align-items: flex-start;
+  background: #f8fbff;
+  border: 1px solid #dde5f2;
+  border-radius: 16px;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px;
+}
+
+.recommendation-card > div {
+  display: grid;
+  gap: 6px;
+}
+
+.recommendation-card p {
+  margin: 4px 0;
+}
+
+.reason-list {
+  color: #44516a;
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
 .alert-card > div {
   display: grid;
   gap: 6px;

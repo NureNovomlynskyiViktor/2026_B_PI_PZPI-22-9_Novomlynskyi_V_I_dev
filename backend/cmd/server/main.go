@@ -29,6 +29,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -102,6 +103,11 @@ func main() {
 	specialistCompetencyService := specialistcompetency.NewService(
 		specialistCompetencyRepository,
 	)
+	specialistRecommendationService := specialistrecommendation.NewService(
+		alertService,
+		specialistAssignmentService,
+		specialistCompetencyService,
+	)
 	alertEvaluationService := alertevaluation.NewService(
 		vehicleService,
 		telemetryService,
@@ -168,6 +174,7 @@ func main() {
 		vehicleService,
 		specialistAssignmentService,
 		specialistCompetencyService,
+		specialistRecommendationService,
 		log,
 	)
 

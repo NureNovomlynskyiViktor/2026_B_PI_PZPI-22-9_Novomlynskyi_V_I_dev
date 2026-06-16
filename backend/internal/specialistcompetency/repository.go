@@ -14,6 +14,7 @@ var ErrSpecialistNotFound = errors.New("specialist not found")
 type Repository interface {
 	GetSpecialistByID(ctx context.Context, specialistID string) (auth.User, error)
 	ListBySpecialist(ctx context.Context, specialistID string) ([]Competency, error)
+	ListAll(ctx context.Context) ([]Competency, error)
 	ReplaceForSpecialist(ctx context.Context, specialistID string, competencies []SupportedCompetency) ([]Competency, error)
 }
 
@@ -69,6 +70,31 @@ func (r *PostgresRepository) ListBySpecialist(
 	rows, err := r.db.QueryContext(ctx, query, specialistID)
 	if err != nil {
 		return nil, fmt.Errorf("query specialist competencies: %w", err)
+	}
+	defer rows.Close()
+
+	return scanCompetencies(rows)
+}
+
+func (r *PostgresRepository) ListAll(ctx context.Context) ([]Competency, error) {
+	const query = `
+		SELECT
+			competencies.id,
+			competencies.specialist_id,
+			competencies.code,
+			competencies.name,
+			competencies.created_at
+		FROM specialist_competencies competencies
+		INNER JOIN users ON users.id = competencies.specialist_id
+		INNER JOIN roles ON roles.id = users.role_id
+		WHERE roles.code = $1
+		  AND users.is_active = TRUE
+		ORDER BY competencies.specialist_id, competencies.code
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, auth.TechnicalSpecialistRoleCode)
+	if err != nil {
+		return nil, fmt.Errorf("query all specialist competencies: %w", err)
 	}
 	defer rows.Close()
 

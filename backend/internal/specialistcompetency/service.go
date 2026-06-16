@@ -17,6 +17,7 @@ var (
 
 type Service interface {
 	List(ctx context.Context, specialistID string) ([]Competency, error)
+	ListAll(ctx context.Context) ([]Competency, error)
 	Replace(ctx context.Context, specialistID string, codes []string) ([]Competency, error)
 }
 
@@ -41,6 +42,10 @@ func (s *service) List(
 	}
 
 	return s.repository.ListBySpecialist(ctx, specialistID)
+}
+
+func (s *service) ListAll(ctx context.Context) ([]Competency, error) {
+	return s.repository.ListAll(ctx)
 }
 
 func (s *service) Replace(
