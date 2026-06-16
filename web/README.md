@@ -11,9 +11,11 @@ The dashboard supports:
 - creating a vehicle;
 - selecting a vehicle;
 - loading current vehicle status;
+- loading protected telemetry history for the selected vehicle;
 - listing devices assigned to the selected vehicle;
 - creating a device for the selected vehicle;
 - sending randomized demo telemetry for a selected device;
+- showing telemetry history in a compact table with lightweight trend cards;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -96,6 +98,7 @@ npm run build
    - the created device appears in the assigned devices table;
    - current vehicle status loads;
    - latest telemetry values update after demo telemetry is sent;
+   - telemetry history table receives the new records;
    - active alerts remain visible;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
@@ -120,6 +123,14 @@ The request body omits `measured_at`, so the backend uses the current server tim
 ```
 
 After a successful request, the dashboard shows a success message and reloads the selected vehicle status, latest telemetry, active alerts, and device metadata.
+
+Telemetry history is loaded through the protected current-user endpoint:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/telemetry?limit=50
+```
+
+The dashboard sends the JWT access token as a Bearer token and only displays telemetry for vehicles owned by the logged-in user. Sending demo telemetry several times should add new rows at the top of the history table.
 
 Telemetry for a created device can also be sent through MQTT.
 

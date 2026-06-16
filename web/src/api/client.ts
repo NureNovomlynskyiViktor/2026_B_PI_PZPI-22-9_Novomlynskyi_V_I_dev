@@ -5,6 +5,7 @@ import type {
   Device,
   LoginRequest,
   RegisterRequest,
+  TelemetryRecord,
   TelemetryIngestionRequest,
   TelemetryIngestionResponse,
   User,
@@ -100,6 +101,18 @@ export const api = {
   listVehicleDevices(token: string, vehicleID: string): Promise<Device[]> {
     return apiRequest<Device[]>(
       `/api/v1/me/vehicles/${vehicleID}/devices`,
+      {},
+      token,
+    );
+  },
+
+  listVehicleTelemetry(
+    token: string,
+    vehicleID: string,
+    limit = 50,
+  ): Promise<TelemetryRecord[]> {
+    return apiRequest<TelemetryRecord[]>(
+      `/api/v1/me/vehicles/${vehicleID}/telemetry?limit=${limit}`,
       {},
       token,
     );

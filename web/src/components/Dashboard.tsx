@@ -5,6 +5,7 @@ import type {
   CreateVehicleRequest,
   Device,
   TelemetryIngestionResponse,
+  TelemetryRecord,
   User,
   Vehicle,
   VehicleStatus,
@@ -13,6 +14,7 @@ import { DemoTelemetryPanel } from './DemoTelemetryPanel';
 import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
 import { StatusPanel } from './StatusPanel';
+import { TelemetryHistory } from './TelemetryHistory';
 import { VehicleForm } from './VehicleForm';
 import { VehicleList } from './VehicleList';
 
@@ -27,10 +29,12 @@ export function Dashboard({ token, onLogout }: Props) {
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [vehicleStatus, setVehicleStatus] = useState<VehicleStatus | null>(null);
   const [vehicleDevices, setVehicleDevices] = useState<Device[]>([]);
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
   const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
+  const [isLoadingTelemetryHistory, setIsLoadingTelemetryHistory] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedVehicle = useMemo(
@@ -42,15 +46,18 @@ export function Dashboard({ token, onLogout }: Props) {
     async (vehicleID: string, showLoading = true) => {
       if (showLoading) {
         setIsRefreshingStatus(true);
+        setIsLoadingTelemetryHistory(true);
       }
 
       try {
-        const [status, devices] = await Promise.all([
+        const [status, devices, history] = await Promise.all([
           api.getVehicleStatus(token, vehicleID),
           api.listVehicleDevices(token, vehicleID),
+          api.listVehicleTelemetry(token, vehicleID, 50),
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
+        setTelemetryHistory(history);
         setSelectedDeviceUID((current) => {
           if (current && devices.some((device) => device.device_uid === current)) {
             return current;
@@ -61,6 +68,7 @@ export function Dashboard({ token, onLogout }: Props) {
       } finally {
         if (showLoading) {
           setIsRefreshingStatus(false);
+          setIsLoadingTelemetryHistory(false);
         }
       }
     },
@@ -90,6 +98,7 @@ export function Dashboard({ token, onLogout }: Props) {
       } else {
         setVehicleStatus(null);
         setVehicleDevices([]);
+        setTelemetryHistory([]);
         setSelectedDeviceUID(null);
       }
     } catch (err) {
@@ -162,6 +171,7 @@ export function Dashboard({ token, onLogout }: Props) {
     setSelectedVehicleID(vehicleID);
     setVehicleStatus(null);
     setVehicleDevices([]);
+    setTelemetryHistory([]);
     setSelectedDeviceUID(null);
   }
 
@@ -220,6 +230,10 @@ export function Dashboard({ token, onLogout }: Props) {
           <StatusPanel
             status={vehicleStatus}
             isLoading={isRefreshingStatus || isLoadingDashboard}
+          />
+          <TelemetryHistory
+            records={telemetryHistory}
+            isLoading={isLoadingTelemetryHistory || isLoadingDashboard}
           />
           <DeviceList devices={vehicleDevices} />
           <DemoTelemetryPanel

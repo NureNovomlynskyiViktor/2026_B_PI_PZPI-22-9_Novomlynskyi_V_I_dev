@@ -14,7 +14,7 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
-- protected current-user vehicle and device endpoints.
+- protected current-user vehicle, device, and telemetry history endpoints.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -266,6 +266,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}` | Get one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/status` | Get current status for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/devices` | List devices assigned to one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/telemetry` | List telemetry history for one current-user vehicle |
 | `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
 | `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
@@ -481,6 +482,17 @@ For the example above:
 ```text
 autonexis/devices/esp32-user-001/telemetry
 ```
+
+List protected telemetry history for the current user's vehicle:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/telemetry?limit=50" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+The protected telemetry endpoint verifies that the vehicle belongs to the current authenticated user before returning records. Records are sorted by `measured_at` descending. The default limit is `50`, and the maximum is `200`. Missing or invalid Bearer tokens return `401`; invalid vehicle UUIDs return `400`; another user's vehicle returns `404`.
 
 List vehicles:
 
