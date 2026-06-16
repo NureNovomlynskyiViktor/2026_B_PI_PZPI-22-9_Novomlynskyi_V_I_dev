@@ -98,3 +98,19 @@ export type CreateDeviceRequest = {
   device_uid: string;
   name: string;
 };
+
+export type TelemetryIngestionRequest = {
+  engine_temperature: number;
+  battery_voltage: number;
+  vibration_level: number;
+  rpm: number;
+  speed: number;
+  fuel_level: number;
+};
+
+export type TelemetryIngestionResponse = {
+  telemetry: TelemetryRecord;
+  created_alerts: Alert[];
+  existing_alerts: Alert[];
+  overall_result: string;
+};

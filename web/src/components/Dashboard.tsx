@@ -4,10 +4,12 @@ import type {
   CreateDeviceRequest,
   CreateVehicleRequest,
   Device,
+  TelemetryIngestionResponse,
   User,
   Vehicle,
   VehicleStatus,
 } from '../api/types';
+import { DemoTelemetryPanel } from './DemoTelemetryPanel';
 import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
 import { StatusPanel } from './StatusPanel';
@@ -25,6 +27,7 @@ export function Dashboard({ token, onLogout }: Props) {
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [vehicleStatus, setVehicleStatus] = useState<VehicleStatus | null>(null);
   const [vehicleDevices, setVehicleDevices] = useState<Device[]>([]);
+  const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
@@ -48,6 +51,13 @@ export function Dashboard({ token, onLogout }: Props) {
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
+        setSelectedDeviceUID((current) => {
+          if (current && devices.some((device) => device.device_uid === current)) {
+            return current;
+          }
+
+          return devices[0]?.device_uid ?? null;
+        });
       } finally {
         if (showLoading) {
           setIsRefreshingStatus(false);
@@ -80,6 +90,7 @@ export function Dashboard({ token, onLogout }: Props) {
       } else {
         setVehicleStatus(null);
         setVehicleDevices([]);
+        setSelectedDeviceUID(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard');
@@ -127,9 +138,20 @@ export function Dashboard({ token, onLogout }: Props) {
       const createdDevice = await api.createDevice(token, selectedVehicleID, request);
       setVehicleDevices((current) => [createdDevice, ...current]);
       setAllDevices((current) => [createdDevice, ...current]);
+      setSelectedDeviceUID(createdDevice.device_uid);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create device');
     }
+  }
+
+  async function handleTelemetrySubmitted(_: TelemetryIngestionResponse) {
+    if (!selectedVehicleID) {
+      return;
+    }
+
+    await loadSelectedVehicle(selectedVehicleID, false);
+    const ownedDevices = await api.listDevices(token);
+    setAllDevices(ownedDevices);
   }
 
   async function handleRefresh() {
@@ -140,6 +162,7 @@ export function Dashboard({ token, onLogout }: Props) {
     setSelectedVehicleID(vehicleID);
     setVehicleStatus(null);
     setVehicleDevices([]);
+    setSelectedDeviceUID(null);
   }
 
   return (
@@ -182,7 +205,7 @@ export function Dashboard({ token, onLogout }: Props) {
               <h2>Selected vehicle</h2>
               {selectedVehicle ? (
                 <p>
-                  {selectedVehicle.brand} {selectedVehicle.model} ·{' '}
+                  {selectedVehicle.brand} {selectedVehicle.model} -{' '}
                   {selectedVehicle.vin ?? 'VIN not set'}
                 </p>
               ) : (
@@ -199,6 +222,12 @@ export function Dashboard({ token, onLogout }: Props) {
             isLoading={isRefreshingStatus || isLoadingDashboard}
           />
           <DeviceList devices={vehicleDevices} />
+          <DemoTelemetryPanel
+            devices={vehicleDevices}
+            selectedDeviceUID={selectedDeviceUID}
+            onSelectDevice={setSelectedDeviceUID}
+            onSubmitted={handleTelemetrySubmitted}
+          />
           <DeviceForm
             disabled={!selectedVehicleID}
             onSubmit={handleCreateDevice}

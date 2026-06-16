@@ -13,6 +13,7 @@ The dashboard supports:
 - loading current vehicle status;
 - listing devices assigned to the selected vehicle;
 - creating a device for the selected vehicle;
+- sending randomized demo telemetry for a selected device;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -86,15 +87,41 @@ npm run build
 6. Create a vehicle.
 7. Select the vehicle.
 8. Create a device for the selected vehicle.
-9. Verify that:
+9. Select a device for the vehicle.
+10. Click `Randomize telemetry` if different values are needed.
+11. Click `Send demo telemetry`.
+12. Verify that:
    - current user email and role are shown;
    - the created vehicle appears in the vehicle list;
    - the created device appears in the assigned devices table;
    - current vehicle status loads;
+   - latest telemetry values update after demo telemetry is sent;
+   - active alerts remain visible;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
-Telemetry for a created device can be sent through the backend REST ingestion endpoint or MQTT.
+The dashboard sends demo telemetry through the backend REST ingestion endpoint:
+
+```http
+POST /api/v1/devices/{device_uid}/telemetry
+```
+
+The request body omits `measured_at`, so the backend uses the current server time:
+
+```json
+{
+  "engine_temperature": 96.5,
+  "battery_voltage": 13.6,
+  "vibration_level": 2.1,
+  "rpm": 2600,
+  "speed": 72,
+  "fuel_level": 63.5
+}
+```
+
+After a successful request, the dashboard shows a success message and reloads the selected vehicle status, latest telemetry, active alerts, and device metadata.
+
+Telemetry for a created device can also be sent through MQTT.
 
 MQTT topic format:
 

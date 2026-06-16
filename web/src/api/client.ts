@@ -5,6 +5,8 @@ import type {
   Device,
   LoginRequest,
   RegisterRequest,
+  TelemetryIngestionRequest,
+  TelemetryIngestionResponse,
   User,
   Vehicle,
   VehicleStatus,
@@ -119,6 +121,19 @@ export const api = {
         body: JSON.stringify(request),
       },
       token,
+    );
+  },
+
+  ingestTelemetry(
+    deviceUID: string,
+    request: TelemetryIngestionRequest,
+  ): Promise<TelemetryIngestionResponse> {
+    return apiRequest<TelemetryIngestionResponse>(
+      `/api/v1/devices/${deviceUID}/telemetry`,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
     );
   },
 };
