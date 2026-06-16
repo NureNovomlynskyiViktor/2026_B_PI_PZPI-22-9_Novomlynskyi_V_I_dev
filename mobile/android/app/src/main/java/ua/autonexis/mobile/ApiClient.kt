@@ -48,6 +48,11 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseThreshold(items.getJSONObject(index)) }
     }
 
+    fun resolveAlert(token: String, alertId: String): Alert {
+        val payload = request("PATCH", "/api/v1/me/alerts/$alertId/resolve", token)
+        return parseAlert(JSONObject(payload))
+    }
+
     private fun request(method: String, path: String, token: String?, body: String? = null): String {
         val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
         val connection = URL("$normalizedBaseUrl$path").openConnection() as HttpURLConnection

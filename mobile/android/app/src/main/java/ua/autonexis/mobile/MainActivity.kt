@@ -208,6 +208,25 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun resolveAlert(vehicleId: String, alertId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Resolving alert...")
+
+        runAsync(
+            task = {
+                apiClient.resolveAlert(token, alertId)
+            },
+            onSuccess = {
+                showVehicleDetails(vehicleId)
+            },
+            onError = { error ->
+                showErrorScreen(error.userMessage()) {
+                    showVehicleDetails(vehicleId)
+                }
+            },
+        )
+    }
+
     private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
         val vehicle = status.vehicle
         val content = verticalLayout()
@@ -260,6 +279,9 @@ class MainActivity : Activity() {
                     addView(text(alert.message))
                     alert.recommendation?.let { addView(info("Recommendation: $it")) }
                     addView(text("Created: ${alert.createdAt}", small = true))
+                    addView(button("Resolve").apply {
+                        setOnClickListener { resolveAlert(vehicle.id, alert.id) }
+                    })
                 }
             }
         })
