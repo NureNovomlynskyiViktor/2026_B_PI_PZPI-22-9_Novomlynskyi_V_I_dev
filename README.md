@@ -30,3 +30,4 @@
 ESP32/Wokwi → MQTT Broker → Go Backend → PostgreSQL
                          ↓
                     REST API → Web/Mobile Client
+```

@@ -90,18 +90,40 @@ npm run build
 
 ## Demo Flow
 
+Development-only seeded accounts:
+
+| Email | Role | Password |
+|---|---|---|
+| `owner@example.com` | `vehicle_owner` | `DemoPass123!` |
+| `specialist@example.com` | `technical_specialist` | `DemoPass123!` |
+| `specialist.engine@example.com` | `technical_specialist` | `DemoPass123!` |
+| `specialist.electrical@example.com` | `technical_specialist` | `DemoPass123!` |
+| `admin@example.com` | `administrator` | `DemoPass123!` |
+
+These accounts are only for local demonstration. Do not reuse the seeded password outside development.
+
 1. Start Docker services from the repository root.
-2. Apply backend migrations and optional development seed if needed.
+2. Apply backend migrations and `backend/seeds/dev_seed.sql`.
 3. Start the backend from `backend`.
 4. Start the web dashboard from `web`.
-5. Register a new user or login.
-6. Create a vehicle.
-7. Select the vehicle.
-8. Create a device for the selected vehicle.
-9. Select a device for the vehicle.
-10. Click `Randomize telemetry` if different values are needed.
-11. Click `Send demo telemetry`.
-12. Verify that:
+5. Login as `admin@example.com`.
+6. Verify vehicles, technical specialists, competency checkboxes, assigned specialists, and recommended specialists.
+7. Confirm `specialist.engine@example.com` ranks highly for the seeded engine temperature and vibration alerts.
+8. Login as `specialist@example.com`.
+9. Verify the assigned demo vehicle, current status, and read-only thresholds.
+10. Login as `owner@example.com`.
+11. Verify the owner demo dashboard.
+
+Owner dashboard interaction flow:
+
+1. Login as a vehicle owner.
+2. Create a vehicle.
+3. Select the vehicle.
+4. Create a device for the selected vehicle.
+5. Select a device for the vehicle.
+6. Click `Randomize telemetry` if different values are needed.
+7. Click `Send demo telemetry`.
+8. Verify that:
    - current user email and role are shown;
    - the created vehicle appears in the vehicle list;
    - the created device appears in the assigned devices table;

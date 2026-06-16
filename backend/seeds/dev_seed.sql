@@ -10,17 +10,64 @@ INSERT INTO users (
     created_at,
     updated_at
 )
-VALUES (
-    '11111111-1111-1111-1111-111111111111',
-    '00000000-0000-0000-0000-000000000001',
-    'demo.owner@autonexis.local',
-    NULL,
-    'Demo Vehicle Owner',
-    TRUE,
-    '2026-06-15T09:00:00Z',
-    '2026-06-15T09:00:00Z'
-)
-ON CONFLICT DO NOTHING;
+VALUES
+    (
+        '11111111-1111-1111-1111-111111111111',
+        '00000000-0000-0000-0000-000000000001',
+        'owner@example.com',
+        '$2a$12$sjlFoX1EcZOxsZyxJ6Rhle6VkZU6kgFbKNZU3mTxeayTpcU78JzAa',
+        'Demo Vehicle Owner',
+        TRUE,
+        '2026-06-15T09:00:00Z',
+        '2026-06-15T09:00:00Z'
+    ),
+    (
+        '77777777-7777-7777-7777-777777777777',
+        '00000000-0000-0000-0000-000000000002',
+        'specialist@example.com',
+        '$2a$12$sjlFoX1EcZOxsZyxJ6Rhle6VkZU6kgFbKNZU3mTxeayTpcU78JzAa',
+        'Demo General Specialist',
+        TRUE,
+        '2026-06-15T09:00:00Z',
+        '2026-06-15T09:00:00Z'
+    ),
+    (
+        '88888888-8888-8888-8888-888888888888',
+        '00000000-0000-0000-0000-000000000002',
+        'specialist.engine@example.com',
+        '$2a$12$sjlFoX1EcZOxsZyxJ6Rhle6VkZU6kgFbKNZU3mTxeayTpcU78JzAa',
+        'Demo Engine Specialist',
+        TRUE,
+        '2026-06-15T09:00:00Z',
+        '2026-06-15T09:00:00Z'
+    ),
+    (
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        '00000000-0000-0000-0000-000000000002',
+        'specialist.electrical@example.com',
+        '$2a$12$sjlFoX1EcZOxsZyxJ6Rhle6VkZU6kgFbKNZU3mTxeayTpcU78JzAa',
+        'Demo Electrical Specialist',
+        TRUE,
+        '2026-06-15T09:00:00Z',
+        '2026-06-15T09:00:00Z'
+    ),
+    (
+        '99999999-9999-9999-9999-999999999999',
+        '00000000-0000-0000-0000-000000000003',
+        'admin@example.com',
+        '$2a$12$sjlFoX1EcZOxsZyxJ6Rhle6VkZU6kgFbKNZU3mTxeayTpcU78JzAa',
+        'Demo Administrator',
+        TRUE,
+        '2026-06-15T09:00:00Z',
+        '2026-06-15T09:00:00Z'
+    )
+ON CONFLICT (id) DO UPDATE SET
+    role_id = EXCLUDED.role_id,
+    email = EXCLUDED.email,
+    password_hash = EXCLUDED.password_hash,
+    full_name = EXCLUDED.full_name,
+    is_active = EXCLUDED.is_active,
+    updated_at = EXCLUDED.updated_at;
 
 INSERT INTO vehicles (
     id,
@@ -253,7 +300,16 @@ FROM telemetry_records telemetry
 WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
   AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
   AND telemetry.measured_at = '2026-06-15T10:10:00Z'
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    vehicle_id = EXCLUDED.vehicle_id,
+    telemetry_record_id = EXCLUDED.telemetry_record_id,
+    type = EXCLUDED.type,
+    severity = EXCLUDED.severity,
+    status = EXCLUDED.status,
+    message = EXCLUDED.message,
+    recommendation = EXCLUDED.recommendation,
+    created_at = EXCLUDED.created_at,
+    resolved_at = EXCLUDED.resolved_at;
 
 INSERT INTO alerts (
     id,
@@ -282,7 +338,16 @@ FROM telemetry_records telemetry
 WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
   AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
   AND telemetry.measured_at = '2026-06-15T10:15:00Z'
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    vehicle_id = EXCLUDED.vehicle_id,
+    telemetry_record_id = EXCLUDED.telemetry_record_id,
+    type = EXCLUDED.type,
+    severity = EXCLUDED.severity,
+    status = EXCLUDED.status,
+    message = EXCLUDED.message,
+    recommendation = EXCLUDED.recommendation,
+    created_at = EXCLUDED.created_at,
+    resolved_at = EXCLUDED.resolved_at;
 
 INSERT INTO alerts (
     id,
@@ -311,6 +376,86 @@ FROM telemetry_records telemetry
 WHERE telemetry.vehicle_id = '22222222-2222-2222-2222-222222222222'
   AND telemetry.device_id = '33333333-3333-3333-3333-333333333333'
   AND telemetry.measured_at = '2026-06-15T10:00:00Z'
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    vehicle_id = EXCLUDED.vehicle_id,
+    telemetry_record_id = EXCLUDED.telemetry_record_id,
+    type = EXCLUDED.type,
+    severity = EXCLUDED.severity,
+    status = EXCLUDED.status,
+    message = EXCLUDED.message,
+    recommendation = EXCLUDED.recommendation,
+    created_at = EXCLUDED.created_at,
+    resolved_at = EXCLUDED.resolved_at;
+
+INSERT INTO vehicle_specialist_assignments (
+    id,
+    vehicle_id,
+    specialist_id,
+    assigned_by,
+    created_at
+)
+VALUES (
+    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    '22222222-2222-2222-2222-222222222222',
+    '77777777-7777-7777-7777-777777777777',
+    '99999999-9999-9999-9999-999999999999',
+    '2026-06-15T09:30:00Z'
+)
+ON CONFLICT (vehicle_id, specialist_id) DO UPDATE SET
+    assigned_by = EXCLUDED.assigned_by,
+    created_at = EXCLUDED.created_at;
+
+INSERT INTO specialist_competencies (
+    id,
+    specialist_id,
+    code,
+    name,
+    created_at
+)
+VALUES
+    (
+        'c0000000-0000-0000-0000-000000000001',
+        '77777777-7777-7777-7777-777777777777',
+        'general_maintenance',
+        'General maintenance',
+        '2026-06-15T09:35:00Z'
+    ),
+    (
+        'c0000000-0000-0000-0000-000000000002',
+        '77777777-7777-7777-7777-777777777777',
+        'iot_device_setup',
+        'IoT device setup',
+        '2026-06-15T09:35:00Z'
+    ),
+    (
+        'c0000000-0000-0000-0000-000000000003',
+        '88888888-8888-8888-8888-888888888888',
+        'engine_diagnostics',
+        'Engine diagnostics',
+        '2026-06-15T09:35:00Z'
+    ),
+    (
+        'c0000000-0000-0000-0000-000000000004',
+        '88888888-8888-8888-8888-888888888888',
+        'vibration_analysis',
+        'Vibration analysis',
+        '2026-06-15T09:35:00Z'
+    ),
+    (
+        'c0000000-0000-0000-0000-000000000005',
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'battery_and_electrical',
+        'Battery and electrical systems',
+        '2026-06-15T09:35:00Z'
+    ),
+    (
+        'c0000000-0000-0000-0000-000000000006',
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'fuel_system',
+        'Fuel system',
+        '2026-06-15T09:35:00Z'
+    )
+ON CONFLICT (specialist_id, code) DO UPDATE SET
+    name = EXCLUDED.name;
 
 COMMIT;

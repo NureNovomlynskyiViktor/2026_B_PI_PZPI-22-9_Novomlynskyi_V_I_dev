@@ -70,32 +70,84 @@ The initial database migration must already be applied to the PostgreSQL databas
 
 The optional `seeds/dev_seed.sql` file inserts:
 
-- one demo vehicle owner;
+- login-ready demo users for `vehicle_owner`, `technical_specialist`, and `administrator`;
 - one demo vehicle;
 - one demo ESP32 device;
 - five telemetry records;
 - four vehicle threshold settings;
-- three alerts: active warning, active critical, and resolved.
+- three alerts: active warning, active critical, and resolved;
+- demo technical specialist competencies;
+- one demo specialist assignment for the specialist dashboard.
+
+These accounts are for local development only:
+
+| Email | Role | Password |
+|---|---|---|
+| `owner@example.com` | `vehicle_owner` | `DemoPass123!` |
+| `specialist@example.com` | `technical_specialist` | `DemoPass123!` |
+| `specialist.engine@example.com` | `technical_specialist` | `DemoPass123!` |
+| `specialist.electrical@example.com` | `technical_specialist` | `DemoPass123!` |
+| `admin@example.com` | `administrator` | `DemoPass123!` |
+
+The password hash in the seed is a development-only bcrypt hash. Do not reuse these accounts or this password outside local demonstration.
 
 The seed is separate from migrations and uses stable identifiers:
 
 | Entity | ID |
 |---|---|
 | Demo owner | `11111111-1111-1111-1111-111111111111` |
+| Demo general specialist | `77777777-7777-7777-7777-777777777777` |
+| Demo engine specialist | `88888888-8888-8888-8888-888888888888` |
+| Demo electrical specialist | `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` |
+| Demo administrator | `99999999-9999-9999-9999-999999999999` |
 | Demo vehicle | `22222222-2222-2222-2222-222222222222` |
 | Demo device | `33333333-3333-3333-3333-333333333333` |
 | Active warning alert | `44444444-4444-4444-4444-444444444441` |
 | Active critical alert | `44444444-4444-4444-4444-444444444442` |
 | Resolved alert | `44444444-4444-4444-4444-444444444443` |
 
-After PostgreSQL is running and the initial migration has been applied, run these commands from the repository root:
+After PostgreSQL is running and all migrations have been applied, run these commands from the repository root:
 
 ```powershell
 docker cp backend/seeds/dev_seed.sql vehicle-monitoring-postgres:/tmp/autonexis_dev_seed.sql
 docker exec vehicle-monitoring-postgres psql -U vehicle_monitoring -d vehicle_monitoring -f /tmp/autonexis_dev_seed.sql
 ```
 
-The seed can be applied repeatedly. Existing demo entities, telemetry records, and alerts are skipped.
+The seed can be applied repeatedly. It updates demo users, thresholds, competencies, specialist assignment, and the demo alert state so the recommendation scenario can be restored after a demonstration.
+
+Recommended specialists are meaningful with the seed data: the demo vehicle has active engine temperature and vibration alerts, while `specialist.engine@example.com` has `engine_diagnostics` and `vibration_analysis` competencies. This specialist should rank above the general and electrical specialists in the administrator dashboard.
+
+### Local demo workflow
+
+1. Start Docker services:
+
+   ```powershell
+   docker-compose --env-file .env.example up -d postgres mosquitto
+   ```
+
+2. Apply migrations, including `003_create_specialist_competencies`.
+3. Apply the development seed:
+
+   ```powershell
+   docker cp backend/seeds/dev_seed.sql vehicle-monitoring-postgres:/tmp/autonexis_dev_seed.sql
+   docker exec vehicle-monitoring-postgres psql -U vehicle_monitoring -d vehicle_monitoring -f /tmp/autonexis_dev_seed.sql
+   ```
+
+4. Start the backend from the `backend` directory:
+
+   ```powershell
+   go run ./cmd/server
+   ```
+
+5. Start the web dashboard from the `web` directory:
+
+   ```powershell
+   npm run dev
+   ```
+
+6. Login as `admin@example.com` with `DemoPass123!` and verify vehicles, specialists, competencies, assignments, and recommended specialists.
+7. Login as `specialist@example.com` with `DemoPass123!` and verify the assigned vehicle status and read-only thresholds.
+8. Login as `owner@example.com` with `DemoPass123!` and verify the owner demo dashboard.
 
 ## Run locally
 
