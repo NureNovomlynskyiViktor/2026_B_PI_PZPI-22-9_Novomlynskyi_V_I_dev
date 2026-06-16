@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -257,17 +258,12 @@ class MainActivity : Activity() {
         })
 
         if (records.isEmpty()) {
-            content.addView(info("No telemetry records found for this vehicle."))
+            content.addView(emptyState("No telemetry history yet. New records will appear here after the vehicle device sends data."))
         } else {
             records.forEach { telemetry ->
                 content.addView(card {
-                    addView(text("Measured at: ${telemetry.measuredAt}"))
-                    addView(text("Engine temperature: ${telemetry.engineTemperature} C"))
-                    addView(text("Battery voltage: ${telemetry.batteryVoltage} V"))
-                    addView(text("Vibration level: ${telemetry.vibrationLevel}"))
-                    addView(text("RPM: ${telemetry.rpm}"))
-                    addView(text("Speed: ${telemetry.speed} km/h"))
-                    addView(text("Fuel level: ${telemetry.fuelLevel}%"))
+                    addView(text("Measured at: ${telemetry.measuredAt}", small = true))
+                    addTelemetryMetrics(telemetry)
                 })
             }
         }
@@ -279,8 +275,8 @@ class MainActivity : Activity() {
         val vehicle = status.vehicle
         val content = verticalLayout()
         content.addView(title("${vehicle.brand} ${vehicle.model}"))
-        content.addView(text("Overall status: ${status.overallStatus.uppercase()}"))
         content.addView(text("Vehicle ID: ${vehicle.id}", small = true))
+        content.addView(statusBlock(status.overallStatus))
         content.addView(button("Back to vehicles").apply {
             setOnClickListener { currentUser?.let { showVehiclesScreen(it, vehicles) } }
         })
@@ -305,15 +301,10 @@ class MainActivity : Activity() {
             addView(subtitle("Latest Telemetry"))
             val telemetry = status.latestTelemetry
             if (telemetry == null) {
-                addView(info("No telemetry records yet."))
+                addView(emptyState("No latest telemetry yet. Start the simulator or wait for the device to send its first record."))
             } else {
-                addView(text("Measured at: ${telemetry.measuredAt}"))
-                addView(text("Engine temperature: ${telemetry.engineTemperature} C"))
-                addView(text("Battery voltage: ${telemetry.batteryVoltage} V"))
-                addView(text("Vibration level: ${telemetry.vibrationLevel}"))
-                addView(text("RPM: ${telemetry.rpm}"))
-                addView(text("Speed: ${telemetry.speed} km/h"))
-                addView(text("Fuel level: ${telemetry.fuelLevel}%"))
+                addView(text("Measured at: ${telemetry.measuredAt}", small = true))
+                addTelemetryMetrics(telemetry)
             }
         })
 
@@ -328,7 +319,7 @@ class MainActivity : Activity() {
         content.addView(card {
             addView(subtitle("Active Alerts"))
             if (status.activeAlerts.isEmpty()) {
-                addView(info("No active alerts."))
+                addView(emptyState("No active alerts. The vehicle is currently within configured monitoring limits."))
             } else {
                 status.activeAlerts.forEach { alert ->
                     addView(text("${alert.severity.uppercase()} - ${alert.type}"))
@@ -345,7 +336,7 @@ class MainActivity : Activity() {
         content.addView(card {
             addView(subtitle("Read-only Thresholds"))
             if (thresholds.isEmpty()) {
-                addView(info("No thresholds configured for this vehicle."))
+                addView(emptyState("No thresholds configured for this vehicle yet."))
             } else {
                 thresholds.forEach { threshold ->
                     addView(text("${threshold.metric} / ${threshold.severity}: ${threshold.value} ${threshold.unit}"))
@@ -402,6 +393,75 @@ class MainActivity : Activity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20.dp(), 24.dp(), 20.dp(), 24.dp())
+        }
+    }
+
+    private fun statusBlock(status: String): LinearLayout {
+        val normalizedStatus = when (status.lowercase()) {
+            "critical" -> "CRITICAL"
+            "warning" -> "WARNING"
+            else -> "NORMAL"
+        }
+
+        return verticalLayout().apply {
+            setBackgroundColor(statusColor(normalizedStatus))
+            val margin = 8.dp()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                setMargins(0, margin, 0, margin)
+            }
+            setPadding(16.dp(), 14.dp(), 16.dp(), 14.dp())
+            addView(text("Overall status", small = true).apply {
+                setTextColor(Color.WHITE)
+            })
+            addView(text(normalizedStatus).apply {
+                textSize = 24f
+                setTextColor(Color.WHITE)
+            })
+        }
+    }
+
+    private fun statusColor(status: String): Int {
+        return when (status) {
+            "CRITICAL" -> Color.rgb(180, 35, 24)
+            "WARNING" -> Color.rgb(181, 118, 20)
+            else -> Color.rgb(34, 139, 92)
+        }
+    }
+
+    private fun LinearLayout.addTelemetryMetrics(telemetry: TelemetryRecord) {
+        addView(metricRow("Engine temperature", "${telemetry.engineTemperature} C"))
+        addView(metricRow("Battery voltage", "${telemetry.batteryVoltage} V"))
+        addView(metricRow("Vibration level", telemetry.vibrationLevel.toString()))
+        addView(metricRow("RPM", telemetry.rpm.toString()))
+        addView(metricRow("Speed", "${telemetry.speed} km/h"))
+        addView(metricRow("Fuel level", "${telemetry.fuelLevel}%"))
+    }
+
+    private fun metricRow(name: String, value: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 6.dp(), 0, 6.dp())
+
+            addView(text(name, small = true).apply {
+                setTextColor(Color.rgb(92, 104, 120))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            addView(text(value).apply {
+                gravity = Gravity.END
+                setTextColor(Color.rgb(23, 32, 51))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+        }
+    }
+
+    private fun emptyState(message: String): TextView {
+        return info(message).apply {
+            setBackgroundColor(Color.rgb(239, 243, 248))
+            setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
         }
     }
 
