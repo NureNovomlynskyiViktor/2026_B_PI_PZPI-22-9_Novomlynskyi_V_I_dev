@@ -40,26 +40,6 @@ export function StatusPanel({ status, isLoading }: Props) {
       </div>
 
       <TelemetryGrid telemetry={status.latest_telemetry} />
-
-      <h3>Active alerts</h3>
-      {status.active_alerts.length === 0 ? (
-        <p className="empty-state">No active alerts for this vehicle.</p>
-      ) : (
-        <div className="list-stack">
-          {status.active_alerts.map((alert) => (
-            <article className="alert-card" key={alert.id}>
-              <div>
-                <strong>{alert.type}</strong>
-                <p>{alert.message}</p>
-                {alert.recommendation && <small>{alert.recommendation}</small>}
-              </div>
-              <span className={`status-pill ${alert.severity}`}>
-                {alert.severity}
-              </span>
-            </article>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

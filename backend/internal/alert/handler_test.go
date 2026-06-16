@@ -43,6 +43,10 @@ func (s *stubService) GetByID(context.Context, string) (Alert, error) {
 	return s.alert, s.err
 }
 
+func (s *stubService) ResolveByID(context.Context, string) (Alert, error) {
+	return s.alert, s.err
+}
+
 func TestHandlerListUsesDefaultLimit(t *testing.T) {
 	service := &stubService{alerts: []Alert{}}
 	handler := NewHandler(service, testLogger())

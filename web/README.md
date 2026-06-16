@@ -12,10 +12,12 @@ The dashboard supports:
 - selecting a vehicle;
 - loading current vehicle status;
 - loading protected telemetry history for the selected vehicle;
+- loading protected active alerts for the selected vehicle;
 - listing devices assigned to the selected vehicle;
 - creating a device for the selected vehicle;
 - sending randomized demo telemetry for a selected device;
 - showing telemetry history in a compact table with lightweight trend cards;
+- resolving active alerts from the dashboard;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -100,6 +102,7 @@ npm run build
    - latest telemetry values update after demo telemetry is sent;
    - telemetry history table receives the new records;
    - active alerts remain visible;
+   - active alerts can be resolved with the `Resolve` button;
    - manual refresh works;
    - selected vehicle status refreshes automatically.
 
@@ -131,6 +134,20 @@ GET /api/v1/me/vehicles/{vehicle_id}/telemetry?limit=50
 ```
 
 The dashboard sends the JWT access token as a Bearer token and only displays telemetry for vehicles owned by the logged-in user. Sending demo telemetry several times should add new rows at the top of the history table.
+
+Active alerts are loaded through the protected current-user endpoint:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/alerts/active
+```
+
+The `Resolve` button calls:
+
+```http
+PATCH /api/v1/me/alerts/{alert_id}/resolve
+```
+
+After an alert is resolved, the dashboard reloads the selected vehicle status, active alerts, and telemetry history. Resolved alerts no longer appear in the active alerts panel.
 
 Telemetry for a created device can also be sent through MQTT.
 

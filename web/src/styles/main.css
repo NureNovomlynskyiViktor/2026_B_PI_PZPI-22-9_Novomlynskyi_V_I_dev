@@ -412,6 +412,18 @@ select:disabled {
   padding: 14px;
 }
 
+.alert-card > div {
+  display: grid;
+  gap: 6px;
+}
+
+.alert-title-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .alert-card p {
   margin: 6px 0;
 }

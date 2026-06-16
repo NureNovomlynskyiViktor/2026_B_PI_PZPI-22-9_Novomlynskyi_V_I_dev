@@ -13,6 +13,7 @@ type Repository interface {
 	ListByVehicle(ctx context.Context, vehicleID string, limit int) ([]Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
+	ResolveByID(ctx context.Context, id string) (Alert, error)
 }
 
 type PostgresRepository struct {
@@ -106,6 +107,40 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Alert, err
 	}
 	if err != nil {
 		return Alert{}, fmt.Errorf("query alert by ID: %w", err)
+	}
+
+	return item, nil
+}
+
+func (r *PostgresRepository) ResolveByID(
+	ctx context.Context,
+	id string,
+) (Alert, error) {
+	const query = `
+		UPDATE alerts
+		SET
+			status = 'resolved',
+			resolved_at = COALESCE(resolved_at, NOW())
+		WHERE id = $1
+		RETURNING
+			id,
+			vehicle_id,
+			telemetry_record_id,
+			type,
+			severity,
+			status,
+			message,
+			recommendation,
+			created_at,
+			resolved_at
+	`
+
+	item, err := scanAlert(r.db.QueryRowContext(ctx, query, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Alert{}, ErrNotFound
+	}
+	if err != nil {
+		return Alert{}, fmt.Errorf("resolve alert by ID: %w", err)
 	}
 
 	return item, nil

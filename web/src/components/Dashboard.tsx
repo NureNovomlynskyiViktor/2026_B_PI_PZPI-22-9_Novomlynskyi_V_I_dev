@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type {
+  Alert,
   CreateDeviceRequest,
   CreateVehicleRequest,
   Device,
@@ -10,6 +11,7 @@ import type {
   Vehicle,
   VehicleStatus,
 } from '../api/types';
+import { ActiveAlertsPanel } from './ActiveAlertsPanel';
 import { DemoTelemetryPanel } from './DemoTelemetryPanel';
 import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
@@ -30,11 +32,16 @@ export function Dashboard({ token, onLogout }: Props) {
   const [vehicleStatus, setVehicleStatus] = useState<VehicleStatus | null>(null);
   const [vehicleDevices, setVehicleDevices] = useState<Device[]>([]);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
+  const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
   const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
   const [allDevices, setAllDevices] = useState<Device[]>([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [isLoadingTelemetryHistory, setIsLoadingTelemetryHistory] = useState(false);
+  const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
+  const [resolvingAlertID, setResolvingAlertID] = useState<string | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [alertError, setAlertError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const selectedVehicle = useMemo(
@@ -47,17 +54,20 @@ export function Dashboard({ token, onLogout }: Props) {
       if (showLoading) {
         setIsRefreshingStatus(true);
         setIsLoadingTelemetryHistory(true);
+        setIsLoadingAlerts(true);
       }
 
       try {
-        const [status, devices, history] = await Promise.all([
+        const [status, devices, history, alerts] = await Promise.all([
           api.getVehicleStatus(token, vehicleID),
           api.listVehicleDevices(token, vehicleID),
           api.listVehicleTelemetry(token, vehicleID, 50),
+          api.listActiveVehicleAlerts(token, vehicleID),
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
         setTelemetryHistory(history);
+        setActiveAlerts(alerts);
         setSelectedDeviceUID((current) => {
           if (current && devices.some((device) => device.device_uid === current)) {
             return current;
@@ -69,6 +79,7 @@ export function Dashboard({ token, onLogout }: Props) {
         if (showLoading) {
           setIsRefreshingStatus(false);
           setIsLoadingTelemetryHistory(false);
+          setIsLoadingAlerts(false);
         }
       }
     },
@@ -99,6 +110,7 @@ export function Dashboard({ token, onLogout }: Props) {
         setVehicleStatus(null);
         setVehicleDevices([]);
         setTelemetryHistory([]);
+        setActiveAlerts([]);
         setSelectedDeviceUID(null);
       }
     } catch (err) {
@@ -163,6 +175,24 @@ export function Dashboard({ token, onLogout }: Props) {
     setAllDevices(ownedDevices);
   }
 
+  async function handleResolveAlert(alertID: string) {
+    setResolvingAlertID(alertID);
+    setAlertMessage(null);
+    setAlertError(null);
+
+    try {
+      const resolved = await api.resolveAlert(token, alertID);
+      setAlertMessage(`Alert ${resolved.type} marked as resolved.`);
+      if (selectedVehicleID) {
+        await loadSelectedVehicle(selectedVehicleID, false);
+      }
+    } catch (err) {
+      setAlertError(err instanceof Error ? err.message : 'Failed to resolve alert');
+    } finally {
+      setResolvingAlertID(null);
+    }
+  }
+
   async function handleRefresh() {
     await loadDashboard();
   }
@@ -172,6 +202,9 @@ export function Dashboard({ token, onLogout }: Props) {
     setVehicleStatus(null);
     setVehicleDevices([]);
     setTelemetryHistory([]);
+    setActiveAlerts([]);
+    setAlertMessage(null);
+    setAlertError(null);
     setSelectedDeviceUID(null);
   }
 
@@ -230,6 +263,14 @@ export function Dashboard({ token, onLogout }: Props) {
           <StatusPanel
             status={vehicleStatus}
             isLoading={isRefreshingStatus || isLoadingDashboard}
+          />
+          {alertMessage && <div className="success-box">{alertMessage}</div>}
+          {alertError && <div className="error-box inline">{alertError}</div>}
+          <ActiveAlertsPanel
+            alerts={activeAlerts}
+            isLoading={isLoadingAlerts || isLoadingDashboard}
+            resolvingAlertID={resolvingAlertID}
+            onResolve={handleResolveAlert}
           />
           <TelemetryHistory
             records={telemetryHistory}

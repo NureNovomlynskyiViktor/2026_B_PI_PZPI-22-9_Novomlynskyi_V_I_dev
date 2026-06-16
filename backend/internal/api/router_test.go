@@ -13,6 +13,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
@@ -139,6 +140,10 @@ func (alertService) GetByID(context.Context, string) (alert.Alert, error) {
 	return alert.Alert{ID: testID}, nil
 }
 
+func (alertService) ResolveByID(context.Context, string) (alert.Alert, error) {
+	return alert.Alert{ID: testID, Status: "resolved"}, nil
+}
+
 type statusService struct{}
 
 func (statusService) GetByVehicleID(
@@ -238,6 +243,11 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	ownerAlertHandler := owneralert.NewHandler(
+		alertService{},
+		vehicleService{},
+		logger,
+	)
 
 	mux := http.NewServeMux()
 	RegisterRoutes(
@@ -253,6 +263,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerVehicleHandler,
 		ownerDeviceHandler,
 		ownerTelemetryHandler,
+		ownerAlertHandler,
 		authService{},
 		logger,
 	)
@@ -316,6 +327,14 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/me/vehicles/" + testID + "/telemetry",
 		},
 		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/alerts",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/alerts/active",
+		},
+		{
 			method: http.MethodPost,
 			path:   "/api/v1/me/vehicles/" + testID + "/devices",
 		},
@@ -326,6 +345,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/me/devices/" + testID,
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/me/alerts/" + testID + "/resolve",
 		},
 	}
 

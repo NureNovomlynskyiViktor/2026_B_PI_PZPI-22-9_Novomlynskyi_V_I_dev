@@ -14,7 +14,7 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
-- protected current-user vehicle, device, and telemetry history endpoints.
+- protected current-user vehicle, device, telemetry history, and alert lifecycle endpoints.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -267,9 +267,12 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/status` | Get current status for one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/devices` | List devices assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/vehicles/{vehicle_id}/telemetry` | List telemetry history for one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts` | List alerts for one current-user vehicle |
+| `GET` | `/api/v1/me/vehicles/{vehicle_id}/alerts/active` | List active alerts for one current-user vehicle |
 | `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
 | `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
+| `PATCH` | `/api/v1/me/alerts/{alert_id}/resolve` | Resolve one current-user alert |
 
 ### Authentication
 
@@ -493,6 +496,30 @@ Invoke-RestMethod `
 ```
 
 The protected telemetry endpoint verifies that the vehicle belongs to the current authenticated user before returning records. Records are sorted by `measured_at` descending. The default limit is `50`, and the maximum is `200`. Missing or invalid Bearer tokens return `401`; invalid vehicle UUIDs return `400`; another user's vehicle returns `404`.
+
+List active protected alerts for the current user's vehicle:
+
+```powershell
+$activeAlerts = Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/alerts/active" `
+  -Headers @{ Authorization = "Bearer $token" }
+
+$activeAlerts
+```
+
+Resolve one current-user alert:
+
+```powershell
+$alertId = $activeAlerts[0].id
+
+Invoke-RestMethod `
+  -Method Patch `
+  -Uri "http://localhost:8080/api/v1/me/alerts/$alertId/resolve" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Resolving an alert sets `status` to `resolved` and fills `resolved_at`. Calling the same resolve endpoint again is safe and returns the already resolved alert. Missing or invalid Bearer tokens return `401`; invalid UUIDs return `400`; another user's vehicle or alert returns `404`.
 
 List vehicles:
 

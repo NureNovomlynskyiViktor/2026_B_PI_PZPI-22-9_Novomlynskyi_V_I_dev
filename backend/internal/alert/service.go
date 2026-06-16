@@ -23,6 +23,7 @@ type Service interface {
 	ListByVehicle(ctx context.Context, vehicleID string, limit int) ([]Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
+	ResolveByID(ctx context.Context, id string) (Alert, error)
 }
 
 type service struct {
@@ -65,6 +66,14 @@ func (s *service) GetByID(ctx context.Context, id string) (Alert, error) {
 	}
 
 	return s.repository.GetByID(ctx, id)
+}
+
+func (s *service) ResolveByID(ctx context.Context, id string) (Alert, error) {
+	if !identifier.IsUUID(id) {
+		return Alert{}, ErrInvalidAlertID
+	}
+
+	return s.repository.ResolveByID(ctx, id)
 }
 
 func ParseLimit(raw string) (int, error) {

@@ -8,6 +8,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
@@ -30,6 +31,7 @@ func RegisterRoutes(
 	ownerVehicleHandler *ownervehicle.Handler,
 	ownerDeviceHandler *ownerdevice.Handler,
 	ownerTelemetryHandler *ownertelemetry.Handler,
+	ownerAlertHandler *owneralert.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
 ) {
@@ -61,6 +63,14 @@ func RegisterRoutes(
 		auth.RequireUser(authService, logger, ownerTelemetryHandler.ListByVehicle),
 	)
 	mux.HandleFunc(
+		"GET /api/v1/me/vehicles/{vehicle_id}/alerts",
+		auth.RequireUser(authService, logger, ownerAlertHandler.ListByVehicle),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/vehicles/{vehicle_id}/alerts/active",
+		auth.RequireUser(authService, logger, ownerAlertHandler.ListActiveByVehicle),
+	)
+	mux.HandleFunc(
 		"POST /api/v1/me/vehicles/{vehicle_id}/devices",
 		auth.RequireUser(authService, logger, ownerDeviceHandler.CreateForVehicle),
 	)
@@ -71,6 +81,10 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/me/devices/{device_id}",
 		auth.RequireUser(authService, logger, ownerDeviceHandler.GetByID),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/me/alerts/{alert_id}/resolve",
+		auth.RequireUser(authService, logger, ownerAlertHandler.Resolve),
 	)
 	mux.HandleFunc("GET /api/v1/vehicles", vehicleHandler.List)
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", vehicleHandler.GetByID)

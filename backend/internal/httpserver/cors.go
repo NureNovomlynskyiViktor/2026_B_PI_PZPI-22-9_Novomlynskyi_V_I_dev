@@ -17,7 +17,7 @@ func withCORS(next http.Handler, cfg config.CORSConfig) http.Handler {
 		if _, ok := allowedOrigins[origin]; ok {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
 			w.Header().Set(
 				"Access-Control-Allow-Headers",
 				"Authorization, Content-Type",

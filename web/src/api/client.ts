@@ -1,4 +1,5 @@
 import type {
+  Alert,
   AuthResponse,
   CreateDeviceRequest,
   CreateVehicleRequest,
@@ -114,6 +115,36 @@ export const api = {
     return apiRequest<TelemetryRecord[]>(
       `/api/v1/me/vehicles/${vehicleID}/telemetry?limit=${limit}`,
       {},
+      token,
+    );
+  },
+
+  listVehicleAlerts(
+    token: string,
+    vehicleID: string,
+    limit = 50,
+  ): Promise<Alert[]> {
+    return apiRequest<Alert[]>(
+      `/api/v1/me/vehicles/${vehicleID}/alerts?limit=${limit}`,
+      {},
+      token,
+    );
+  },
+
+  listActiveVehicleAlerts(token: string, vehicleID: string): Promise<Alert[]> {
+    return apiRequest<Alert[]>(
+      `/api/v1/me/vehicles/${vehicleID}/alerts/active`,
+      {},
+      token,
+    );
+  },
+
+  resolveAlert(token: string, alertID: string): Promise<Alert> {
+    return apiRequest<Alert>(
+      `/api/v1/me/alerts/${alertID}/resolve`,
+      {
+        method: 'PATCH',
+      },
       token,
     );
   },
