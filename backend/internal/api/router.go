@@ -131,6 +131,14 @@ func RegisterRoutes(
 		auth.RequireUser(authService, logger, adminHandler.ListSpecialists),
 	)
 	mux.HandleFunc(
+		"GET /api/v1/admin/specialists/{specialist_id}/competencies",
+		auth.RequireUser(authService, logger, adminHandler.ListSpecialistCompetencies),
+	)
+	mux.HandleFunc(
+		"PUT /api/v1/admin/specialists/{specialist_id}/competencies",
+		auth.RequireUser(authService, logger, adminHandler.ReplaceSpecialistCompetencies),
+	)
+	mux.HandleFunc(
 		"GET /api/v1/admin/vehicles/{vehicle_id}/specialists",
 		auth.RequireUser(authService, logger, adminHandler.ListVehicleSpecialists),
 	)

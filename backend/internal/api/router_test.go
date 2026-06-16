@@ -21,6 +21,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -235,6 +236,23 @@ func (specialistAssignmentService) GetAssignedVehicle(
 	return vehicle.Vehicle{ID: testID}, nil
 }
 
+type specialistCompetencyService struct{}
+
+func (specialistCompetencyService) List(
+	context.Context,
+	string,
+) ([]specialistcompetency.Competency, error) {
+	return []specialistcompetency.Competency{}, nil
+}
+
+func (specialistCompetencyService) Replace(
+	context.Context,
+	string,
+	[]string,
+) ([]specialistcompetency.Competency, error) {
+	return []specialistcompetency.Competency{}, nil
+}
+
 type statusService struct{}
 
 func (statusService) GetByVehicleID(
@@ -370,6 +388,7 @@ func TestRegisterRoutes(t *testing.T) {
 	adminHandler := admin.NewHandler(
 		vehicleService{},
 		specialistAssignmentService{},
+		specialistCompetencyService{},
 		logger,
 	)
 
@@ -516,6 +535,14 @@ func TestRegisterRoutes(t *testing.T) {
 		},
 		{
 			method: http.MethodGet,
+			path:   "/api/v1/admin/specialists/" + testID + "/competencies",
+		},
+		{
+			method: http.MethodPut,
+			path:   "/api/v1/admin/specialists/" + testID + "/competencies",
+		},
+		{
+			method: http.MethodGet,
 			path:   "/api/v1/admin/vehicles/" + testID + "/specialists",
 		},
 		{
@@ -583,6 +610,13 @@ func TestRegisterRoutes(t *testing.T) {
 				strings.HasSuffix(route.path, "/specialists") {
 				body = strings.NewReader(`{
 					"specialist_id":"11111111-1111-1111-1111-111111111111"
+				}`)
+			}
+			if route.method == http.MethodPut &&
+				strings.HasPrefix(route.path, "/api/v1/admin/specialists/") &&
+				strings.HasSuffix(route.path, "/competencies") {
+				body = strings.NewReader(`{
+					"codes":["engine_diagnostics","vibration_analysis"]
 				}`)
 			}
 			request := httptest.NewRequest(route.method, route.path, body)

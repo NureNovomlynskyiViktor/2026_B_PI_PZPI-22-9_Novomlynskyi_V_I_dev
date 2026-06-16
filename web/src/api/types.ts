@@ -18,6 +18,14 @@ export type SpecialistAssignment = {
   created_at: string;
 };
 
+export type SpecialistCompetency = {
+  id: string;
+  specialist_id: string;
+  code: string;
+  name: string;
+  created_at: string;
+};
+
 export type AuthResponse = {
   user: User;
   access_token: string;

@@ -15,7 +15,8 @@ The current implementation provides:
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
 - protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints;
-- administrator specialist-assignment endpoints for organizational vehicle access management.
+- administrator specialist-assignment endpoints for organizational vehicle access management;
+- administrator-managed positive competency profiles for technical specialists.
 
 Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
@@ -283,6 +284,8 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/thresholds` | Get read-only thresholds for an assigned specialist vehicle |
 | `GET` | `/api/v1/admin/vehicles` | List all vehicles for administrator assignment management |
 | `GET` | `/api/v1/admin/specialists` | List active users with the `technical_specialist` role |
+| `GET` | `/api/v1/admin/specialists/{specialist_id}/competencies` | List competencies for one technical specialist |
+| `PUT` | `/api/v1/admin/specialists/{specialist_id}/competencies` | Replace competencies for one technical specialist |
 | `GET` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | List specialists assigned to a vehicle |
 | `POST` | `/api/v1/admin/vehicles/{vehicle_id}/specialists` | Assign a technical specialist to a vehicle |
 | `DELETE` | `/api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}` | Remove a specialist assignment from a vehicle |
@@ -698,7 +701,53 @@ Invoke-RestMethod `
   -Headers @{ Authorization = "Bearer $adminToken" }
 ```
 
-Only existing users with the `technical_specialist` role can be assigned. Unknown vehicles or specialists return `404`, invalid UUIDs return `400`, and duplicate assignments return `409`. The endpoints reuse the existing `vehicle_specialist_assignments` table; no new migration is required for this step. Threshold editing and specialist recommendation workflows are planned later.
+Only existing users with the `technical_specialist` role can be assigned. Unknown vehicles or specialists return `404`, invalid UUIDs return `400`, and duplicate assignments return `409`. The assignment endpoints reuse the existing `vehicle_specialist_assignments` table. Threshold editing and specialist recommendation workflows are planned later.
+
+### Specialist competencies
+
+Specialist competencies are positive strong sides managed by administrators. They do not describe weaknesses and they do not trigger automatic recommendations yet. A later step can use competencies together with active vehicle alerts to suggest suitable technical specialists.
+
+Supported competency codes:
+
+| Code | Name |
+|---|---|
+| `engine_diagnostics` | Engine diagnostics |
+| `battery_and_electrical` | Battery and electrical systems |
+| `vibration_analysis` | Vibration analysis |
+| `fuel_system` | Fuel system |
+| `general_maintenance` | General maintenance |
+| `iot_device_setup` | IoT device setup |
+
+List competencies for a technical specialist:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/admin/specialists/$specialistUserId/competencies" `
+  -Headers @{ Authorization = "Bearer $adminToken" }
+```
+
+Replace competencies for a technical specialist:
+
+```powershell
+$competencyBody = @{
+  codes = @(
+    "engine_diagnostics",
+    "vibration_analysis"
+  )
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Put `
+  -Uri "http://localhost:8080/api/v1/admin/specialists/$specialistUserId/competencies" `
+  -Headers @{ Authorization = "Bearer $adminToken" } `
+  -ContentType "application/json" `
+  -Body $competencyBody
+```
+
+The `PUT` request replaces the full competency list for that specialist. Unknown specialists return `404`, invalid UUIDs return `400`, and unsupported competency codes return `400`. Users without the administrator role receive `403`.
+
+This feature uses the `specialist_competencies` table introduced in migration `003_create_specialist_competencies`. The table is intentionally separate from vehicle assignment data because competencies describe the specialist profile, not a single vehicle relationship.
 
 List vehicles:
 

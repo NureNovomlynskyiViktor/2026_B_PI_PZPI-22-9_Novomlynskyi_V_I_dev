@@ -12,6 +12,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/identifier"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/response"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
@@ -30,21 +31,29 @@ type AssignmentService interface {
 	Remove(ctx context.Context, vehicleID string, specialistID string) error
 }
 
+type CompetencyService interface {
+	List(ctx context.Context, specialistID string) ([]specialistcompetency.Competency, error)
+	Replace(ctx context.Context, specialistID string, codes []string) ([]specialistcompetency.Competency, error)
+}
+
 type Handler struct {
-	vehicles    VehicleService
-	assignments AssignmentService
-	logger      *slog.Logger
+	vehicles     VehicleService
+	assignments  AssignmentService
+	competencies CompetencyService
+	logger       *slog.Logger
 }
 
 func NewHandler(
 	vehicles VehicleService,
 	assignments AssignmentService,
+	competencies CompetencyService,
 	logger *slog.Logger,
 ) *Handler {
 	return &Handler{
-		vehicles:    vehicles,
-		assignments: assignments,
-		logger:      logger,
+		vehicles:     vehicles,
+		assignments:  assignments,
+		competencies: competencies,
+		logger:       logger,
 	}
 }
 
@@ -202,6 +211,85 @@ func (h *Handler) RemoveVehicleSpecialist(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) ListSpecialistCompetencies(w http.ResponseWriter, r *http.Request) {
+	user, specialistID, ok := adminSpecialistID(w, r)
+	if !ok {
+		return
+	}
+
+	competencies, err := h.competencies.List(r.Context(), specialistID)
+	if errors.Is(err, specialistcompetency.ErrInvalidSpecialistID) {
+		response.Error(w, http.StatusBadRequest, "invalid specialist_id")
+		return
+	}
+	if errors.Is(err, specialistcompetency.ErrSpecialistNotFound) {
+		response.Error(w, http.StatusNotFound, "technical specialist not found")
+		return
+	}
+	if errors.Is(err, specialistcompetency.ErrInvalidSpecialistRole) {
+		response.Error(w, http.StatusBadRequest, "user is not a technical specialist")
+		return
+	}
+	if err != nil {
+		h.logger.Error(
+			"failed to list specialist competencies",
+			"user_id", user.ID,
+			"specialist_id", specialistID,
+			"error", err,
+		)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, competencies)
+}
+
+func (h *Handler) ReplaceSpecialistCompetencies(w http.ResponseWriter, r *http.Request) {
+	user, specialistID, ok := adminSpecialistID(w, r)
+	if !ok {
+		return
+	}
+
+	var request specialistcompetency.ReplaceRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	competencies, err := h.competencies.Replace(
+		r.Context(),
+		specialistID,
+		request.Codes,
+	)
+	if errors.Is(err, specialistcompetency.ErrInvalidSpecialistID) {
+		response.Error(w, http.StatusBadRequest, "invalid specialist_id")
+		return
+	}
+	if errors.Is(err, specialistcompetency.ErrInvalidCompetencyCode) {
+		response.Error(w, http.StatusBadRequest, "invalid competency code")
+		return
+	}
+	if errors.Is(err, specialistcompetency.ErrSpecialistNotFound) {
+		response.Error(w, http.StatusNotFound, "technical specialist not found")
+		return
+	}
+	if errors.Is(err, specialistcompetency.ErrInvalidSpecialistRole) {
+		response.Error(w, http.StatusBadRequest, "user is not a technical specialist")
+		return
+	}
+	if err != nil {
+		h.logger.Error(
+			"failed to replace specialist competencies",
+			"user_id", user.ID,
+			"specialist_id", specialistID,
+			"error", err,
+		)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, competencies)
+}
+
 func (h *Handler) adminVehicle(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -233,6 +321,21 @@ func (h *Handler) adminVehicle(
 	}
 
 	return user, vehicleID, true
+}
+
+func adminSpecialistID(w http.ResponseWriter, r *http.Request) (auth.User, string, bool) {
+	user, ok := adminUser(w, r)
+	if !ok {
+		return auth.User{}, "", false
+	}
+
+	specialistID := r.PathValue("specialist_id")
+	if !identifier.IsUUID(specialistID) {
+		response.Error(w, http.StatusBadRequest, "invalid specialist_id")
+		return auth.User{}, "", false
+	}
+
+	return user, specialistID, true
 }
 
 func adminUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {

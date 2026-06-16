@@ -396,6 +396,36 @@ select:disabled {
   margin-top: 16px;
 }
 
+.checkbox-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 16px 0;
+}
+
+.checkbox-card {
+  align-items: flex-start;
+  background: #f8fbff;
+  border: 1px solid #dde5f2;
+  border-radius: 14px;
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+}
+
+.checkbox-card input {
+  margin-top: 4px;
+}
+
+.checkbox-card span {
+  display: grid;
+  gap: 3px;
+}
+
+.checkbox-card small {
+  color: #68758c;
+}
+
 .demo-telemetry {
   display: grid;
   gap: 16px;
@@ -455,7 +485,8 @@ th {
   .two-column,
   .metric-grid,
   .metric-grid.compact,
-  .trend-grid {
+  .trend-grid,
+  .checkbox-grid {
     grid-template-columns: 1fr;
   }
 

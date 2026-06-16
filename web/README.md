@@ -24,7 +24,7 @@ The dashboard supports:
 - viewing technical monitoring thresholds without editing them;
 - showing the owner specialist assignment panel with a note that final assignment management belongs to administrators;
 - specialist view for assigned vehicles, status, and read-only thresholds;
-- administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, and removing assignments;
+- administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, removing assignments, and editing specialist competencies;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -119,7 +119,7 @@ Role-aware behavior:
 
 - `vehicle_owner` sees the existing owner dashboard. The web dashboard remains useful for bachelor project demonstration, while the final product direction keeps the mobile app as the primary owner client. The owner specialists panel now notes that administrator-managed assignment is the final system direction.
 - `technical_specialist` sees the specialist workspace with assigned vehicles, selected vehicle status, and read-only thresholds.
-- `administrator` sees an administration workspace for assigning technical specialists to vehicles. Broader user/role management, recommendations, and threshold editing are planned later.
+- `administrator` sees an administration workspace for assigning technical specialists to vehicles and maintaining positive specialist competency profiles. Broader user/role management, recommendations, and threshold editing are planned later.
 
 The dashboard sends demo telemetry through the backend REST ingestion endpoint:
 
@@ -197,12 +197,16 @@ Administrator dashboard endpoints:
 ```http
 GET /api/v1/admin/vehicles
 GET /api/v1/admin/specialists
+GET /api/v1/admin/specialists/{specialist_id}/competencies
+PUT /api/v1/admin/specialists/{specialist_id}/competencies
 GET /api/v1/admin/vehicles/{vehicle_id}/specialists
 POST /api/v1/admin/vehicles/{vehicle_id}/specialists
 DELETE /api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}
 ```
 
-The administrator workspace shows all vehicles, active technical specialists, and assignments for the selected vehicle. To test the workflow:
+The administrator workspace shows all vehicles, active technical specialists, assignments for the selected vehicle, and competency checkboxes for a selected specialist. Competencies are positive strong sides such as engine diagnostics, vibration analysis, fuel system, and IoT device setup.
+
+To test the assignment workflow:
 
 1. Register or login as an administrator.
 2. Ensure at least one user has the `technical_specialist` role.
@@ -213,7 +217,15 @@ The administrator workspace shows all vehicles, active technical specialists, an
 7. Click `Remove` to delete the assignment.
 8. Login as the specialist and verify the vehicle appears in the specialist workspace after assignment.
 
-Duplicate assignments are reported by the backend as a conflict. Threshold editing is still unavailable in the administrator dashboard; specialist-managed thresholds and recommendation workflows are planned later.
+To test the competency workflow:
+
+1. Login as an administrator.
+2. Select a technical specialist in the `Specialist competencies` panel.
+3. Check competencies such as `Engine diagnostics` and `Vibration analysis`.
+4. Click `Save competencies`.
+5. Refresh the dashboard and verify the selected competencies remain checked.
+
+Duplicate assignments are reported by the backend as a conflict. Unsupported competency codes are rejected by the backend. Threshold editing is still unavailable in the administrator dashboard; automatic recommended specialist selection will be implemented later using competencies and active vehicle alerts.
 
 Telemetry for a created device can also be sent through MQTT.
 

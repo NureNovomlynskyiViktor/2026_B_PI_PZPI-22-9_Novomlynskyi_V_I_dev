@@ -7,6 +7,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   SpecialistAssignment,
+  SpecialistCompetency,
   TelemetryRecord,
   TelemetryIngestionRequest,
   TelemetryIngestionResponse,
@@ -275,6 +276,32 @@ export const api = {
       `/api/v1/admin/vehicles/${vehicleID}/specialists/${specialistID}`,
       {
         method: 'DELETE',
+      },
+      token,
+    );
+  },
+
+  listAdminSpecialistCompetencies(
+    token: string,
+    specialistID: string,
+  ): Promise<SpecialistCompetency[]> {
+    return apiRequest<SpecialistCompetency[]>(
+      `/api/v1/admin/specialists/${specialistID}/competencies`,
+      {},
+      token,
+    );
+  },
+
+  replaceAdminSpecialistCompetencies(
+    token: string,
+    specialistID: string,
+    codes: string[],
+  ): Promise<SpecialistCompetency[]> {
+    return apiRequest<SpecialistCompetency[]>(
+      `/api/v1/admin/specialists/${specialistID}/competencies`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ codes }),
       },
       token,
     );

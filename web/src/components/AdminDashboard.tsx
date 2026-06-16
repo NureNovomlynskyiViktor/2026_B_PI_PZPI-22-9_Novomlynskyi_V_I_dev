@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { SpecialistAssignment, User, Vehicle } from '../api/types';
+import type {
+  SpecialistAssignment,
+  SpecialistCompetency,
+  User,
+  Vehicle,
+} from '../api/types';
 
 type Props = {
   token: string;
@@ -8,15 +13,32 @@ type Props = {
   onLogout: () => void;
 };
 
+const supportedCompetencies = [
+  { code: 'engine_diagnostics', name: 'Engine diagnostics' },
+  { code: 'battery_and_electrical', name: 'Battery and electrical systems' },
+  { code: 'vibration_analysis', name: 'Vibration analysis' },
+  { code: 'fuel_system', name: 'Fuel system' },
+  { code: 'general_maintenance', name: 'General maintenance' },
+  { code: 'iot_device_setup', name: 'IoT device setup' },
+];
+
 export function AdminDashboard({ token, user, onLogout }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
+  const [competencies, setCompetencies] = useState<SpecialistCompetency[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [selectedSpecialistID, setSelectedSpecialistID] = useState('');
+  const [selectedCompetencySpecialistID, setSelectedCompetencySpecialistID] =
+    useState<string | null>(null);
+  const [selectedCompetencyCodes, setSelectedCompetencyCodes] = useState<string[]>(
+    [],
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
+  const [isLoadingCompetencies, setIsLoadingCompetencies] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [isSavingCompetencies, setIsSavingCompetencies] = useState(false);
   const [removingSpecialistID, setRemovingSpecialistID] = useState<string | null>(
     null,
   );
@@ -26,6 +48,13 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [selectedVehicleID, vehicles],
+  );
+  const selectedCompetencySpecialist = useMemo(
+    () =>
+      specialists.find(
+        (specialist) => specialist.id === selectedCompetencySpecialistID,
+      ) ?? null,
+    [selectedCompetencySpecialistID, specialists],
   );
   const assignedSpecialistIDs = useMemo(
     () => new Set(assignments.map((assignment) => assignment.specialist_id)),
@@ -57,6 +86,16 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
 
         setVehicles(loadedVehicles);
         setSpecialists(loadedSpecialists);
+        setSelectedCompetencySpecialistID((current) => {
+          if (
+            current &&
+            loadedSpecialists.some((specialist) => specialist.id === current)
+          ) {
+            return current;
+          }
+
+          return loadedSpecialists[0]?.id ?? null;
+        });
         setSelectedVehicleID((current) => {
           if (current && loadedVehicles.some((vehicle) => vehicle.id === current)) {
             return current;
@@ -128,6 +167,59 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     }
   }, [availableSpecialists, selectedSpecialistID]);
 
+  useEffect(() => {
+    if (
+      selectedCompetencySpecialistID &&
+      !specialists.some(
+        (specialist) => specialist.id === selectedCompetencySpecialistID,
+      )
+    ) {
+      setSelectedCompetencySpecialistID(specialists[0]?.id ?? null);
+    }
+  }, [selectedCompetencySpecialistID, specialists]);
+
+  useEffect(() => {
+    if (!selectedCompetencySpecialistID) {
+      setCompetencies([]);
+      setSelectedCompetencyCodes([]);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsLoadingCompetencies(true);
+    setError(null);
+
+    api
+      .listAdminSpecialistCompetencies(token, selectedCompetencySpecialistID)
+      .then((loadedCompetencies) => {
+        if (!isCurrent) {
+          return;
+        }
+        setCompetencies(loadedCompetencies);
+        setSelectedCompetencyCodes(
+          loadedCompetencies.map((competency) => competency.code),
+        );
+      })
+      .catch((err) => {
+        if (isCurrent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load specialist competencies',
+          );
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsLoadingCompetencies(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedCompetencySpecialistID, token]);
+
   async function handleRefresh() {
     setIsLoading(true);
     setError(null);
@@ -139,6 +231,16 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       ]);
       setVehicles(loadedVehicles);
       setSpecialists(loadedSpecialists);
+      if (selectedCompetencySpecialistID) {
+        const loadedCompetencies = await api.listAdminSpecialistCompetencies(
+          token,
+          selectedCompetencySpecialistID,
+        );
+        setCompetencies(loadedCompetencies);
+        setSelectedCompetencyCodes(
+          loadedCompetencies.map((competency) => competency.code),
+        );
+      }
       if (selectedVehicleID) {
         const loadedAssignments = await api.listAdminVehicleSpecialists(
           token,
@@ -151,6 +253,42 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       setError(err instanceof Error ? err.message : 'Failed to refresh admin data');
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  function handleToggleCompetency(code: string) {
+    setSelectedCompetencyCodes((current) =>
+      current.includes(code)
+        ? current.filter((item) => item !== code)
+        : [...current, code],
+    );
+  }
+
+  async function handleSaveCompetencies() {
+    if (!selectedCompetencySpecialistID) {
+      return;
+    }
+
+    setIsSavingCompetencies(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const savedCompetencies = await api.replaceAdminSpecialistCompetencies(
+        token,
+        selectedCompetencySpecialistID,
+        selectedCompetencyCodes,
+      );
+      setCompetencies(savedCompetencies);
+      setSelectedCompetencyCodes(
+        savedCompetencies.map((competency) => competency.code),
+      );
+      setMessage('Specialist competencies saved.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save specialist competencies',
+      );
+    } finally {
+      setIsSavingCompetencies(false);
     }
   }
 
@@ -258,6 +396,10 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
             <span>Assigned to selected vehicle</span>
             <strong>{assignments.length}</strong>
           </div>
+          <div className="metric-card">
+            <span>Selected specialist competencies</span>
+            <strong>{competencies.length}</strong>
+          </div>
         </div>
       </section>
 
@@ -322,6 +464,70 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
                 </table>
               </div>
             )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Specialist competencies</h2>
+                <p className="muted">
+                  Positive strong sides used later for recommendation logic based
+                  on vehicle alerts.
+                </p>
+              </div>
+              {isLoadingCompetencies && <span className="badge">Refreshing</span>}
+            </div>
+
+            <label className="select-label">
+              Technical specialist
+              <select
+                disabled={specialists.length === 0 || isSavingCompetencies}
+                value={selectedCompetencySpecialistID ?? ''}
+                onChange={(event) => {
+                  setSelectedCompetencySpecialistID(event.target.value || null);
+                  setMessage(null);
+                }}
+              >
+                <option value="">Select specialist</option>
+                {specialists.map((specialist) => (
+                  <option key={specialist.id} value={specialist.id}>
+                    {specialist.email}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {selectedCompetencySpecialist ? (
+              <div className="checkbox-grid">
+                {supportedCompetencies.map((competency) => (
+                  <label className="checkbox-card" key={competency.code}>
+                    <input
+                      checked={selectedCompetencyCodes.includes(competency.code)}
+                      disabled={isSavingCompetencies}
+                      type="checkbox"
+                      onChange={() => handleToggleCompetency(competency.code)}
+                    />
+                    <span>
+                      <strong>{competency.name}</strong>
+                      <small>{competency.code}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="empty-state">
+                Select a technical specialist to view and edit competencies.
+              </p>
+            )}
+
+            <button
+              className="primary-button"
+              disabled={!selectedCompetencySpecialistID || isSavingCompetencies}
+              type="button"
+              onClick={() => void handleSaveCompetencies()}
+            >
+              {isSavingCompetencies ? 'Saving...' : 'Save competencies'}
+            </button>
           </section>
         </div>
 
