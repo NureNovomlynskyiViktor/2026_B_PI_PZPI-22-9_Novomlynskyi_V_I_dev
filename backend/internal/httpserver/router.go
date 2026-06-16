@@ -15,6 +15,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
@@ -51,6 +52,7 @@ func NewRouter(
 	ownerTelemetryHandler *ownertelemetry.Handler,
 	ownerAlertHandler *owneralert.Handler,
 	ownerThresholdHandler *ownerthreshold.Handler,
+	ownerMaintenanceHandler *ownermaintenance.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminHandler *admin.Handler,
@@ -76,6 +78,7 @@ func NewRouter(
 		ownerTelemetryHandler,
 		ownerAlertHandler,
 		ownerThresholdHandler,
+		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
 		specialistVehicleHandler,
 		adminHandler,

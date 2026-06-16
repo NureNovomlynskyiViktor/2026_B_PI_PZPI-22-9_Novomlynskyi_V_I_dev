@@ -271,6 +271,51 @@ class MainActivity : Activity() {
         setContentView(scroll(content))
     }
 
+    private fun showMaintenanceHistory(vehicleId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Loading maintenance history...")
+
+        runAsync(
+            task = {
+                apiClient.listMaintenanceRecords(token, vehicleId)
+            },
+            onSuccess = { records ->
+                showMaintenanceHistoryScreen(vehicleId, records)
+            },
+            onError = { error ->
+                showErrorScreen("Could not load maintenance history: ${error.userMessage()}") {
+                    showVehicleDetails(vehicleId)
+                }
+            },
+        )
+    }
+
+    private fun showMaintenanceHistoryScreen(vehicleId: String, records: List<MaintenanceRecord>) {
+        val content = verticalLayout()
+        content.addView(title("Maintenance History"))
+        content.addView(button("Back to status").apply {
+            setOnClickListener { showVehicleDetails(vehicleId) }
+        })
+        content.addView(button("Refresh maintenance").apply {
+            setOnClickListener { showMaintenanceHistory(vehicleId) }
+        })
+
+        if (records.isEmpty()) {
+            content.addView(emptyState("No maintenance records found for this vehicle yet."))
+        } else {
+            records.forEach { record ->
+                content.addView(card {
+                    addView(subtitle(record.title))
+                    addView(text("Service date: ${record.serviceDate}", small = true))
+                    addView(text(record.description))
+                    addView(text("Created: ${record.createdAt}", small = true))
+                })
+            }
+        }
+
+        setContentView(scroll(content))
+    }
+
     private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
         val vehicle = status.vehicle
         val content = verticalLayout()
@@ -313,6 +358,14 @@ class MainActivity : Activity() {
             addView(info("View the latest telemetry records received for this vehicle."))
             addView(button("Load recent telemetry").apply {
                 setOnClickListener { showTelemetryHistory(vehicle.id) }
+            })
+        })
+
+        content.addView(card {
+            addView(subtitle("Maintenance History"))
+            addView(info("View service and inspection records for this vehicle."))
+            addView(button("Load maintenance history").apply {
+                setOnClickListener { showMaintenanceHistory(vehicle.id) }
             })
         })
 

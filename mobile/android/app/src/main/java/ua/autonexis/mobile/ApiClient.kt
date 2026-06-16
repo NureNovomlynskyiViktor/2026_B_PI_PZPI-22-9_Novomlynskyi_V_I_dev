@@ -54,6 +54,12 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseTelemetry(items.getJSONObject(index)) }
     }
 
+    fun listMaintenanceRecords(token: String, vehicleId: String): List<MaintenanceRecord> {
+        val payload = request("GET", "/api/v1/me/vehicles/$vehicleId/maintenance-records", token)
+        val items = JSONArray(payload)
+        return List(items.length()) { index -> parseMaintenanceRecord(items.getJSONObject(index)) }
+    }
+
     fun resolveAlert(token: String, alertId: String): Alert {
         val payload = request("PATCH", "/api/v1/me/alerts/$alertId/resolve", token)
         return parseAlert(JSONObject(payload))
@@ -172,6 +178,16 @@ class ApiClient(var baseUrl: String) {
             value = json.optDouble("value", 0.0),
             unit = json.optString("unit", ""),
             description = json.optString("description", ""),
+        )
+    }
+
+    private fun parseMaintenanceRecord(json: JSONObject): MaintenanceRecord {
+        return MaintenanceRecord(
+            id = json.getString("id"),
+            title = json.optString("title", ""),
+            description = json.optString("description", ""),
+            serviceDate = json.optString("service_date", ""),
+            createdAt = json.optString("created_at", ""),
         )
     }
 

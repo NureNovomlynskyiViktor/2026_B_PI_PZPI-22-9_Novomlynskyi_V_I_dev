@@ -387,6 +387,51 @@ ON CONFLICT (id) DO UPDATE SET
     created_at = EXCLUDED.created_at,
     resolved_at = EXCLUDED.resolved_at;
 
+INSERT INTO maintenance_records (
+    id,
+    vehicle_id,
+    created_by,
+    title,
+    description,
+    service_date,
+    created_at
+)
+VALUES
+    (
+        '66666666-6666-6666-6666-666666666661',
+        '22222222-2222-2222-2222-222222222222',
+        '77777777-7777-7777-7777-777777777777',
+        'Oil and filter replacement',
+        'Replaced engine oil and oil filter after scheduled inspection.',
+        '2026-05-20',
+        '2026-05-20T11:30:00Z'
+    ),
+    (
+        '66666666-6666-6666-6666-666666666662',
+        '22222222-2222-2222-2222-222222222222',
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'Battery and charging check',
+        'Checked battery terminals, charging voltage, and alternator output. No replacement required.',
+        '2026-04-12',
+        '2026-04-12T14:10:00Z'
+    ),
+    (
+        '66666666-6666-6666-6666-666666666663',
+        '22222222-2222-2222-2222-222222222222',
+        '88888888-8888-8888-8888-888888888888',
+        'Vibration inspection',
+        'Inspected engine mounts and suspension after elevated vibration readings.',
+        '2026-03-18',
+        '2026-03-18T09:45:00Z'
+    )
+ON CONFLICT (id) DO UPDATE SET
+    vehicle_id = EXCLUDED.vehicle_id,
+    created_by = EXCLUDED.created_by,
+    title = EXCLUDED.title,
+    description = EXCLUDED.description,
+    service_date = EXCLUDED.service_date,
+    created_at = EXCLUDED.created_at;
+
 INSERT INTO vehicle_specialist_assignments (
     id,
     vehicle_id,

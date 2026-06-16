@@ -14,8 +14,10 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/maintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
@@ -159,6 +161,15 @@ func (thresholdService) ListByVehicle(
 	string,
 ) ([]threshold.Setting, error) {
 	return []threshold.Setting{}, nil
+}
+
+type maintenanceService struct{}
+
+func (maintenanceService) ListByVehicle(
+	context.Context,
+	string,
+) ([]maintenance.Record, error) {
+	return []maintenance.Record{}, nil
 }
 
 type specialistAssignmentService struct{}
@@ -394,6 +405,11 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	ownerMaintenanceHandler := ownermaintenance.NewHandler(
+		maintenanceService{},
+		vehicleService{},
+		logger,
+	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
 		specialistAssignmentService{},
 		vehicleService{},
@@ -429,6 +445,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerTelemetryHandler,
 		ownerAlertHandler,
 		ownerThresholdHandler,
+		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
 		specialistVehicleHandler,
 		adminHandler,
@@ -505,6 +522,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/me/vehicles/" + testID + "/thresholds",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/vehicles/" + testID + "/maintenance-records",
 		},
 		{
 			method: http.MethodGet,

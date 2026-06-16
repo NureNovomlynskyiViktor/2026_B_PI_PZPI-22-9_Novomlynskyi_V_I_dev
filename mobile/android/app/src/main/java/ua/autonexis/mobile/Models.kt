@@ -55,6 +55,14 @@ data class ThresholdRule(
     val description: String,
 )
 
+data class MaintenanceRecord(
+    val id: String,
+    val title: String,
+    val description: String,
+    val serviceDate: String,
+    val createdAt: String,
+)
+
 data class VehicleStatus(
     val vehicle: Vehicle,
     val device: Device?,

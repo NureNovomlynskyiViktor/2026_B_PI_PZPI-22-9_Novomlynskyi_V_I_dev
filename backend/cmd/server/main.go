@@ -20,9 +20,11 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/health"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/httpserver"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/maintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/mqttconsumer"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
@@ -95,6 +97,8 @@ func main() {
 
 	thresholdRepository := threshold.NewPostgresRepository(db)
 	thresholdService := threshold.NewService(thresholdRepository)
+	maintenanceRepository := maintenance.NewPostgresRepository(db)
+	maintenanceService := maintenance.NewService(maintenanceRepository)
 	specialistAssignmentRepository := specialistassignment.NewPostgresRepository(db)
 	specialistAssignmentService := specialistassignment.NewService(
 		specialistAssignmentRepository,
@@ -159,6 +163,11 @@ func main() {
 		vehicleService,
 		log,
 	)
+	ownerMaintenanceHandler := ownermaintenance.NewHandler(
+		maintenanceService,
+		vehicleService,
+		log,
+	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
 		specialistAssignmentService,
 		vehicleService,
@@ -218,6 +227,7 @@ func main() {
 		ownerTelemetryHandler,
 		ownerAlertHandler,
 		ownerThresholdHandler,
+		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
 		specialistVehicleHandler,
 		adminHandler,
