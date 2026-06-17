@@ -20,6 +20,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -54,6 +55,7 @@ func NewRouter(
 	ownerThresholdHandler *ownerthreshold.Handler,
 	ownerMaintenanceHandler *ownermaintenance.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
+	specialistMaintenanceHandler *specialistmaintenance.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
@@ -80,6 +82,7 @@ func NewRouter(
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
+		specialistMaintenanceHandler,
 		specialistVehicleHandler,
 		adminHandler,
 		authService,

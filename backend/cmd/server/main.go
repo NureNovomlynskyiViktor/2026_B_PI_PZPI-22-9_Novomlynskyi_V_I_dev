@@ -31,6 +31,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
@@ -173,6 +174,12 @@ func main() {
 		vehicleService,
 		log,
 	)
+	specialistMaintenanceHandler := specialistmaintenance.NewHandler(
+		maintenanceService,
+		specialistAssignmentService,
+		vehicleService,
+		log,
+	)
 	specialistVehicleHandler := specialistvehicle.NewHandler(
 		specialistAssignmentService,
 		statusService,
@@ -229,6 +236,7 @@ func main() {
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
+		specialistMaintenanceHandler,
 		specialistVehicleHandler,
 		adminHandler,
 		authService,

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { api } from '../api/client';
-import type { ThresholdRule, User, Vehicle, VehicleStatus } from '../api/types';
+import type {
+  MaintenanceRecord,
+  ThresholdRule,
+  User,
+  Vehicle,
+  VehicleStatus,
+} from '../api/types';
 import { StatusPanel } from './StatusPanel';
 import { ThresholdsPanel } from './ThresholdsPanel';
 import { VehicleList } from './VehicleList';
@@ -19,6 +26,14 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingVehicle, setIsLoadingVehicle] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [maintenanceTitle, setMaintenanceTitle] = useState('');
+  const [maintenanceDescription, setMaintenanceDescription] = useState('');
+  const [maintenanceServiceDate, setMaintenanceServiceDate] = useState('');
+  const [maintenanceMessage, setMaintenanceMessage] = useState<string | null>(null);
+  const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
+  const [isCreatingMaintenance, setIsCreatingMaintenance] = useState(false);
+  const [latestMaintenanceRecord, setLatestMaintenanceRecord] =
+    useState<MaintenanceRecord | null>(null);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
@@ -76,7 +91,52 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     setSelectedVehicleID(vehicleID);
     setStatus(null);
     setThresholds([]);
+    setMaintenanceMessage(null);
+    setMaintenanceError(null);
+    setLatestMaintenanceRecord(null);
     void loadSelectedVehicle(vehicleID);
+  }
+
+  async function handleCreateMaintenanceRecord(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMaintenanceMessage(null);
+    setMaintenanceError(null);
+
+    if (!selectedVehicleID) {
+      setMaintenanceError('Select an assigned vehicle before creating a record.');
+      return;
+    }
+
+    const title = maintenanceTitle.trim();
+    const description = maintenanceDescription.trim();
+    if (!title || !description || !maintenanceServiceDate) {
+      setMaintenanceError('Title, description, and service date are required.');
+      return;
+    }
+
+    setIsCreatingMaintenance(true);
+    try {
+      const record = await api.createSpecialistMaintenanceRecord(
+        token,
+        selectedVehicleID,
+        {
+          title,
+          description,
+          service_date: maintenanceServiceDate,
+        },
+      );
+      setLatestMaintenanceRecord(record);
+      setMaintenanceTitle('');
+      setMaintenanceDescription('');
+      setMaintenanceServiceDate('');
+      setMaintenanceMessage('Maintenance record created. The owner can now view it in Android maintenance history.');
+    } catch (err) {
+      setMaintenanceError(
+        err instanceof Error ? err.message : 'Failed to create maintenance record',
+      );
+    } finally {
+      setIsCreatingMaintenance(false);
+    }
   }
 
   return (
@@ -145,6 +205,66 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
             isLoading={isLoadingVehicle}
             audience="specialist"
           />
+
+          <section className="panel">
+            <h2>Create maintenance record</h2>
+            <p className="muted">
+              Add a read-only service note for the selected assigned vehicle.
+              Vehicle owners can view these records in the Android app.
+            </p>
+
+            {maintenanceMessage && <div className="success-box">{maintenanceMessage}</div>}
+            {maintenanceError && <div className="error-box inline">{maintenanceError}</div>}
+
+            <form className="form-grid" onSubmit={handleCreateMaintenanceRecord}>
+              <label>
+                Title
+                <input
+                  disabled={!selectedVehicleID || isCreatingMaintenance}
+                  maxLength={255}
+                  onChange={(event) => setMaintenanceTitle(event.target.value)}
+                  placeholder="Oil and filter replacement"
+                  value={maintenanceTitle}
+                />
+              </label>
+
+              <label>
+                Service date
+                <input
+                  disabled={!selectedVehicleID || isCreatingMaintenance}
+                  onChange={(event) => setMaintenanceServiceDate(event.target.value)}
+                  type="date"
+                  value={maintenanceServiceDate}
+                />
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  disabled={!selectedVehicleID || isCreatingMaintenance}
+                  onChange={(event) => setMaintenanceDescription(event.target.value)}
+                  placeholder="Describe what was inspected or repaired."
+                  rows={4}
+                  value={maintenanceDescription}
+                />
+              </label>
+
+              <button
+                className="primary-button"
+                disabled={!selectedVehicleID || isCreatingMaintenance}
+                type="submit"
+              >
+                {isCreatingMaintenance ? 'Creating...' : 'Create maintenance record'}
+              </button>
+            </form>
+
+            {latestMaintenanceRecord && (
+              <div className="info-box">
+                Last created: {latestMaintenanceRecord.title} on{' '}
+                {latestMaintenanceRecord.service_date.slice(0, 10)}
+              </div>
+            )}
+          </section>
         </section>
       </section>
     </main>

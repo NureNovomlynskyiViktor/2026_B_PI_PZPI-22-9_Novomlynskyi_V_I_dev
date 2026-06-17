@@ -11,3 +11,11 @@ type Record struct {
 	ServiceDate time.Time `json:"service_date"`
 	CreatedAt   time.Time `json:"created_at"`
 }
+
+type CreateRequest struct {
+	VehicleID   string
+	CreatedBy   string
+	Title       string
+	Description string
+	ServiceDate time.Time
+}

@@ -2,9 +2,11 @@ import type {
   Alert,
   AuthResponse,
   CreateDeviceRequest,
+  CreateMaintenanceRecordRequest,
   CreateVehicleRequest,
   Device,
   LoginRequest,
+  MaintenanceRecord,
   RegisterRequest,
   SpecialistAssignment,
   SpecialistCompetency,
@@ -230,6 +232,21 @@ export const api = {
     return apiRequest<ThresholdRule[]>(
       `/api/v1/specialist/vehicles/${vehicleID}/thresholds`,
       {},
+      token,
+    );
+  },
+
+  createSpecialistMaintenanceRecord(
+    token: string,
+    vehicleID: string,
+    request: CreateMaintenanceRecordRequest,
+  ): Promise<MaintenanceRecord> {
+    return apiRequest<MaintenanceRecord>(
+      `/api/v1/specialist/vehicles/${vehicleID}/maintenance-records`,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
       token,
     );
   },

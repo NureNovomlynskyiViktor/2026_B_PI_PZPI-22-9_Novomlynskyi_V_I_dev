@@ -24,6 +24,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
@@ -170,6 +171,13 @@ func (maintenanceService) ListByVehicle(
 	string,
 ) ([]maintenance.Record, error) {
 	return []maintenance.Record{}, nil
+}
+
+func (maintenanceService) Create(
+	context.Context,
+	maintenance.CreateRequest,
+) (maintenance.Record, error) {
+	return maintenance.Record{ID: testID}, nil
 }
 
 type specialistAssignmentService struct{}
@@ -415,6 +423,12 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	specialistMaintenanceHandler := specialistmaintenance.NewHandler(
+		maintenanceService{},
+		specialistAssignmentService{},
+		vehicleService{},
+		logger,
+	)
 	specialistVehicleHandler := specialistvehicle.NewHandler(
 		specialistAssignmentService{},
 		statusService{},
@@ -447,6 +461,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerSpecialistHandler,
+		specialistMaintenanceHandler,
 		specialistVehicleHandler,
 		adminHandler,
 		authService{},
@@ -568,6 +583,10 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/specialist/vehicles/" + testID + "/thresholds",
 		},
 		{
+			method: http.MethodPost,
+			path:   "/api/v1/specialist/vehicles/" + testID + "/maintenance-records",
+		},
+		{
 			method: http.MethodGet,
 			path:   "/api/v1/admin/vehicles",
 		},
@@ -652,6 +671,15 @@ func TestRegisterRoutes(t *testing.T) {
 				}`)
 			}
 			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/specialist/vehicles/") &&
+				strings.HasSuffix(route.path, "/maintenance-records") {
+				body = strings.NewReader(`{
+					"title":"Oil service",
+					"description":"Changed oil and filter.",
+					"service_date":"2026-06-17"
+				}`)
+			}
+			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/admin/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
 				body = strings.NewReader(`{
@@ -699,6 +727,11 @@ func TestRegisterRoutes(t *testing.T) {
 			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/specialist/vehicles/") &&
+				strings.HasSuffix(route.path, "/maintenance-records") {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodPost &&

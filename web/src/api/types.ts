@@ -107,6 +107,16 @@ export type ThresholdRule = {
   updated_at: string;
 };
 
+export type MaintenanceRecord = {
+  id: string;
+  vehicle_id: string;
+  created_by: string | null;
+  title: string;
+  description: string;
+  service_date: string;
+  created_at: string;
+};
+
 export type VehicleStatus = {
   vehicle: Vehicle;
   device: Device | null;
@@ -147,6 +157,12 @@ export type TelemetryIngestionRequest = {
   rpm: number;
   speed: number;
   fuel_level: number;
+};
+
+export type CreateMaintenanceRecordRequest = {
+  title: string;
+  description: string;
+  service_date: string;
 };
 
 export type TelemetryIngestionResponse = {
