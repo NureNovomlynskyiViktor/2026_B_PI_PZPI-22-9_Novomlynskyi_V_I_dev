@@ -24,6 +24,7 @@ class MainActivity : Activity() {
 
     private var currentUser: User? = null
     private var vehicles: List<Vehicle> = emptyList()
+    private var notificationUnreadCount: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,6 +158,9 @@ class MainActivity : Activity() {
         content.addView(button("Refresh").apply {
             setOnClickListener { sessionStore.token?.let(::loadOwnerDashboard) }
         })
+        content.addView(button(notificationButtonLabel()).apply {
+            setOnClickListener { showNotifications() }
+        })
         content.addView(button("Log out").apply {
             setOnClickListener {
                 sessionStore.clearToken()
@@ -181,6 +185,90 @@ class MainActivity : Activity() {
         }
 
         setContentView(scroll(content))
+    }
+
+    private fun showNotifications(successMessage: String? = null) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Loading notifications...")
+
+        runAsync(
+            task = {
+                apiClient.listNotifications(token)
+            },
+            onSuccess = { items ->
+                notificationUnreadCount = items.count { !it.isRead }
+                showNotificationsScreen(items, successMessage)
+            },
+            onError = { error ->
+                showErrorScreen("Could not load notifications: ${error.userMessage()}") {
+                    currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+                }
+            },
+        )
+    }
+
+    private fun showNotificationsScreen(
+        items: List<OwnerNotification>,
+        successMessage: String? = null,
+    ) {
+        val content = verticalLayout()
+        content.addView(title("Notifications"))
+        content.addView(button("Back to vehicles").apply {
+            setOnClickListener {
+                currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+            }
+        })
+        content.addView(button("Refresh notifications").apply {
+            setOnClickListener { showNotifications() }
+        })
+
+        if (!successMessage.isNullOrBlank()) {
+            content.addView(info(successMessage).apply {
+                setTextColor(Color.rgb(34, 139, 92))
+            })
+        }
+
+        if (items.isEmpty()) {
+            content.addView(emptyState("No notifications yet. New vehicle alerts will appear here."))
+        } else {
+            items.forEach { item ->
+                content.addView(card {
+                    addView(text(if (item.isRead) "Read" else "Unread").apply {
+                        setTextColor(if (item.isRead) Color.rgb(92, 104, 120) else Color.rgb(180, 35, 24))
+                    })
+                    addView(subtitle(item.title.ifBlank { "Vehicle alert" }))
+                    addView(text("Severity: ${notificationSeverity(item)}", small = true))
+                    addView(text(item.message))
+                    addView(text("Created: ${item.createdAt}", small = true))
+                    if (!item.isRead) {
+                        addView(button("Mark as read").apply {
+                            setOnClickListener { markNotificationRead(item.id) }
+                        })
+                    }
+                })
+            }
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun markNotificationRead(notificationId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Marking notification as read...")
+
+        runAsync(
+            task = {
+                apiClient.markNotificationRead(token, notificationId)
+            },
+            onSuccess = {
+                showNotifications("Notification marked as read.")
+            },
+            onError = { error ->
+                showErrorScreen("Could not update notification: ${error.userMessage()}") {
+                    showNotifications()
+                }
+            },
+        )
     }
 
     private fun showVehicleDetails(vehicleId: String) {
@@ -327,6 +415,9 @@ class MainActivity : Activity() {
         })
         content.addView(button("Refresh status").apply {
             setOnClickListener { showVehicleDetails(vehicle.id) }
+        })
+        content.addView(button(notificationButtonLabel()).apply {
+            setOnClickListener { showNotifications() }
         })
 
         content.addView(card {
@@ -481,6 +572,23 @@ class MainActivity : Activity() {
             "CRITICAL" -> Color.rgb(180, 35, 24)
             "WARNING" -> Color.rgb(181, 118, 20)
             else -> Color.rgb(34, 139, 92)
+        }
+    }
+
+    private fun notificationButtonLabel(): String {
+        return if (notificationUnreadCount > 0) {
+            "Notifications ($notificationUnreadCount unread)"
+        } else {
+            "Notifications"
+        }
+    }
+
+    private fun notificationSeverity(item: OwnerNotification): String {
+        val title = item.title.uppercase()
+        return when {
+            "CRITICAL" in title -> "CRITICAL"
+            "WARNING" in title -> "WARNING"
+            else -> "n/a"
         }
     }
 

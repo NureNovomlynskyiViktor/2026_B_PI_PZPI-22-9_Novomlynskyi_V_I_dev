@@ -22,9 +22,11 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/logger"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/maintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/mqttconsumer"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/notification"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
@@ -100,6 +102,8 @@ func main() {
 	thresholdService := threshold.NewService(thresholdRepository)
 	maintenanceRepository := maintenance.NewPostgresRepository(db)
 	maintenanceService := maintenance.NewService(maintenanceRepository)
+	notificationRepository := notification.NewPostgresRepository(db)
+	notificationService := notification.NewService(notificationRepository)
 	specialistAssignmentRepository := specialistassignment.NewPostgresRepository(db)
 	specialistAssignmentService := specialistassignment.NewService(
 		specialistAssignmentRepository,
@@ -118,6 +122,7 @@ func main() {
 		telemetryService,
 		thresholdService,
 		alertRepository,
+		notificationService,
 	)
 	alertEvaluationHandler := alertevaluation.NewHandler(
 		alertEvaluationService,
@@ -167,6 +172,10 @@ func main() {
 	ownerMaintenanceHandler := ownermaintenance.NewHandler(
 		maintenanceService,
 		vehicleService,
+		log,
+	)
+	ownerNotificationHandler := ownernotification.NewHandler(
+		notificationService,
 		log,
 	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
@@ -235,6 +244,7 @@ func main() {
 		ownerAlertHandler,
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
+		ownerNotificationHandler,
 		ownerSpecialistHandler,
 		specialistMaintenanceHandler,
 		specialistVehicleHandler,

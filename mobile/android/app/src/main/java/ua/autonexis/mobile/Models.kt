@@ -63,6 +63,15 @@ data class MaintenanceRecord(
     val createdAt: String,
 )
 
+data class OwnerNotification(
+    val id: String,
+    val alertId: String,
+    val title: String,
+    val message: String,
+    val isRead: Boolean,
+    val createdAt: String,
+)
+
 data class VehicleStatus(
     val vehicle: Vehicle,
     val device: Device?,

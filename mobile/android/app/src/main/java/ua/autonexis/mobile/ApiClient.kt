@@ -60,9 +60,20 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseMaintenanceRecord(items.getJSONObject(index)) }
     }
 
+    fun listNotifications(token: String): List<OwnerNotification> {
+        val payload = request("GET", "/api/v1/me/notifications", token)
+        val items = JSONArray(payload)
+        return List(items.length()) { index -> parseNotification(items.getJSONObject(index)) }
+    }
+
     fun resolveAlert(token: String, alertId: String): Alert {
         val payload = request("PATCH", "/api/v1/me/alerts/$alertId/resolve", token)
         return parseAlert(JSONObject(payload))
+    }
+
+    fun markNotificationRead(token: String, notificationId: String): OwnerNotification {
+        val payload = request("PATCH", "/api/v1/me/notifications/$notificationId/read", token)
+        return parseNotification(JSONObject(payload))
     }
 
     private fun request(method: String, path: String, token: String?, body: String? = null): String {
@@ -187,6 +198,17 @@ class ApiClient(var baseUrl: String) {
             title = json.optString("title", ""),
             description = json.optString("description", ""),
             serviceDate = json.optString("service_date", ""),
+            createdAt = json.optString("created_at", ""),
+        )
+    }
+
+    private fun parseNotification(json: JSONObject): OwnerNotification {
+        return OwnerNotification(
+            id = json.getString("id"),
+            alertId = json.optString("alert_id", ""),
+            title = json.optString("title", ""),
+            message = json.optString("message", ""),
+            isRead = json.optBoolean("is_read", false),
             createdAt = json.optString("created_at", ""),
         )
     }

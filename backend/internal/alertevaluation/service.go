@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/identifier"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/notification"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/threshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
@@ -37,16 +39,24 @@ type AlertWriter interface {
 	) (alert.Alert, bool, error)
 }
 
+type NotificationWriter interface {
+	Create(
+		ctx context.Context,
+		input notification.NewNotification,
+	) (notification.Notification, error)
+}
+
 type Service interface {
 	Evaluate(ctx context.Context, vehicleID string) (Result, error)
 	EvaluateRecord(ctx context.Context, record telemetry.Record) (Result, error)
 }
 
 type service struct {
-	vehicles   VehicleService
-	telemetry  TelemetryService
-	thresholds ThresholdService
-	alerts     AlertWriter
+	vehicles      VehicleService
+	telemetry     TelemetryService
+	thresholds    ThresholdService
+	alerts        AlertWriter
+	notifications NotificationWriter
 }
 
 func NewService(
@@ -54,12 +64,14 @@ func NewService(
 	telemetryService TelemetryService,
 	thresholds ThresholdService,
 	alerts AlertWriter,
+	notifications NotificationWriter,
 ) Service {
 	return &service{
-		vehicles:   vehicles,
-		telemetry:  telemetryService,
-		thresholds: thresholds,
-		alerts:     alerts,
+		vehicles:      vehicles,
+		telemetry:     telemetryService,
+		thresholds:    thresholds,
+		alerts:        alerts,
+		notifications: notifications,
 	}
 }
 
@@ -68,7 +80,8 @@ func (s *service) Evaluate(ctx context.Context, vehicleID string) (Result, error
 		return Result{}, ErrInvalidVehicleID
 	}
 
-	if _, err := s.vehicles.GetByID(ctx, vehicleID); errors.Is(err, vehicle.ErrNotFound) {
+	item, err := s.vehicles.GetByID(ctx, vehicleID)
+	if errors.Is(err, vehicle.ErrNotFound) {
 		return Result{}, ErrVehicleNotFound
 	} else if err != nil {
 		return Result{}, err
@@ -82,11 +95,31 @@ func (s *service) Evaluate(ctx context.Context, vehicleID string) (Result, error
 		return Result{}, err
 	}
 
-	return s.EvaluateRecord(ctx, record)
+	return s.evaluateRecord(ctx, item, record)
 }
 
 func (s *service) EvaluateRecord(
 	ctx context.Context,
+	record telemetry.Record,
+) (Result, error) {
+	if !identifier.IsUUID(record.VehicleID) {
+		return Result{}, ErrInvalidVehicleID
+	}
+
+	item, err := s.vehicles.GetByID(ctx, record.VehicleID)
+	if errors.Is(err, vehicle.ErrNotFound) {
+		return Result{}, ErrVehicleNotFound
+	}
+	if err != nil {
+		return Result{}, err
+	}
+
+	return s.evaluateRecord(ctx, item, record)
+}
+
+func (s *service) evaluateRecord(
+	ctx context.Context,
+	vehicleItem vehicle.Vehicle,
 	record telemetry.Record,
 ) (Result, error) {
 	settings, err := s.thresholds.ListByVehicle(ctx, record.VehicleID)
@@ -132,6 +165,9 @@ func (s *service) EvaluateRecord(
 		}
 
 		if created {
+			if err := s.createNotification(ctx, vehicleItem, item); err != nil {
+				return Result{}, err
+			}
 			result.CreatedAlerts = append(result.CreatedAlerts, item)
 		} else {
 			result.ExistingAlerts = append(result.ExistingAlerts, item)
@@ -140,6 +176,36 @@ func (s *service) EvaluateRecord(
 	}
 
 	return result, nil
+}
+
+func (s *service) createNotification(
+	ctx context.Context,
+	vehicleItem vehicle.Vehicle,
+	item alert.Alert,
+) error {
+	if s.notifications == nil {
+		return nil
+	}
+
+	_, err := s.notifications.Create(
+		ctx,
+		notification.NewNotification{
+			UserID:  vehicleItem.OwnerID,
+			AlertID: item.ID,
+			Title: fmt.Sprintf(
+				"%s alert: %s",
+				strings.ToUpper(item.Severity),
+				item.Type,
+			),
+			Message: fmt.Sprintf(
+				"%s for %s: %s",
+				strings.ToUpper(item.Severity),
+				vehicleContext(vehicleItem),
+				item.Message,
+			),
+		},
+	)
+	return err
 }
 
 func evaluate(
@@ -205,6 +271,18 @@ func recommendation(parameter, severity string) string {
 	}
 
 	return "Reduce vehicle load and monitor " + parameter + "; schedule an inspection if the condition persists."
+}
+
+func vehicleContext(vehicleItem vehicle.Vehicle) string {
+	name := strings.TrimSpace(vehicleItem.Brand + " " + vehicleItem.Model)
+	if name != "" {
+		if vehicleItem.LicensePlate != nil && strings.TrimSpace(*vehicleItem.LicensePlate) != "" {
+			return fmt.Sprintf("%s (%s)", name, strings.TrimSpace(*vehicleItem.LicensePlate))
+		}
+		return name
+	}
+
+	return "vehicle " + vehicleItem.ID
 }
 
 func higherSeverity(current, candidate string) string {

@@ -15,9 +15,11 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/maintenance"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/notification"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/owneralert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
@@ -178,6 +180,23 @@ func (maintenanceService) Create(
 	maintenance.CreateRequest,
 ) (maintenance.Record, error) {
 	return maintenance.Record{ID: testID}, nil
+}
+
+type notificationService struct{}
+
+func (notificationService) ListByUser(
+	context.Context,
+	string,
+) ([]notification.Notification, error) {
+	return []notification.Notification{}, nil
+}
+
+func (notificationService) MarkReadForUser(
+	context.Context,
+	string,
+	string,
+) (notification.Notification, error) {
+	return notification.Notification{ID: testID, IsRead: true}, nil
 }
 
 type specialistAssignmentService struct{}
@@ -418,6 +437,10 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	ownerNotificationHandler := ownernotification.NewHandler(
+		notificationService{},
+		logger,
+	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
 		specialistAssignmentService{},
 		vehicleService{},
@@ -460,6 +483,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerAlertHandler,
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
+		ownerNotificationHandler,
 		ownerSpecialistHandler,
 		specialistMaintenanceHandler,
 		specialistVehicleHandler,
@@ -569,6 +593,14 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodPatch,
 			path:   "/api/v1/me/alerts/" + testID + "/resolve",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/notifications",
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/me/notifications/" + testID + "/read",
 		},
 		{
 			method: http.MethodGet,
