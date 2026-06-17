@@ -104,20 +104,16 @@ void publishTelemetry() {
   float speed = 55.0 + (messageCounter % 9) * 3.5;
   float fuelLevel = 70.0 - (messageCounter % 20) * 0.6;
 
-  char measuredAt[32];
-  buildMeasuredAt(measuredAt, sizeof(measuredAt), messageCounter);
-
   char payload[384];
   snprintf(
     payload,
     sizeof(payload),
-    "{\"measured_at\":\"%s\",\"engine_temperature\":%.1f,\"battery_voltage\":%.1f,\"vibration_level\":%.1f,\"rpm\":%d,\"speed\":%.1f,\"fuel_level\":%.1f}",
-    measuredAt,
+    "{\"engine_temperature\":%.1f,\"battery_voltage\":%.1f,\"vibration_level\":%.1f,\"rpm\":%d,\"speed\":%d,\"fuel_level\":%.1f}",
     engineTemperature,
     batteryVoltage,
     vibrationLevel,
     rpm,
-    speed,
+    (int)speed,
     fuelLevel
   );
 
