@@ -23,9 +23,13 @@ type repositoryStub struct {
 	createRoleID   string
 	createEmail    string
 	createFullName string
+	createHash     string
+	lookupEmail    string
+	roleCode       string
 }
 
-func (r *repositoryStub) GetRoleByCode(context.Context, string) (Role, error) {
+func (r *repositoryStub) GetRoleByCode(_ context.Context, code string) (Role, error) {
+	r.roleCode = code
 	if r.errRole != nil {
 		return Role{}, r.errRole
 	}
@@ -36,19 +40,21 @@ func (r *repositoryStub) CreateUser(
 	_ context.Context,
 	roleID string,
 	email string,
-	_ string,
+	passwordHash string,
 	fullName string,
 ) (User, error) {
 	r.createRoleID = roleID
 	r.createEmail = email
 	r.createFullName = fullName
+	r.createHash = passwordHash
 	if r.errCreate != nil {
 		return User{}, r.errCreate
 	}
 	return r.user, nil
 }
 
-func (r *repositoryStub) GetUserByEmail(context.Context, string) (UserWithPassword, error) {
+func (r *repositoryStub) GetUserByEmail(_ context.Context, email string) (UserWithPassword, error) {
+	r.lookupEmail = email
 	if r.errEmailLookup != nil {
 		return UserWithPassword{}, r.errEmailLookup
 	}
@@ -125,6 +131,9 @@ func TestServiceRegisterCreatesVehicleOwner(t *testing.T) {
 	if repository.createRoleID != testRoleID {
 		t.Fatalf("expected vehicle_owner role ID, got %s", repository.createRoleID)
 	}
+	if repository.roleCode != DefaultRoleCode {
+		t.Fatalf("expected vehicle_owner role lookup, got %s", repository.roleCode)
+	}
 	if repository.createEmail != "user@example.com" {
 		t.Fatalf("expected normalized email, got %s", repository.createEmail)
 	}
@@ -134,8 +143,17 @@ func TestServiceRegisterCreatesVehicleOwner(t *testing.T) {
 	if hasher.rawValue != "StrongPassword123!" {
 		t.Fatal("password was not passed to hasher")
 	}
+	if repository.createHash != "hashed-password" {
+		t.Fatalf("expected hashed password to be stored, got %q", repository.createHash)
+	}
+	if repository.createHash == hasher.rawValue {
+		t.Fatal("plaintext password was stored")
+	}
 	if result.AccessToken != "jwt" || result.TokenType != "Bearer" {
 		t.Fatalf("unexpected auth response: %#v", result)
+	}
+	if result.User.Role != DefaultRoleCode {
+		t.Fatalf("expected registered user role vehicle_owner, got %s", result.User.Role)
 	}
 }
 
@@ -149,37 +167,80 @@ func TestServiceRegisterValidationAndDuplicateEmail(t *testing.T) {
 		t.Fatalf("expected ErrInvalidInput, got %v", err)
 	}
 
+	duplicateRepository := &repositoryStub{
+		role:      Role{ID: testRoleID, Code: DefaultRoleCode},
+		errCreate: ErrEmailAlreadyExists,
+	}
 	service = NewService(
-		&repositoryStub{
-			role:      Role{ID: testRoleID, Code: DefaultRoleCode},
-			errCreate: ErrEmailAlreadyExists,
-		},
+		duplicateRepository,
 		&hasherStub{hash: "hashed-password"},
 		tokenManagerStub{},
 	)
 	if _, err := service.Register(context.Background(), RegisterRequest{
-		Email:     "user@example.com",
-		Password:  "StrongPassword123!",
-		FirstName: "Viktor",
+		Email:    "USER@example.com",
+		Password: "StrongPassword123!",
+		FullName: "Viktor Novomlynskyi",
 	}); !errors.Is(err, ErrEmailAlreadyExists) {
 		t.Fatalf("expected ErrEmailAlreadyExists, got %v", err)
+	}
+	if duplicateRepository.createEmail != "user@example.com" {
+		t.Fatalf("expected duplicate check to use normalized email, got %s", duplicateRepository.createEmail)
+	}
+}
+
+func TestServiceRegisterReturnsUsableJWTForCurrentUser(t *testing.T) {
+	user := User{
+		ID:       testUserID,
+		RoleID:   testRoleID,
+		Role:     DefaultRoleCode,
+		Email:    "owner2@example.com",
+		FullName: "New Vehicle Owner",
+		IsActive: true,
+	}
+	repository := &repositoryStub{
+		role: Role{ID: testRoleID, Code: DefaultRoleCode},
+		user: user,
+	}
+	tokens := NewJWTManager("test-secret", time.Hour)
+	service := NewService(
+		repository,
+		&hasherStub{hash: "hashed-password"},
+		tokens,
+	)
+
+	result, err := service.Register(context.Background(), RegisterRequest{
+		FullName: "New Vehicle Owner",
+		Email:    "Owner2@Example.com",
+		Password: "SecurePass123!",
+	})
+	if err != nil {
+		t.Fatalf("Register() returned an error: %v", err)
+	}
+
+	current, err := service.CurrentUser(context.Background(), result.AccessToken)
+	if err != nil {
+		t.Fatalf("CurrentUser() with returned token failed: %v", err)
+	}
+	if current.ID != testUserID || current.Role != DefaultRoleCode {
+		t.Fatalf("unexpected current user from returned token: %#v", current)
 	}
 }
 
 func TestServiceLogin(t *testing.T) {
 	hash := "hashed-password"
-	service := NewService(
-		&repositoryStub{
-			userWithPass: UserWithPassword{
-				User: User{
-					ID:       testUserID,
-					Role:     DefaultRoleCode,
-					Email:    "user@example.com",
-					IsActive: true,
-				},
-				PasswordHash: &hash,
+	repository := &repositoryStub{
+		userWithPass: UserWithPassword{
+			User: User{
+				ID:       testUserID,
+				Role:     DefaultRoleCode,
+				Email:    "user@example.com",
+				IsActive: true,
 			},
+			PasswordHash: &hash,
 		},
+	}
+	service := NewService(
+		repository,
 		&hasherStub{valid: true},
 		tokenManagerStub{token: "jwt"},
 	)
@@ -193,6 +254,9 @@ func TestServiceLogin(t *testing.T) {
 	}
 	if result.AccessToken != "jwt" {
 		t.Fatalf("expected token jwt, got %s", result.AccessToken)
+	}
+	if repository.lookupEmail != "user@example.com" {
+		t.Fatalf("expected normalized login email, got %s", repository.lookupEmail)
 	}
 }
 

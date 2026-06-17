@@ -56,6 +56,7 @@ class MainActivity : Activity() {
 
         val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
         val loginButton = button("Log in")
+        val createAccountButton = button("Create account")
 
         content.addView(label("Backend URL"))
         content.addView(baseUrlInput)
@@ -64,6 +65,7 @@ class MainActivity : Activity() {
         content.addView(label("Password"))
         content.addView(passwordInput)
         content.addView(loginButton)
+        content.addView(createAccountButton)
         content.addView(statusView)
         content.addView(info("Use http://10.0.2.2:8080 in the Android Emulator. Use your computer LAN IP for a physical device."))
 
@@ -99,6 +101,92 @@ class MainActivity : Activity() {
                 },
                 onError = { error ->
                     loginButton.isEnabled = true
+                    statusView.text = error.userMessage()
+                    statusView.setTextColor(Color.rgb(180, 35, 24))
+                },
+            )
+        }
+
+        createAccountButton.setOnClickListener {
+            showRegisterScreen(baseUrlInput.text.toString().trim().ifBlank { sessionStore.baseUrl })
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun showRegisterScreen(baseUrl: String = sessionStore.baseUrl, message: String? = null) {
+        val content = verticalLayout()
+        content.addView(title("Create Account"))
+        content.addView(subtitle("Vehicle owner registration"))
+
+        val baseUrlInput = input("Backend base URL", baseUrl)
+        val fullNameInput = input("Full name", "")
+        val emailInput = input("Email", "")
+        val passwordInput = input("Password", "")
+        val confirmPasswordInput = input("Confirm password", "")
+        passwordInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        confirmPasswordInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
+        val submitButton = button("Register")
+
+        content.addView(label("Backend URL"))
+        content.addView(baseUrlInput)
+        content.addView(label("Full name"))
+        content.addView(fullNameInput)
+        content.addView(label("Email"))
+        content.addView(emailInput)
+        content.addView(label("Password"))
+        content.addView(passwordInput)
+        content.addView(label("Confirm password"))
+        content.addView(confirmPasswordInput)
+        content.addView(submitButton)
+        content.addView(button("Back to login").apply {
+            setOnClickListener { showLoginScreen() }
+        })
+        content.addView(statusView)
+
+        submitButton.setOnClickListener {
+            val selectedBaseUrl = baseUrlInput.text.toString().trim()
+            val fullName = fullNameInput.text.toString().trim()
+            val email = emailInput.text.toString().trim()
+            val password = passwordInput.text.toString()
+            val confirmPassword = confirmPasswordInput.text.toString()
+
+            val validationError = registrationValidationError(
+                selectedBaseUrl,
+                fullName,
+                email,
+                password,
+                confirmPassword,
+            )
+            if (validationError != null) {
+                statusView.text = validationError
+                statusView.setTextColor(Color.rgb(180, 35, 24))
+                return@setOnClickListener
+            }
+
+            submitButton.isEnabled = false
+            statusView.text = "Creating account..."
+            statusView.setTextColor(Color.rgb(80, 80, 80))
+
+            runAsync(
+                task = {
+                    apiClient.baseUrl = selectedBaseUrl
+                    apiClient.register(fullName, email, password)
+                },
+                onSuccess = { result ->
+                    sessionStore.baseUrl = selectedBaseUrl
+                    sessionStore.token = result.accessToken
+                    currentUser = result.user
+                    if (result.user.role != "vehicle_owner") {
+                        showUnsupportedRoleScreen(result.user)
+                    } else {
+                        loadOwnerDashboard(result.accessToken)
+                    }
+                },
+                onError = { error ->
+                    submitButton.isEnabled = true
                     statusView.text = error.userMessage()
                     statusView.setTextColor(Color.rgb(180, 35, 24))
                 },
@@ -590,6 +678,42 @@ class MainActivity : Activity() {
             "WARNING" in title -> "WARNING"
             else -> "n/a"
         }
+    }
+
+    private fun registrationValidationError(
+        baseUrl: String,
+        fullName: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+    ): String? {
+        if (baseUrl.isBlank() || fullName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
+            return "Backend URL, full name, email, password, and confirmation are required."
+        }
+        if (!looksLikeEmail(email)) {
+            return "Enter a valid email address."
+        }
+        if (!isStrongPassword(password)) {
+            return "Password must be at least 8 characters and include uppercase, lowercase, number, and symbol."
+        }
+        if (password != confirmPassword) {
+            return "Password confirmation does not match."
+        }
+        return null
+    }
+
+    private fun looksLikeEmail(value: String): Boolean {
+        val atIndex = value.indexOf('@')
+        val dotIndex = value.lastIndexOf('.')
+        return atIndex > 0 && dotIndex > atIndex + 1 && dotIndex < value.length - 1
+    }
+
+    private fun isStrongPassword(value: String): Boolean {
+        return value.length >= 8 &&
+            value.any { it.isUpperCase() } &&
+            value.any { it.isLowerCase() } &&
+            value.any { it.isDigit() } &&
+            value.any { !it.isLetterOrDigit() && !it.isWhitespace() }
     }
 
     private fun LinearLayout.addTelemetryMetrics(telemetry: TelemetryRecord) {

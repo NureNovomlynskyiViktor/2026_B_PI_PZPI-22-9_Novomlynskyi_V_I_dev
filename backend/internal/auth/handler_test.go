@@ -14,11 +14,13 @@ import (
 type serviceStub struct {
 	response AuthResponse
 	user     User
+	register RegisterRequest
 	err      error
 	token    string
 }
 
-func (s *serviceStub) Register(context.Context, RegisterRequest) (AuthResponse, error) {
+func (s *serviceStub) Register(_ context.Context, request RegisterRequest) (AuthResponse, error) {
+	s.register = request
 	return s.response, s.err
 }
 
@@ -32,14 +34,15 @@ func (s *serviceStub) CurrentUser(_ context.Context, token string) (User, error)
 }
 
 func TestHandlerRegisterSuccess(t *testing.T) {
+	service := &serviceStub{response: AuthResponse{AccessToken: "jwt"}}
 	handler := NewHandler(
-		&serviceStub{response: AuthResponse{AccessToken: "jwt"}},
+		service,
 		testLogger(),
 	)
 	request := httptest.NewRequest(
 		http.MethodPost,
 		"/api/v1/auth/register",
-		strings.NewReader(`{"email":"user@example.com","password":"StrongPassword123!","first_name":"Viktor"}`),
+		strings.NewReader(`{"full_name":"New Vehicle Owner","email":"user@example.com","password":"StrongPassword123!"}`),
 	)
 	recorder := httptest.NewRecorder()
 
@@ -50,6 +53,9 @@ func TestHandlerRegisterSuccess(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), `"access_token":"jwt"`) {
 		t.Fatalf("expected auth response, got %s", recorder.Body.String())
+	}
+	if service.register.FullName != "New Vehicle Owner" {
+		t.Fatalf("expected full_name to be decoded, got %#v", service.register)
 	}
 }
 
@@ -66,6 +72,27 @@ func TestHandlerRegisterDuplicateEmail(t *testing.T) {
 
 	if recorder.Code != http.StatusConflict {
 		t.Fatalf("expected status %d, got %d", http.StatusConflict, recorder.Code)
+	}
+}
+
+func TestHandlerRegisterRejectsClientRole(t *testing.T) {
+	handler := NewHandler(&serviceStub{}, testLogger())
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/auth/register",
+		strings.NewReader(`{
+			"full_name":"New Vehicle Owner",
+			"email":"user@example.com",
+			"password":"StrongPassword123!",
+			"role":"administrator"
+		}`),
+	)
+	recorder := httptest.NewRecorder()
+
+	handler.Register(recorder, request)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
 	}
 }
 

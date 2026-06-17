@@ -20,6 +20,19 @@ class ApiClient(var baseUrl: String) {
         )
     }
 
+    fun register(fullName: String, email: String, password: String): AuthResult {
+        val body = JSONObject()
+            .put("full_name", fullName)
+            .put("email", email)
+            .put("password", password)
+
+        val json = JSONObject(request("POST", "/api/v1/auth/register", null, body.toString()))
+        return AuthResult(
+            user = parseUser(json.getJSONObject("user")),
+            accessToken = json.getString("access_token"),
+        )
+    }
+
     fun currentUser(token: String): User {
         return parseUser(JSONObject(request("GET", "/api/v1/auth/me", token)))
     }

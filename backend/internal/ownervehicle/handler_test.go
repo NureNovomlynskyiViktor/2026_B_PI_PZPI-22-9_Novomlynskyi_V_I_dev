@@ -105,6 +105,25 @@ func TestListReturnsOnlyCurrentUserVehicles(t *testing.T) {
 	}
 }
 
+func TestListReturnsEmptyVehiclesForNewOwner(t *testing.T) {
+	service := &stubVehicleService{vehicles: []vehicle.Vehicle{}}
+	handler := NewHandler(service, stubStatusService{}, testLogger())
+	request := authenticatedRequest(http.MethodGet, "/api/v1/me/vehicles", nil)
+	recorder := httptest.NewRecorder()
+
+	handler.List(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
+	}
+	if service.capturedOwner != testOwnerID {
+		t.Fatalf("expected owner %s, got %s", testOwnerID, service.capturedOwner)
+	}
+	if body := strings.TrimSpace(recorder.Body.String()); body != "[]" {
+		t.Fatalf("expected empty vehicle list, got %s", body)
+	}
+}
+
 func TestGetByIDReturnsNotFoundForOtherUserVehicle(t *testing.T) {
 	handler := NewHandler(
 		&stubVehicleService{err: vehicle.ErrNotFound},
