@@ -18,10 +18,8 @@ const char* WIFI_PASSWORD = "";
 // For local Docker validation, use backend README instructions with mosquitto_pub.
 const char* MQTT_SERVER = "broker.hivemq.com";
 const int MQTT_PORT = 1883;
-const char* MQTT_CLIENT_ID = "autonexis-wokwi-esp32-demo";
 
-const char* DEVICE_UID = "esp32-demo-001";
-const char* MQTT_TOPIC = "autonexis/devices/esp32-demo-001/telemetry";
+const char* DEVICE_UID = "esp32-demo-002";
 
 const unsigned long PUBLISH_INTERVAL_MS = 5000;
 
@@ -34,6 +32,7 @@ const int ADC_MAX_VALUE = 4095;
 WiFiClient wifiClient;
 PubSubClient mqttClient(wifiClient);
 
+char mqttTopic[96];
 unsigned long lastPublishAt = 0;
 unsigned long messageCounter = 0;
 
@@ -41,7 +40,13 @@ void setup() {
   Serial.begin(115200);
   delay(200);
 
+  snprintf(mqttTopic, sizeof(mqttTopic), "autonexis/devices/%s/telemetry", DEVICE_UID);
+
   Serial.println("Autonexis ESP32 telemetry simulator starting...");
+  Serial.print("Device UID: ");
+  Serial.println(DEVICE_UID);
+  Serial.print("Topic: ");
+  Serial.println(mqttTopic);
   analogReadResolution(12);
   connectWiFi();
 
@@ -89,8 +94,16 @@ void connectMQTT() {
     Serial.print(MQTT_PORT);
     Serial.print(" ... ");
 
-    String clientId = String(MQTT_CLIENT_ID) + "-" + String(random(0xffff), HEX);
-    if (mqttClient.connect(clientId.c_str())) {
+    char clientId[96];
+    snprintf(
+      clientId,
+      sizeof(clientId),
+      "autonexis-wokwi-%s-%04lx",
+      DEVICE_UID,
+      (unsigned long)random(0xffff)
+    );
+
+    if (mqttClient.connect(clientId)) {
       Serial.println("connected");
     } else {
       Serial.print("failed, rc=");
@@ -129,7 +142,7 @@ void publishTelemetry() {
     fuelLevel
   );
 
-  bool published = mqttClient.publish(MQTT_TOPIC, payload);
+  bool published = mqttClient.publish(mqttTopic, payload);
 
   Serial.print("Device UID: ");
   Serial.println(DEVICE_UID);
@@ -150,7 +163,7 @@ void publishTelemetry() {
   Serial.print(", rpm: ");
   Serial.println(rpm);
   Serial.print("Topic: ");
-  Serial.println(MQTT_TOPIC);
+  Serial.println(mqttTopic);
   Serial.print("Payload: ");
   Serial.println(payload);
   Serial.print("Publish result: ");

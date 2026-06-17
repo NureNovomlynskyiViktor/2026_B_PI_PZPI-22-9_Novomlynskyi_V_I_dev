@@ -16,13 +16,22 @@ The backend MQTT consumer subscribes to:
 autonexis/devices/+/telemetry
 ```
 
-The simulator publishes to the demo device topic:
+The simulator builds its publish topic from the single `DEVICE_UID` value in
+`sketch.ino`:
 
-```text
-autonexis/devices/esp32-demo-001/telemetry
+```cpp
+const char* DEVICE_UID = "esp32-demo-002";
 ```
 
-The `esp32-demo-001` segment maps to `devices.device_uid` in PostgreSQL.
+With that configuration, it publishes to:
+
+```text
+autonexis/devices/esp32-demo-002/telemetry
+```
+
+The `esp32-demo-002` segment maps to `devices.device_uid` in PostgreSQL. To
+simulate another registered vehicle, change only `DEVICE_UID`; the telemetry
+topic and MQTT client ID are generated from it automatically.
 
 ## Payload Format
 
@@ -86,6 +95,7 @@ The sketch currently uses:
 
 ```cpp
 const char* MQTT_SERVER = "broker.hivemq.com";
+const char* DEVICE_UID = "esp32-demo-002";
 ```
 
 Do not put passwords or private broker credentials into the sketch. If a private broker is needed later, use a controlled demo broker and document its setup separately.
@@ -118,14 +128,14 @@ $payload | docker exec -i vehicle-monitoring-mosquitto mosquitto_pub `
   -h localhost `
   -p 1883 `
   -q 1 `
-  -t "autonexis/devices/esp32-demo-001/telemetry" `
+  -t "autonexis/devices/esp32-demo-002/telemetry" `
   -s
 ```
 
 Then verify through the backend REST API:
 
 ```powershell
-$vehicleId = "22222222-2222-2222-2222-222222222222"
+$vehicleId = "<vehicle-id-registered-with-the-configured-device-uid>"
 Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/telemetry/latest"
 Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
 ```
