@@ -30,7 +30,6 @@ Example payload:
 
 ```json
 {
-  "measured_at": "2026-06-15T14:30:00+03:00",
   "engine_temperature": 98.2,
   "battery_voltage": 13.5,
   "vibration_level": 2.3,
@@ -40,7 +39,18 @@ Example payload:
 }
 ```
 
-The simulator changes these values over time and publishes a new message every 5 seconds. Each published payload is printed to the Wokwi Serial Monitor.
+The simulator publishes a new message every 5 seconds. Engine temperature, battery voltage, vibration level, and RPM come from potentiometers. Speed and fuel level are generated automatically. Each published payload is printed to the Wokwi Serial Monitor.
+
+## Interactive Controls
+
+The Wokwi diagram includes four potentiometers:
+
+- Engine temperature: GPIO34, mapped from ADC 0-4095 to 60.0-120.0 C.
+- Battery voltage: GPIO35, mapped from ADC 0-4095 to 10.5-14.8 V.
+- Vibration level: GPIO32, mapped from ADC 0-4095 to 0.0-3.0.
+- RPM: GPIO33, mapped from ADC 0-4095 to 600-4500 rpm.
+
+Each potentiometer is connected to ESP32 3.3V, GND, and its assigned ADC input pin.
 
 ## Run in Wokwi
 
@@ -96,7 +106,6 @@ In another terminal, publish a demo payload through Docker Mosquitto:
 
 ```powershell
 $payload = @{
-  measured_at = "2026-06-15T14:30:00+03:00"
   engine_temperature = 98.2
   battery_voltage = 13.5
   vibration_level = 2.3

@@ -9,11 +9,51 @@
       "top": 0,
       "left": 0,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "tempPot",
+      "top": -16,
+      "left": 260,
+      "attrs": { "value": "50" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "batteryPot",
+      "top": 104,
+      "left": 260,
+      "attrs": { "value": "75" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "vibrationPot",
+      "top": 224,
+      "left": 260,
+      "attrs": { "value": "45" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "rpmPot",
+      "top": 344,
+      "left": 260,
+      "attrs": { "value": "38" }
     }
   ],
   "connections": [
     ["esp:TX", "$serialMonitor:RX", "", []],
-    ["esp:RX", "$serialMonitor:TX", "", []]
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["tempPot:VCC", "esp:3V3", "red", []],
+    ["tempPot:GND", "esp:GND.1", "black", []],
+    ["tempPot:SIG", "esp:34", "green", []],
+    ["batteryPot:VCC", "esp:3V3", "red", []],
+    ["batteryPot:GND", "esp:GND.1", "black", []],
+    ["batteryPot:SIG", "esp:35", "green", []],
+    ["vibrationPot:VCC", "esp:3V3", "red", []],
+    ["vibrationPot:GND", "esp:GND.1", "black", []],
+    ["vibrationPot:SIG", "esp:32", "green", []],
+    ["rpmPot:VCC", "esp:3V3", "red", []],
+    ["rpmPot:GND", "esp:GND.1", "black", []],
+    ["rpmPot:SIG", "esp:33", "green", []]
   ],
   "dependencies": {}
 }

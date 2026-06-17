@@ -25,6 +25,12 @@ const char* MQTT_TOPIC = "autonexis/devices/esp32-demo-001/telemetry";
 
 const unsigned long PUBLISH_INTERVAL_MS = 5000;
 
+const int ENGINE_TEMPERATURE_PIN = 34;
+const int BATTERY_VOLTAGE_PIN = 35;
+const int VIBRATION_LEVEL_PIN = 32;
+const int RPM_PIN = 33;
+const int ADC_MAX_VALUE = 4095;
+
 WiFiClient wifiClient;
 PubSubClient mqttClient(wifiClient);
 
@@ -36,6 +42,7 @@ void setup() {
   delay(200);
 
   Serial.println("Autonexis ESP32 telemetry simulator starting...");
+  analogReadResolution(12);
   connectWiFi();
 
   mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
@@ -97,10 +104,15 @@ void connectMQTT() {
 void publishTelemetry() {
   messageCounter++;
 
-  float engineTemperature = 88.0 + (messageCounter % 8) * 1.9;
-  float batteryVoltage = 13.8 - (messageCounter % 5) * 0.08;
-  float vibrationLevel = 1.2 + (messageCounter % 7) * 0.23;
-  int rpm = 2100 + (messageCounter % 6) * 180;
+  int rawEngineTemperature = analogRead(ENGINE_TEMPERATURE_PIN);
+  int rawBatteryVoltage = analogRead(BATTERY_VOLTAGE_PIN);
+  int rawVibrationLevel = analogRead(VIBRATION_LEVEL_PIN);
+  int rawRPM = analogRead(RPM_PIN);
+
+  float engineTemperature = mapADC(rawEngineTemperature, 60.0, 120.0);
+  float batteryVoltage = mapADC(rawBatteryVoltage, 10.5, 14.8);
+  float vibrationLevel = mapADC(rawVibrationLevel, 0.0, 3.0);
+  int rpm = (int)(mapADC(rawRPM, 600.0, 4500.0) + 0.5);
   float speed = 55.0 + (messageCounter % 9) * 3.5;
   float fuelLevel = 70.0 - (messageCounter % 20) * 0.6;
 
@@ -121,6 +133,22 @@ void publishTelemetry() {
 
   Serial.print("Device UID: ");
   Serial.println(DEVICE_UID);
+  Serial.print("Raw ADC readings - temperature: ");
+  Serial.print(rawEngineTemperature);
+  Serial.print(", battery: ");
+  Serial.print(rawBatteryVoltage);
+  Serial.print(", vibration: ");
+  Serial.print(rawVibrationLevel);
+  Serial.print(", rpm: ");
+  Serial.println(rawRPM);
+  Serial.print("Mapped telemetry - engine_temperature: ");
+  Serial.print(engineTemperature, 1);
+  Serial.print(" C, battery_voltage: ");
+  Serial.print(batteryVoltage, 1);
+  Serial.print(" V, vibration_level: ");
+  Serial.print(vibrationLevel, 1);
+  Serial.print(", rpm: ");
+  Serial.println(rpm);
   Serial.print("Topic: ");
   Serial.println(MQTT_TOPIC);
   Serial.print("Payload: ");
@@ -130,13 +158,7 @@ void publishTelemetry() {
   Serial.println();
 }
 
-void buildMeasuredAt(char* buffer, size_t bufferSize, unsigned long counter) {
-  unsigned long seconds = (counter * PUBLISH_INTERVAL_MS) / 1000;
-  unsigned long totalSeconds = 14UL * 3600UL + 30UL * 60UL + seconds;
-  unsigned int hour = (totalSeconds / 3600UL) % 24UL;
-  unsigned int minute = (totalSeconds / 60UL) % 60UL;
-  unsigned int second = totalSeconds % 60UL;
-
-  // Fixed demonstration date keeps the payload readable for diploma defense.
-  snprintf(buffer, bufferSize, "2026-06-15T%02u:%02u:%02u+03:00", hour, minute, second);
+float mapADC(int rawValue, float minimum, float maximum) {
+  int constrainedRaw = constrain(rawValue, 0, ADC_MAX_VALUE);
+  return minimum + (maximum - minimum) * ((float)constrainedRaw / ADC_MAX_VALUE);
 }
