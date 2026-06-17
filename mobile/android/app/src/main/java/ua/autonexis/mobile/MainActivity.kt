@@ -1,6 +1,9 @@
 package ua.autonexis.mobile
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -13,7 +16,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import com.google.zxing.integration.android.IntentIntegrator
 import java.util.concurrent.Executors
+
+private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -25,6 +31,8 @@ class MainActivity : Activity() {
     private var currentUser: User? = null
     private var vehicles: List<Vehicle> = emptyList()
     private var notificationUnreadCount: Int = 0
+    private var pendingActivationCode: String = ""
+    private var isScannerLaunching: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +50,51 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         executor.shutdown()
         super.onDestroy()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
+        if (result != null) {
+            isScannerLaunching = false
+            if (result.contents.isNullOrBlank()) {
+                showConnectVehicleScreen("QR scanning was cancelled.", pendingActivationCode, true)
+                return
+            }
+
+            when (val parsed = ActivationCodeParser.parseScannedValue(result.contents)) {
+                is ParseResult.Success -> {
+                    pendingActivationCode = parsed.activationCode
+                    showConnectVehicleScreen(
+                        "Review the scanned activation code, then press Connect.",
+                        parsed.activationCode,
+                    )
+                }
+                is ParseResult.Invalid -> {
+                    showConnectVehicleScreen(parsed.message, pendingActivationCode, true)
+                }
+            }
+            return
+        }
+
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != CAMERA_PERMISSION_REQUEST_CODE) {
+            return
+        }
+
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            launchActivationQrScanner()
+        } else {
+            isScannerLaunching = false
+            showConnectVehicleScreen("Camera permission is required to scan a QR code.", pendingActivationCode, true)
+        }
     }
 
     private fun showLoginScreen(message: String? = null) {
@@ -278,18 +331,30 @@ class MainActivity : Activity() {
         setContentView(scroll(content))
     }
 
-    private fun showConnectVehicleScreen(message: String? = null) {
+    private fun showConnectVehicleScreen(
+        message: String? = null,
+        activationCode: String = pendingActivationCode,
+        isError: Boolean = false,
+    ) {
         val content = verticalLayout()
         content.addView(title("Connect Vehicle"))
-        content.addView(subtitle("Enter your one-time activation code"))
+        content.addView(subtitle("Enter your one-time activation code or scan a QR code"))
 
-        val codeInput = input("Activation code", "")
+        val codeInput = input("Activation code", activationCode)
         val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
         val connectButton = button("Connect")
+        val scanButton = button("Scan QR code")
+
+        if (!message.isNullOrBlank()) {
+            statusView.setTextColor(
+                if (isError) Color.rgb(180, 35, 24) else Color.rgb(34, 139, 92),
+            )
+        }
 
         content.addView(label("Activation code"))
         content.addView(codeInput)
         content.addView(connectButton)
+        content.addView(scanButton)
         content.addView(button("Back to vehicles").apply {
             setOnClickListener {
                 currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
@@ -297,28 +362,38 @@ class MainActivity : Activity() {
         })
         content.addView(statusView)
 
+        scanButton.setOnClickListener {
+            pendingActivationCode = codeInput.text.toString()
+            startActivationQrScan()
+        }
+
         connectButton.setOnClickListener {
             val activationCode = codeInput.text.toString().trim()
-            if (!isValidActivationCode(activationCode)) {
+            val normalizedCode = ActivationCodeParser.normalizeManualCode(activationCode)
+            if (normalizedCode == null) {
                 statusView.text = "Enter an activation code like AX7K-29QP."
                 statusView.setTextColor(Color.rgb(180, 35, 24))
                 return@setOnClickListener
             }
 
+            pendingActivationCode = normalizedCode
             val token = sessionStore.token ?: return@setOnClickListener showLoginScreen()
             connectButton.isEnabled = false
+            scanButton.isEnabled = false
             statusView.text = "Connecting vehicle..."
             statusView.setTextColor(Color.rgb(80, 80, 80))
 
             runAsync(
                 task = {
-                    apiClient.claimVehicleActivation(token, activationCode)
+                    apiClient.claimVehicleActivation(token, normalizedCode)
                 },
                 onSuccess = {
+                    pendingActivationCode = ""
                     loadOwnerDashboard(token)
                 },
                 onError = { error ->
                     connectButton.isEnabled = true
+                    scanButton.isEnabled = true
                     statusView.text = error.userMessage()
                     statusView.setTextColor(Color.rgb(180, 35, 24))
                 },
@@ -326,6 +401,37 @@ class MainActivity : Activity() {
         }
 
         setContentView(scroll(content))
+    }
+
+    private fun startActivationQrScan() {
+        if (isScannerLaunching) {
+            return
+        }
+
+        isScannerLaunching = true
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchActivationQrScanner()
+        } else {
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA),
+                CAMERA_PERMISSION_REQUEST_CODE,
+            )
+        }
+    }
+
+    private fun launchActivationQrScanner() {
+        try {
+            IntentIntegrator(this).apply {
+                setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                setPrompt("Scan Autonexis activation QR code")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+                initiateScan()
+            }
+        } catch (_: Exception) {
+            isScannerLaunching = false
+            showConnectVehicleScreen("Could not start the QR scanner.", pendingActivationCode, true)
+        }
     }
 
     private fun showNotifications(successMessage: String? = null) {

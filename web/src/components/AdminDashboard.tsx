@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
 import { api } from '../api/client';
 import type {
   SpecialistAssignment,
@@ -76,6 +77,10 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     useState<ActivationFormState>(emptyActivationForm);
   const [activationResult, setActivationResult] =
     useState<VehicleActivationResponse | null>(null);
+  const [activationQrDataUrl, setActivationQrDataUrl] = useState<string | null>(
+    null,
+  );
+  const [activationQrError, setActivationQrError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -231,6 +236,40 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   }, [selectedVehicleID, token]);
 
   useEffect(() => {
+    let isCurrent = true;
+
+    if (!activationResult) {
+      setActivationQrDataUrl(null);
+      setActivationQrError(null);
+      return () => {
+        isCurrent = false;
+      };
+    }
+
+    setActivationQrDataUrl(null);
+    setActivationQrError(null);
+    QRCode.toDataURL(activationResult.activation_uri, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 180,
+    })
+      .then((dataUrl) => {
+        if (isCurrent) {
+          setActivationQrDataUrl(dataUrl);
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setActivationQrError('Could not generate the QR code image.');
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [activationResult]);
+
+  useEffect(() => {
     if (
       selectedSpecialistID &&
       !availableSpecialists.some((specialist) => specialist.id === selectedSpecialistID)
@@ -375,6 +414,17 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       setError(err instanceof Error ? err.message : 'Failed to register vehicle');
     } finally {
       setIsCreatingActivation(false);
+    }
+  }
+
+  async function handleCopyActivationText(value: string, label: string) {
+    setError(null);
+    setMessage(null);
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage(`${label} copied.`);
+    } catch {
+      setError(`Could not copy ${label.toLowerCase()}.`);
     }
   }
 
@@ -665,6 +715,46 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
               {activationResult.vehicle.model} · Device:{' '}
               {activationResult.device.device_uid}
             </p>
+            <p>
+              The QR code contains a sensitive one-time activation credential. It
+              is displayed only with this plaintext code and is not stored by the
+              web app.
+            </p>
+            <div className="button-row">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() =>
+                  void handleCopyActivationText(
+                    activationResult.activation_code,
+                    'Activation code',
+                  )
+                }
+              >
+                Copy activation code
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() =>
+                  void handleCopyActivationText(
+                    activationResult.activation_uri,
+                    'Activation link',
+                  )
+                }
+              >
+                Copy activation link
+              </button>
+            </div>
+            <div className="activation-qr-box">
+              {activationQrDataUrl ? (
+                <img alt="Vehicle activation QR code" src={activationQrDataUrl} />
+              ) : activationQrError ? (
+                <p className="error-box inline">{activationQrError}</p>
+              ) : (
+                <p className="muted">Generating QR code...</p>
+              )}
+            </div>
           </div>
         )}
       </section>

@@ -152,6 +152,7 @@ export type CreateVehicleActivationRequest = CreateVehicleRequest & {
 
 export type VehicleActivationResponse = {
   activation_code: string;
+  activation_uri: string;
   expires_at: string;
   vehicle: Vehicle;
   device: Device;

@@ -8,6 +8,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 
 - Login screen.
 - Owner vehicles screen.
+- Connect vehicle screen with manual activation-code entry and QR scanning.
 - Vehicle status/details screen.
 
 The vehicle details screen shows:
@@ -28,10 +29,31 @@ The app uses the existing backend endpoints:
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/me`
 - `GET /api/v1/me/vehicles`
+- `POST /api/v1/me/vehicle-activations/claim`
 - `GET /api/v1/me/vehicles/{vehicle_id}/status`
 - `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
 
 The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
+
+## Vehicle Activation QR Codes
+
+Administrators register unclaimed vehicles in the web dashboard. The dashboard displays a one-time plaintext activation code and a QR code only immediately after registration. The canonical QR payload format is:
+
+```text
+autonexis://vehicle-activation?code={ACTIVATION_CODE}
+```
+
+Example:
+
+```text
+autonexis://vehicle-activation?code=RNF6-CQSD
+```
+
+The QR code contains the same sensitive one-time activation credential as the displayed code. The owner app also supports manual code entry. Scanning a QR code only extracts and fills the activation-code field; the owner must review it and press `Connect`. The final claim still uses the existing authenticated endpoint:
+
+```http
+POST /api/v1/me/vehicle-activations/claim
+```
 
 ## Demo Account
 

@@ -25,6 +25,7 @@ The dashboard supports:
 - showing the owner specialist assignment panel with a note that final assignment management belongs to administrators;
 - specialist view for assigned vehicles, status, and read-only thresholds;
 - administrator workspace for listing vehicles, listing technical specialists, assigning specialists to vehicles, removing assignments, editing specialist competencies, and viewing advisory specialist recommendations;
+- administrator vehicle onboarding with a one-time activation code and QR code;
 - manual refresh;
 - automatic selected-vehicle status refresh every 5 seconds.
 
@@ -218,6 +219,7 @@ Administrator dashboard endpoints:
 
 ```http
 GET /api/v1/admin/vehicles
+POST /api/v1/admin/vehicle-activations
 GET /api/v1/admin/specialists
 GET /api/v1/admin/specialists/{specialist_id}/competencies
 PUT /api/v1/admin/specialists/{specialist_id}/competencies
@@ -228,6 +230,24 @@ DELETE /api/v1/admin/vehicles/{vehicle_id}/specialists/{specialist_id}
 ```
 
 The administrator workspace shows all vehicles, active technical specialists, assignments for the selected vehicle, rule-based recommended specialists, and competency checkboxes for a selected specialist. Competencies are positive strong sides such as engine diagnostics, vibration analysis, fuel system, and IoT device setup.
+
+Vehicle onboarding uses `POST /api/v1/admin/vehicle-activations`. A successful response displays the one-time plaintext activation code and a QR code only in the result panel. The QR payload format is:
+
+```text
+autonexis://vehicle-activation?code={ACTIVATION_CODE}
+```
+
+Example:
+
+```text
+autonexis://vehicle-activation?code=RNF6-CQSD
+```
+
+The QR contains the same sensitive one-time activation credential as the plaintext code. The web dashboard does not store the plaintext code, activation URI, or QR image in local storage; after refresh, they cannot be recovered from the page. Owners can still enter the code manually in the Android app. QR scanning only extracts the code; the final vehicle claim still uses the authenticated owner endpoint:
+
+```http
+POST /api/v1/me/vehicle-activations/claim
+```
 
 To test the assignment workflow:
 

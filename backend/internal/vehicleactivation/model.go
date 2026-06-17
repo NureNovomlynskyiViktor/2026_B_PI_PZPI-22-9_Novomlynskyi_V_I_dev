@@ -35,6 +35,7 @@ type AdminCreateResponse struct {
 	Vehicle        vehicle.Vehicle `json:"vehicle"`
 	Device         device.Device   `json:"device"`
 	ActivationCode string          `json:"activation_code"`
+	ActivationURI  string          `json:"activation_uri"`
 	ExpiresAt      time.Time       `json:"expires_at"`
 }
 

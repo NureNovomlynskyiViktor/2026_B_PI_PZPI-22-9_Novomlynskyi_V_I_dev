@@ -117,6 +117,7 @@ func (s *service) Create(
 		Vehicle:        result.Vehicle,
 		Device:         result.Device,
 		ActivationCode: normalizedCode,
+		ActivationURI:  ActivationURI(normalizedCode),
 		ExpiresAt:      result.Activation.ExpiresAt,
 	}, nil
 }
@@ -182,6 +183,10 @@ func NormalizeCode(value string) string {
 		return normalized
 	}
 	return normalized[:4] + "-" + normalized[4:]
+}
+
+func ActivationURI(normalizedCode string) string {
+	return "autonexis://vehicle-activation?code=" + normalizedCode
 }
 
 func isValidActivationCode(value string) bool {

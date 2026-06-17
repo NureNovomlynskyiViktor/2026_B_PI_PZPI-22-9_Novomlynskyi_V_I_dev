@@ -65,6 +65,7 @@ func TestHandlerCreateReturnsActivationCodeOnce(t *testing.T) {
 			Vehicle:        vehicle.Vehicle{ID: testVehicleID, Brand: "Toyota", Model: "Corolla"},
 			Device:         device.Device{ID: testDeviceID, Status: "inactive"},
 			ActivationCode: "AX7K-29QP",
+			ActivationURI:  "autonexis://vehicle-activation?code=AX7K-29QP",
 			ExpiresAt:      expiresAt,
 		},
 	}
@@ -92,6 +93,9 @@ func TestHandlerCreateReturnsActivationCodeOnce(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), `"activation_code":"AX7K-29QP"`) {
 		t.Fatalf("expected activation code in response, got %s", recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"activation_uri":"autonexis://vehicle-activation?code=AX7K-29QP"`) {
+		t.Fatalf("expected activation URI in response, got %s", recorder.Body.String())
 	}
 	if service.createRequest.DeviceUID != "esp32-demo-002" {
 		t.Fatalf("expected request body to be decoded, got %#v", service.createRequest)

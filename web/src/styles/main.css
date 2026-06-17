@@ -260,6 +260,25 @@ textarea:disabled {
   margin: 8px 0;
 }
 
+.activation-qr-box {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  display: inline-flex;
+  justify-content: center;
+  margin-top: 14px;
+  min-height: 196px;
+  min-width: 196px;
+  padding: 8px;
+}
+
+.activation-qr-box img {
+  display: block;
+  height: 180px;
+  width: 180px;
+}
+
 .error-box.inline {
   margin: 0;
 }

@@ -122,6 +122,9 @@ func TestServiceCreateSuccessfulAdminOnboarding(t *testing.T) {
 	if result.ActivationCode != "AX7K-29QP" {
 		t.Fatalf("expected normalized activation code, got %s", result.ActivationCode)
 	}
+	if result.ActivationURI != "autonexis://vehicle-activation?code=AX7K-29QP" {
+		t.Fatalf("expected activation URI for normalized code, got %s", result.ActivationURI)
+	}
 	if result.Device.Status != "inactive" {
 		t.Fatalf("expected inactive device, got %s", result.Device.Status)
 	}
