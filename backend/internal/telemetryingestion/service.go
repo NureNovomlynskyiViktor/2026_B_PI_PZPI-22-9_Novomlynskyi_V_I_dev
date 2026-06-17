@@ -114,6 +114,8 @@ func (s *service) Ingest(
 		Telemetry:      record,
 		CreatedAlerts:  evaluation.CreatedAlerts,
 		ExistingAlerts: evaluation.ExistingAlerts,
+		UpdatedAlerts:  evaluation.UpdatedAlerts,
+		ResolvedAlerts: evaluation.ResolvedAlerts,
 		OverallResult:  evaluation.OverallResult,
 	}, nil
 }

@@ -190,6 +190,8 @@ func (c *Consumer) handleMessage(_ mqtt.Client, message mqtt.Message) {
 		"device_uid", result.deviceUID,
 		"telemetry_id", result.ingestion.Telemetry.ID,
 		"created_alerts", len(result.ingestion.CreatedAlerts),
+		"updated_alerts", len(result.ingestion.UpdatedAlerts),
+		"resolved_alerts", len(result.ingestion.ResolvedAlerts),
 		"overall_result", result.ingestion.OverallResult,
 	)
 }

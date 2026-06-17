@@ -8,5 +8,7 @@ type Result struct {
 	EvaluatedRules    int           `json:"evaluated_rules"`
 	CreatedAlerts     []alert.Alert `json:"created_alerts"`
 	ExistingAlerts    []alert.Alert `json:"existing_alerts"`
+	UpdatedAlerts     []alert.Alert `json:"updated_alerts"`
+	ResolvedAlerts    []alert.Alert `json:"resolved_alerts"`
 	OverallResult     string        `json:"overall_result"`
 }

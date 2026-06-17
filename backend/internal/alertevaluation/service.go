@@ -33,9 +33,14 @@ type ThresholdService interface {
 }
 
 type AlertWriter interface {
-	CreateOrGetActive(
+	ApplyEvaluation(
 		ctx context.Context,
 		input alert.NewAlert,
+	) (alert.Alert, alert.LifecycleAction, error)
+	ResolveActiveByVehicleAndType(
+		ctx context.Context,
+		vehicleID string,
+		alertType string,
 	) (alert.Alert, bool, error)
 }
 
@@ -133,23 +138,38 @@ func (s *service) evaluateRecord(
 		EvaluatedRules:    len(settings),
 		CreatedAlerts:     make([]alert.Alert, 0),
 		ExistingAlerts:    make([]alert.Alert, 0),
+		UpdatedAlerts:     make([]alert.Alert, 0),
+		ResolvedAlerts:    make([]alert.Alert, 0),
 		OverallResult:     "normal",
 	}
 	processed := make(map[string]struct{})
 
 	for _, setting := range settings {
+		if _, _, ok := telemetryValue(record, setting.Parameter); !ok {
+			continue
+		}
+		if _, exists := processed[setting.Parameter]; exists {
+			continue
+		}
+		processed[setting.Parameter] = struct{}{}
+
 		value, severity, exceeded := evaluate(record, setting)
 		if !exceeded {
+			item, resolved, err := s.alerts.ResolveActiveByVehicleAndType(
+				ctx,
+				record.VehicleID,
+				setting.Parameter,
+			)
+			if err != nil {
+				return Result{}, err
+			}
+			if resolved {
+				result.ResolvedAlerts = append(result.ResolvedAlerts, item)
+			}
 			continue
 		}
 
-		key := setting.Parameter + ":" + severity
-		if _, exists := processed[key]; exists {
-			continue
-		}
-		processed[key] = struct{}{}
-
-		item, created, err := s.alerts.CreateOrGetActive(
+		item, action, err := s.alerts.ApplyEvaluation(
 			ctx,
 			alert.NewAlert{
 				VehicleID:         record.VehicleID,
@@ -164,12 +184,20 @@ func (s *service) evaluateRecord(
 			return Result{}, err
 		}
 
-		if created {
-			if err := s.createNotification(ctx, vehicleItem, item); err != nil {
+		switch action {
+		case alert.LifecycleCreated:
+			if err := s.createNotification(ctx, vehicleItem, item, action); err != nil {
 				return Result{}, err
 			}
 			result.CreatedAlerts = append(result.CreatedAlerts, item)
-		} else {
+		case alert.LifecycleEscalated:
+			if err := s.createNotification(ctx, vehicleItem, item, action); err != nil {
+				return Result{}, err
+			}
+			result.UpdatedAlerts = append(result.UpdatedAlerts, item)
+		case alert.LifecycleUpdated:
+			result.UpdatedAlerts = append(result.UpdatedAlerts, item)
+		default:
 			result.ExistingAlerts = append(result.ExistingAlerts, item)
 		}
 		result.OverallResult = higherSeverity(result.OverallResult, severity)
@@ -182,9 +210,25 @@ func (s *service) createNotification(
 	ctx context.Context,
 	vehicleItem vehicle.Vehicle,
 	item alert.Alert,
+	action alert.LifecycleAction,
 ) error {
 	if s.notifications == nil {
 		return nil
+	}
+
+	title := fmt.Sprintf(
+		"%s alert: %s",
+		strings.ToUpper(item.Severity),
+		item.Type,
+	)
+	messagePrefix := strings.ToUpper(item.Severity)
+	if action == alert.LifecycleEscalated {
+		title = fmt.Sprintf(
+			"%s escalation: %s",
+			strings.ToUpper(item.Severity),
+			item.Type,
+		)
+		messagePrefix = "Escalated to " + strings.ToUpper(item.Severity)
 	}
 
 	_, err := s.notifications.Create(
@@ -192,14 +236,10 @@ func (s *service) createNotification(
 		notification.NewNotification{
 			UserID:  vehicleItem.OwnerID,
 			AlertID: item.ID,
-			Title: fmt.Sprintf(
-				"%s alert: %s",
-				strings.ToUpper(item.Severity),
-				item.Type,
-			),
+			Title:   title,
 			Message: fmt.Sprintf(
 				"%s for %s: %s",
-				strings.ToUpper(item.Severity),
+				messagePrefix,
 				vehicleContext(vehicleItem),
 				item.Message,
 			),

@@ -21,5 +21,7 @@ type Result struct {
 	Telemetry      telemetry.Record `json:"telemetry"`
 	CreatedAlerts  []alert.Alert    `json:"created_alerts"`
 	ExistingAlerts []alert.Alert    `json:"existing_alerts"`
+	UpdatedAlerts  []alert.Alert    `json:"updated_alerts"`
+	ResolvedAlerts []alert.Alert    `json:"resolved_alerts"`
 	OverallResult  string           `json:"overall_result"`
 }
