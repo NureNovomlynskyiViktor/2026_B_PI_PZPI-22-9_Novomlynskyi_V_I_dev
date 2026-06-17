@@ -27,6 +27,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicleactivation"
 )
 
 type statusRecorder struct {
@@ -49,6 +50,7 @@ func NewRouter(
 	alertEvaluationHandler *alertevaluation.Handler,
 	telemetryIngestionHandler *telemetryingestion.Handler,
 	authHandler *auth.Handler,
+	vehicleActivationHandler *vehicleactivation.Handler,
 	ownerVehicleHandler *ownervehicle.Handler,
 	ownerDeviceHandler *ownerdevice.Handler,
 	ownerTelemetryHandler *ownertelemetry.Handler,
@@ -77,6 +79,7 @@ func NewRouter(
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
 		authHandler,
+		vehicleActivationHandler,
 		ownerVehicleHandler,
 		ownerDeviceHandler,
 		ownerTelemetryHandler,

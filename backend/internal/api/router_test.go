@@ -34,6 +34,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/threshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicleactivation"
 )
 
 const testID = "11111111-1111-1111-1111-111111111111"
@@ -365,6 +366,28 @@ func (telemetryIngestionService) Ingest(
 	}, nil
 }
 
+type vehicleActivationService struct{}
+
+func (vehicleActivationService) Create(
+	context.Context,
+	auth.User,
+	vehicleactivation.AdminCreateRequest,
+) (vehicleactivation.AdminCreateResponse, error) {
+	return vehicleactivation.AdminCreateResponse{
+		Vehicle:        vehicle.Vehicle{ID: testID},
+		Device:         device.Device{ID: testID, VehicleID: testID},
+		ActivationCode: "AX7K-29QP",
+	}, nil
+}
+
+func (vehicleActivationService) Claim(
+	context.Context,
+	auth.User,
+	vehicleactivation.ClaimRequest,
+) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{ID: testID, OwnerID: testID}, nil
+}
+
 type authService struct{}
 
 func (authService) Register(context.Context, auth.RegisterRequest) (auth.AuthResponse, error) {
@@ -407,6 +430,10 @@ func TestRegisterRoutes(t *testing.T) {
 		logger,
 	)
 	authHandler := auth.NewHandler(authService{}, logger)
+	vehicleActivationHandler := vehicleactivation.NewHandler(
+		vehicleActivationService{},
+		logger,
+	)
 	ownerVehicleHandler := ownervehicle.NewHandler(
 		vehicleService{},
 		statusService{},
@@ -477,6 +504,7 @@ func TestRegisterRoutes(t *testing.T) {
 		alertEvaluationHandler,
 		telemetryIngestionHandler,
 		authHandler,
+		vehicleActivationHandler,
 		ownerVehicleHandler,
 		ownerDeviceHandler,
 		ownerTelemetryHandler,
@@ -525,6 +553,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/auth/me",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/me/vehicle-activations/claim",
 		},
 		{
 			method: http.MethodGet,
@@ -623,6 +655,10 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/admin/vehicles",
 		},
 		{
+			method: http.MethodPost,
+			path:   "/api/v1/admin/vehicle-activations",
+		},
+		{
 			method: http.MethodGet,
 			path:   "/api/v1/admin/specialists",
 		},
@@ -678,6 +714,11 @@ func TestRegisterRoutes(t *testing.T) {
 					"password":"StrongPassword123!"
 				}`)
 			}
+			if route.path == "/api/v1/me/vehicle-activations/claim" {
+				body = strings.NewReader(`{
+					"activation_code":"AX7K-29QP"
+				}`)
+			}
 			if route.method == http.MethodPost && route.path == "/api/v1/me/vehicles" {
 				body = strings.NewReader(`{
 					"vin":"TESTVIN0000000001",
@@ -716,6 +757,17 @@ func TestRegisterRoutes(t *testing.T) {
 				strings.HasSuffix(route.path, "/specialists") {
 				body = strings.NewReader(`{
 					"specialist_id":"11111111-1111-1111-1111-111111111111"
+				}`)
+			}
+			if route.method == http.MethodPost && route.path == "/api/v1/admin/vehicle-activations" {
+				body = strings.NewReader(`{
+					"vin":"AUTONEXISDEMO0002",
+					"brand":"Toyota",
+					"model":"Corolla",
+					"year":2022,
+					"license_plate":"AX-0002",
+					"device_uid":"esp32-demo-002",
+					"device_name":"Owner ESP32"
 				}`)
 			}
 			if route.method == http.MethodPut &&
@@ -769,6 +821,9 @@ func TestRegisterRoutes(t *testing.T) {
 			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/admin/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost && route.path == "/api/v1/admin/vehicle-activations" {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodDelete {

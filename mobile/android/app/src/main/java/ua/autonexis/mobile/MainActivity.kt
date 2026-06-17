@@ -246,6 +246,9 @@ class MainActivity : Activity() {
         content.addView(button("Refresh").apply {
             setOnClickListener { sessionStore.token?.let(::loadOwnerDashboard) }
         })
+        content.addView(button("Connect vehicle").apply {
+            setOnClickListener { showConnectVehicleScreen() }
+        })
         content.addView(button(notificationButtonLabel()).apply {
             setOnClickListener { showNotifications() }
         })
@@ -257,7 +260,7 @@ class MainActivity : Activity() {
         })
 
         if (ownerVehicles.isEmpty()) {
-            content.addView(info("No vehicles found for this owner account yet. Create one through the web demo or backend API."))
+            content.addView(info("No vehicles connected yet. Use Connect vehicle and enter the activation code from an administrator."))
         } else {
             ownerVehicles.forEach { vehicle ->
                 content.addView(card {
@@ -270,6 +273,56 @@ class MainActivity : Activity() {
                     })
                 })
             }
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun showConnectVehicleScreen(message: String? = null) {
+        val content = verticalLayout()
+        content.addView(title("Connect Vehicle"))
+        content.addView(subtitle("Enter your one-time activation code"))
+
+        val codeInput = input("Activation code", "")
+        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
+        val connectButton = button("Connect")
+
+        content.addView(label("Activation code"))
+        content.addView(codeInput)
+        content.addView(connectButton)
+        content.addView(button("Back to vehicles").apply {
+            setOnClickListener {
+                currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+            }
+        })
+        content.addView(statusView)
+
+        connectButton.setOnClickListener {
+            val activationCode = codeInput.text.toString().trim()
+            if (!isValidActivationCode(activationCode)) {
+                statusView.text = "Enter an activation code like AX7K-29QP."
+                statusView.setTextColor(Color.rgb(180, 35, 24))
+                return@setOnClickListener
+            }
+
+            val token = sessionStore.token ?: return@setOnClickListener showLoginScreen()
+            connectButton.isEnabled = false
+            statusView.text = "Connecting vehicle..."
+            statusView.setTextColor(Color.rgb(80, 80, 80))
+
+            runAsync(
+                task = {
+                    apiClient.claimVehicleActivation(token, activationCode)
+                },
+                onSuccess = {
+                    loadOwnerDashboard(token)
+                },
+                onError = { error ->
+                    connectButton.isEnabled = true
+                    statusView.text = error.userMessage()
+                    statusView.setTextColor(Color.rgb(180, 35, 24))
+                },
+            )
         }
 
         setContentView(scroll(content))
@@ -632,6 +685,7 @@ class MainActivity : Activity() {
         val normalizedStatus = when (status.lowercase()) {
             "critical" -> "CRITICAL"
             "warning" -> "WARNING"
+            "unknown" -> "UNKNOWN"
             else -> "NORMAL"
         }
 
@@ -652,6 +706,11 @@ class MainActivity : Activity() {
                 textSize = 24f
                 setTextColor(Color.WHITE)
             })
+            if (normalizedStatus == "UNKNOWN") {
+                addView(text("Waiting for the first telemetry reading", small = true).apply {
+                    setTextColor(Color.WHITE)
+                })
+            }
         }
     }
 
@@ -659,6 +718,7 @@ class MainActivity : Activity() {
         return when (status) {
             "CRITICAL" -> Color.rgb(180, 35, 24)
             "WARNING" -> Color.rgb(181, 118, 20)
+            "UNKNOWN" -> Color.rgb(92, 104, 120)
             else -> Color.rgb(34, 139, 92)
         }
     }
@@ -714,6 +774,11 @@ class MainActivity : Activity() {
             value.any { it.isLowerCase() } &&
             value.any { it.isDigit() } &&
             value.any { !it.isLetterOrDigit() && !it.isWhitespace() }
+    }
+
+    private fun isValidActivationCode(value: String): Boolean {
+        val normalized = value.trim().uppercase().replace(" ", "")
+        return Regex("^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$").matches(normalized)
     }
 
     private fun LinearLayout.addTelemetryMetrics(telemetry: TelemetryRecord) {

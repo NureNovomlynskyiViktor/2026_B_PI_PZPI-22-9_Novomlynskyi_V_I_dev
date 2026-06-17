@@ -223,6 +223,7 @@ type scanner interface {
 func scanVehicle(row scanner) (Vehicle, error) {
 	var (
 		item         Vehicle
+		ownerID      sql.NullString
 		vin          sql.NullString
 		year         sql.NullInt16
 		licensePlate sql.NullString
@@ -230,7 +231,7 @@ func scanVehicle(row scanner) (Vehicle, error) {
 
 	if err := row.Scan(
 		&item.ID,
-		&item.OwnerID,
+		&ownerID,
 		&vin,
 		&item.Brand,
 		&item.Model,
@@ -242,6 +243,9 @@ func scanVehicle(row scanner) (Vehicle, error) {
 		return Vehicle{}, err
 	}
 
+	if ownerID.Valid {
+		item.OwnerID = ownerID.String
+	}
 	if vin.Valid {
 		item.VIN = &vin.String
 	}

@@ -49,7 +49,30 @@ func (s alertService) ListActiveByVehicle(context.Context, string) ([]alert.Aler
 	return s.items, s.err
 }
 
-func TestServiceOverallStatus(t *testing.T) {
+func TestServiceVehicleWithoutTelemetryReturnsUnknown(t *testing.T) {
+	service := NewService(
+		vehicleService{item: vehicle.Vehicle{ID: testVehicleID}},
+		deviceService{err: device.ErrNotFound},
+		telemetryService{err: telemetry.ErrNotFound},
+		alertService{items: []alert.Alert{}},
+	)
+
+	result, err := service.GetByVehicleID(context.Background(), testVehicleID)
+	if err != nil {
+		t.Fatalf("GetByVehicleID() returned an error: %v", err)
+	}
+	if result.OverallStatus != "unknown" {
+		t.Fatalf("expected overall status unknown, got %s", result.OverallStatus)
+	}
+	if result.LatestTelemetry != nil {
+		t.Fatal("expected missing telemetry to be represented as nil")
+	}
+	if len(result.ActiveAlerts) != 0 {
+		t.Fatalf("expected no active alerts, got %#v", result.ActiveAlerts)
+	}
+}
+
+func TestServiceOverallStatusWithTelemetry(t *testing.T) {
 	tests := []struct {
 		name       string
 		alerts     []alert.Alert
@@ -76,7 +99,7 @@ func TestServiceOverallStatus(t *testing.T) {
 			service := NewService(
 				vehicleService{item: vehicle.Vehicle{ID: testVehicleID}},
 				deviceService{err: device.ErrNotFound},
-				telemetryService{err: telemetry.ErrNotFound},
+				telemetryService{item: telemetry.Record{ID: 1, VehicleID: testVehicleID}},
 				alertService{items: tt.alerts},
 			)
 
@@ -94,8 +117,8 @@ func TestServiceOverallStatus(t *testing.T) {
 			if result.Device != nil {
 				t.Fatal("expected missing device to be represented as nil")
 			}
-			if result.LatestTelemetry != nil {
-				t.Fatal("expected missing telemetry to be represented as nil")
+			if result.LatestTelemetry == nil {
+				t.Fatal("expected latest telemetry to be present")
 			}
 		})
 	}

@@ -98,7 +98,11 @@ func (s *service) GetByVehicleID(
 		return VehicleStatus{}, err
 	}
 	result.ActiveAlerts = activeAlerts
-	result.OverallStatus = calculateOverallStatus(activeAlerts)
+	if result.LatestTelemetry == nil && len(activeAlerts) == 0 {
+		result.OverallStatus = "unknown"
+	} else {
+		result.OverallStatus = calculateOverallStatus(activeAlerts)
+	}
 
 	return result, nil
 }

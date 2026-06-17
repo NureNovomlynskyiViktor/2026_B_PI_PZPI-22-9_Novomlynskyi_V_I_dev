@@ -46,7 +46,9 @@ export function StatusPanel({ status, isLoading }: Props) {
 
 function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
   if (!telemetry) {
-    return <p className="empty-state">No telemetry records for this vehicle yet.</p>;
+    return (
+      <p className="empty-state">Waiting for the first telemetry reading.</p>
+    );
   }
 
   const items = [

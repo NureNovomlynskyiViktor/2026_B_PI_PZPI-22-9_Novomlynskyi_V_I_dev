@@ -4,6 +4,7 @@ import type {
   CreateDeviceRequest,
   CreateMaintenanceRecordRequest,
   CreateVehicleRequest,
+  CreateVehicleActivationRequest,
   Device,
   LoginRequest,
   MaintenanceRecord,
@@ -17,6 +18,7 @@ import type {
   ThresholdRule,
   User,
   Vehicle,
+  VehicleActivationResponse,
   VehicleStatus,
 } from './types';
 
@@ -253,6 +255,20 @@ export const api = {
 
   listAdminVehicles(token: string): Promise<Vehicle[]> {
     return apiRequest<Vehicle[]>('/api/v1/admin/vehicles', {}, token);
+  },
+
+  createVehicleActivation(
+    token: string,
+    request: CreateVehicleActivationRequest,
+  ): Promise<VehicleActivationResponse> {
+    return apiRequest<VehicleActivationResponse>(
+      '/api/v1/admin/vehicle-activations',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
   },
 
   listAdminSpecialists(token: string): Promise<User[]> {

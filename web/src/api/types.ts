@@ -122,7 +122,7 @@ export type VehicleStatus = {
   device: Device | null;
   latest_telemetry: TelemetryRecord | null;
   active_alerts: Alert[];
-  overall_status: 'normal' | 'warning' | 'critical' | string;
+  overall_status: 'unknown' | 'normal' | 'warning' | 'critical' | string;
 };
 
 export type RegisterRequest = {
@@ -143,6 +143,18 @@ export type CreateVehicleRequest = {
   model: string;
   year: number;
   license_plate: string;
+};
+
+export type CreateVehicleActivationRequest = CreateVehicleRequest & {
+  device_uid: string;
+  device_name: string;
+};
+
+export type VehicleActivationResponse = {
+  activation_code: string;
+  expires_at: string;
+  vehicle: Vehicle;
+  device: Device;
 };
 
 export type CreateDeviceRequest = {

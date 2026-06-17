@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import type {
   SpecialistAssignment,
@@ -6,6 +6,7 @@ import type {
   SpecialistRecommendation,
   User,
   Vehicle,
+  VehicleActivationResponse,
 } from '../api/types';
 
 type Props = {
@@ -22,6 +23,26 @@ const supportedCompetencies = [
   { code: 'general_maintenance', name: 'General maintenance' },
   { code: 'iot_device_setup', name: 'IoT device setup' },
 ];
+
+type ActivationFormState = {
+  vin: string;
+  brand: string;
+  model: string;
+  year: string;
+  license_plate: string;
+  device_uid: string;
+  device_name: string;
+};
+
+const emptyActivationForm: ActivationFormState = {
+  vin: '',
+  brand: '',
+  model: '',
+  year: '',
+  license_plate: '',
+  device_uid: '',
+  device_name: '',
+};
 
 export function AdminDashboard({ token, user, onLogout }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -43,6 +64,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   const [isLoadingCompetencies, setIsLoadingCompetencies] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [isCreatingActivation, setIsCreatingActivation] = useState(false);
   const [assigningRecommendationID, setAssigningRecommendationID] = useState<
     string | null
   >(null);
@@ -50,6 +72,10 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [removingSpecialistID, setRemovingSpecialistID] = useState<string | null>(
     null,
   );
+  const [activationForm, setActivationForm] =
+    useState<ActivationFormState>(emptyActivationForm);
+  const [activationResult, setActivationResult] =
+    useState<VehicleActivationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -303,6 +329,55 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     }
   }
 
+  function handleActivationFieldChange(
+    field: keyof ActivationFormState,
+    value: string,
+  ) {
+    setActivationForm((current) => ({ ...current, [field]: value }));
+    setMessage(null);
+  }
+
+  async function handleCreateActivation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isCreatingActivation) {
+      return;
+    }
+
+    const year = Number(activationForm.year);
+    if (!Number.isInteger(year)) {
+      setError('Vehicle year must be a whole number.');
+      return;
+    }
+
+    setIsCreatingActivation(true);
+    setError(null);
+    setMessage(null);
+    setActivationResult(null);
+
+    try {
+      const result = await api.createVehicleActivation(token, {
+        vin: activationForm.vin,
+        brand: activationForm.brand,
+        model: activationForm.model,
+        year,
+        license_plate: activationForm.license_plate,
+        device_uid: activationForm.device_uid,
+        device_name: activationForm.device_name,
+      });
+      setActivationResult(result);
+      setActivationForm(emptyActivationForm);
+
+      const loadedVehicles = await api.listAdminVehicles(token);
+      setVehicles(loadedVehicles);
+      setSelectedVehicleID(result.vehicle.id);
+      setMessage('Vehicle registered. Share the activation code with the owner.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to register vehicle');
+    } finally {
+      setIsCreatingActivation(false);
+    }
+  }
+
   function handleToggleCompetency(code: string) {
     setSelectedCompetencyCodes((current) =>
       current.includes(code)
@@ -460,6 +535,138 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
             <strong>{competencies.length}</strong>
           </div>
         </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <h2>Register vehicle</h2>
+            <p className="muted">
+              Create an unclaimed vehicle, inactive device, default thresholds, and
+              one activation code for the owner.
+            </p>
+          </div>
+        </div>
+
+        <form className="form-grid" onSubmit={(event) => void handleCreateActivation(event)}>
+          <div className="two-column">
+            <label>
+              VIN
+              <input
+                required
+                disabled={isCreatingActivation}
+                value={activationForm.vin}
+                onChange={(event) =>
+                  handleActivationFieldChange('vin', event.target.value)
+                }
+              />
+            </label>
+            <label>
+              License plate
+              <input
+                required
+                disabled={isCreatingActivation}
+                value={activationForm.license_plate}
+                onChange={(event) =>
+                  handleActivationFieldChange('license_plate', event.target.value)
+                }
+              />
+            </label>
+          </div>
+
+          <div className="two-column">
+            <label>
+              Brand
+              <input
+                required
+                disabled={isCreatingActivation}
+                value={activationForm.brand}
+                onChange={(event) =>
+                  handleActivationFieldChange('brand', event.target.value)
+                }
+              />
+            </label>
+            <label>
+              Model
+              <input
+                required
+                disabled={isCreatingActivation}
+                value={activationForm.model}
+                onChange={(event) =>
+                  handleActivationFieldChange('model', event.target.value)
+                }
+              />
+            </label>
+          </div>
+
+          <div className="two-column">
+            <label>
+              Year
+              <input
+                required
+                disabled={isCreatingActivation}
+                min="1900"
+                max="2100"
+                type="number"
+                value={activationForm.year}
+                onChange={(event) =>
+                  handleActivationFieldChange('year', event.target.value)
+                }
+              />
+            </label>
+            <label>
+              Device UID
+              <input
+                required
+                disabled={isCreatingActivation}
+                value={activationForm.device_uid}
+                onChange={(event) =>
+                  handleActivationFieldChange('device_uid', event.target.value)
+                }
+              />
+            </label>
+          </div>
+
+          <label>
+            Device name
+            <input
+              required
+              disabled={isCreatingActivation}
+              value={activationForm.device_name}
+              onChange={(event) =>
+                handleActivationFieldChange('device_name', event.target.value)
+              }
+            />
+          </label>
+
+          <button
+            className="primary-button"
+            disabled={isCreatingActivation}
+            type="submit"
+          >
+            {isCreatingActivation ? 'Registering...' : 'Register vehicle'}
+          </button>
+        </form>
+
+        {activationResult && (
+          <div className="info-box activation-result">
+            <span className="badge">Displayed once</span>
+            <h3>Activation code</h3>
+            <p className="activation-code">{activationResult.activation_code}</p>
+            <p>
+              Share this code with the owner. It expires on{' '}
+              <strong>
+                {new Date(activationResult.expires_at).toLocaleString()}
+              </strong>
+              .
+            </p>
+            <p>
+              Vehicle: {activationResult.vehicle.brand}{' '}
+              {activationResult.vehicle.model} · Device:{' '}
+              {activationResult.device.device_uid}
+            </p>
+          </div>
+        )}
       </section>
 
       <div className="dashboard-grid">

@@ -247,6 +247,19 @@ textarea:disabled {
   margin: 0;
 }
 
+.activation-result {
+  margin-bottom: 0;
+  margin-top: 16px;
+}
+
+.activation-code {
+  color: #172033;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin: 8px 0;
+}
+
 .error-box.inline {
   margin: 0;
 }
@@ -301,6 +314,11 @@ textarea:disabled {
 .status-pill.normal {
   background: #dcfce7;
   color: #166534;
+}
+
+.status-pill.unknown {
+  background: #e2e8f0;
+  color: #475569;
 }
 
 .status-pill.warning {

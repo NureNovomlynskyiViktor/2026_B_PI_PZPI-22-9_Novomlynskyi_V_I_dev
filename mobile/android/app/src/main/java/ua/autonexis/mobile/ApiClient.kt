@@ -41,6 +41,14 @@ class ApiClient(var baseUrl: String) {
         return parseVehicleArray(JSONArray(request("GET", "/api/v1/me/vehicles", token)))
     }
 
+    fun claimVehicleActivation(token: String, activationCode: String): Vehicle {
+        val body = JSONObject()
+            .put("activation_code", activationCode)
+
+        val payload = request("POST", "/api/v1/me/vehicle-activations/claim", token, body.toString())
+        return parseVehicle(JSONObject(payload))
+    }
+
     fun getVehicleStatus(token: String, vehicleId: String): VehicleStatus {
         val json = JSONObject(request("GET", "/api/v1/me/vehicles/$vehicleId/status", token))
         val telemetryJson = json.optJSONObject("latest_telemetry")
@@ -51,7 +59,7 @@ class ApiClient(var baseUrl: String) {
             device = deviceJson?.let(::parseDevice),
             latestTelemetry = telemetryJson?.let(::parseTelemetry),
             activeAlerts = parseAlertArray(json.optJSONArray("active_alerts") ?: JSONArray()),
-            overallStatus = json.optString("overall_status", "normal"),
+            overallStatus = json.optString("overall_status", "unknown"),
         )
     }
 
