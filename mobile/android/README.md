@@ -74,13 +74,26 @@ http://10.0.2.2:8080
 
 Use `10.0.2.2` because Android Emulator maps that address to the host machine running the Go backend.
 
-For a physical Android device, use your computer's local network IP address, for example:
+For a USB-connected physical phone with adb reverse enabled:
 
 ```text
-http://192.168.1.20:8080
+http://127.0.0.1:8080
 ```
 
-The backend and the phone must be reachable on the same local network.
+Set up adb reverse from PowerShell:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb reverse tcp:8080 tcp:8080
+```
+
+The default API URL is generated into `BuildConfig.API_BASE_URL`. To override it locally, create or edit `mobile/android/local.properties`:
+
+```properties
+autonexis.apiBaseUrl=http://127.0.0.1:8080
+```
+
+Do not commit `local.properties`. The app still preserves any URL saved from the login screen in `SharedPreferences`.
 
 ## Run Backend Locally
 

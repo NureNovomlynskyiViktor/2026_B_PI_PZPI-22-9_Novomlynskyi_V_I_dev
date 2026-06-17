@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         content.addView(loginButton)
         content.addView(createAccountButton)
         content.addView(statusView)
-        content.addView(info("Use http://10.0.2.2:8080 in the Android Emulator. Use your computer LAN IP for a physical device."))
+        content.addView(info("Emulator: http://10.0.2.2:8080. USB phone with adb reverse tcp:8080 tcp:8080: http://127.0.0.1:8080."))
 
         loginButton.setOnClickListener {
             val baseUrl = baseUrlInput.text.toString().trim()
