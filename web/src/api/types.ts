@@ -7,6 +7,17 @@ export type User = {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  deactivated_at?: string | null;
+};
+
+export type AdminUserFilters = {
+  role?: 'vehicle_owner' | 'technical_specialist' | 'administrator';
+  is_active?: boolean;
+  search?: string;
+};
+
+export type DeactivateUserRequest = {
+  reason?: string;
 };
 
 export type SpecialistAssignment = {

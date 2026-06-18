@@ -35,6 +35,19 @@ const serviceRequestStatuses = [
   { value: 'cancelled', label: 'Cancelled' },
 ];
 
+const adminUserRoleFilters = [
+  { value: '', label: 'All roles' },
+  { value: 'vehicle_owner', label: 'Vehicle owner' },
+  { value: 'technical_specialist', label: 'Technical specialist' },
+  { value: 'administrator', label: 'Administrator' },
+];
+
+const adminUserStatusFilters = [
+  { value: '', label: 'All statuses' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+
 type ActivationFormState = {
   vin: string;
   brand: string;
@@ -55,6 +68,23 @@ const emptyActivationForm: ActivationFormState = {
   device_name: '',
 };
 
+type AdminUserFilterState = {
+  search: string;
+  role: string;
+  status: string;
+};
+
+type PendingUserAction = {
+  user: User;
+  action: 'deactivate' | 'reactivate';
+};
+
+const emptyAdminUserFilters: AdminUserFilterState = {
+  search: '',
+  role: '',
+  status: '',
+};
+
 export function AdminDashboard({ token, user, onLogout }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
@@ -64,9 +94,13 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   );
   const [competencies, setCompetencies] = useState<SpecialistCompetency[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [adminUsers, setAdminUsers] = useState<User[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [selectedSpecialistID, setSelectedSpecialistID] = useState('');
   const [serviceRequestStatusFilter, setServiceRequestStatusFilter] = useState('');
+  const [adminUserFilters, setAdminUserFilters] = useState<AdminUserFilterState>(
+    emptyAdminUserFilters,
+  );
   const [serviceRequestSpecialistSelections, setServiceRequestSpecialistSelections] =
     useState<Record<string, string>>({});
   const [selectedCompetencySpecialistID, setSelectedCompetencySpecialistID] =
@@ -79,10 +113,15 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   const [isLoadingCompetencies, setIsLoadingCompetencies] = useState(false);
   const [isLoadingServiceRequests, setIsLoadingServiceRequests] = useState(false);
+  const [isLoadingAdminUsers, setIsLoadingAdminUsers] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
   const [actingServiceRequestID, setActingServiceRequestID] = useState<string | null>(
     null,
   );
+  const [actingUserID, setActingUserID] = useState<string | null>(null);
+  const [pendingUserAction, setPendingUserAction] =
+    useState<PendingUserAction | null>(null);
+  const [deactivationReason, setDeactivationReason] = useState('');
   const [isCreatingActivation, setIsCreatingActivation] = useState(false);
   const [assigningRecommendationID, setAssigningRecommendationID] = useState<
     string | null
@@ -132,6 +171,81 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     () => new Map(specialists.map((specialist) => [specialist.id, specialist])),
     [specialists],
   );
+
+  function adminUserFilterRequest(filters = adminUserFilters) {
+    return {
+      role: filters.role
+        ? (filters.role as 'vehicle_owner' | 'technical_specialist' | 'administrator')
+        : undefined,
+      is_active:
+        filters.status === 'active'
+          ? true
+          : filters.status === 'inactive'
+            ? false
+            : undefined,
+      search: filters.search.trim() || undefined,
+    };
+  }
+
+  async function refreshAdminUsers(filters = adminUserFilters) {
+    const loadedUsers = await api.listAdminUsers(token, adminUserFilterRequest(filters));
+    setAdminUsers(loadedUsers);
+  }
+
+  async function refreshSpecialistDerivedData(loadedSpecialists?: User[]) {
+    const nextSpecialists = loadedSpecialists ?? (await api.listAdminSpecialists(token));
+    const activeSpecialistIDs = new Set(
+      nextSpecialists.map((specialist) => specialist.id),
+    );
+    const nextCompetencySpecialistID =
+      selectedCompetencySpecialistID &&
+      activeSpecialistIDs.has(selectedCompetencySpecialistID)
+        ? selectedCompetencySpecialistID
+        : nextSpecialists[0]?.id ?? null;
+
+    setSpecialists(nextSpecialists);
+    setSelectedSpecialistID((current) =>
+      current && activeSpecialistIDs.has(current) ? current : '',
+    );
+    setSelectedCompetencySpecialistID(nextCompetencySpecialistID);
+    setServiceRequestSpecialistSelections((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([, specialistID]) =>
+          activeSpecialistIDs.has(specialistID),
+        ),
+      ),
+    );
+
+    if (nextCompetencySpecialistID) {
+      const loadedCompetencies = await api.listAdminSpecialistCompetencies(
+        token,
+        nextCompetencySpecialistID,
+      );
+      setCompetencies(loadedCompetencies);
+      setSelectedCompetencyCodes(
+        loadedCompetencies.map((competency) => competency.code),
+      );
+    } else {
+      setCompetencies([]);
+      setSelectedCompetencyCodes([]);
+    }
+
+    if (selectedVehicleID) {
+      const [loadedAssignments, loadedRecommendations] = await Promise.all([
+        api.listAdminVehicleSpecialists(token, selectedVehicleID),
+        api.listAdminRecommendedSpecialists(token, selectedVehicleID),
+      ]);
+      setAssignments(loadedAssignments);
+      setRecommendations(loadedRecommendations);
+    } else {
+      setAssignments([]);
+      setRecommendations([]);
+    }
+  }
+
+  async function refreshActiveSpecialists() {
+    await refreshSpecialistDerivedData();
+  }
 
   useEffect(() => {
     let isCurrent = true;
@@ -185,6 +299,34 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       isCurrent = false;
     };
   }, [token]);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setIsLoadingAdminUsers(true);
+    setError(null);
+
+    api
+      .listAdminUsers(token, adminUserFilterRequest())
+      .then((loadedUsers) => {
+        if (isCurrent) {
+          setAdminUsers(loadedUsers);
+        }
+      })
+      .catch((err) => {
+        if (isCurrent) {
+          setError(err instanceof Error ? err.message : 'Failed to load users');
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsLoadingAdminUsers(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [adminUserFilters.role, adminUserFilters.search, adminUserFilters.status, token]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -399,30 +541,13 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
         api.listAdminSpecialists(token),
       ]);
       setVehicles(loadedVehicles);
-      setSpecialists(loadedSpecialists);
-      if (selectedCompetencySpecialistID) {
-        const loadedCompetencies = await api.listAdminSpecialistCompetencies(
-          token,
-          selectedCompetencySpecialistID,
-        );
-        setCompetencies(loadedCompetencies);
-        setSelectedCompetencyCodes(
-          loadedCompetencies.map((competency) => competency.code),
-        );
-      }
-      if (selectedVehicleID) {
-        const [loadedAssignments, loadedRecommendations] = await Promise.all([
-          api.listAdminVehicleSpecialists(token, selectedVehicleID),
-          api.listAdminRecommendedSpecialists(token, selectedVehicleID),
-        ]);
-        setAssignments(loadedAssignments);
-        setRecommendations(loadedRecommendations);
-      }
+      await refreshSpecialistDerivedData(loadedSpecialists);
       const loadedRequests = await api.listAdminServiceRequests(
         token,
         serviceRequestStatusFilter || undefined,
       );
       setServiceRequests(loadedRequests);
+      await refreshAdminUsers();
       setMessage('Admin data refreshed.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to refresh admin data');
@@ -437,6 +562,20 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       serviceRequestStatusFilter || undefined,
     );
     setServiceRequests(loadedRequests);
+  }
+
+  async function handleRefreshAdminUsers() {
+    setIsLoadingAdminUsers(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await refreshAdminUsers();
+      setMessage('User list refreshed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to refresh users');
+    } finally {
+      setIsLoadingAdminUsers(false);
+    }
   }
 
   function vehicleLabel(vehicleID: string) {
@@ -455,6 +594,104 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
 
     const specialist = specialistsByID.get(specialistID);
     return specialist?.full_name || specialist?.email || specialistID;
+  }
+
+  function userRoleLabel(role: string) {
+    switch (role) {
+      case 'vehicle_owner':
+        return 'Vehicle owner';
+      case 'technical_specialist':
+        return 'Technical specialist';
+      case 'administrator':
+        return 'Administrator';
+      default:
+        return role;
+    }
+  }
+
+  function formatTimestamp(value?: string | null) {
+    return value ? new Date(value).toLocaleString() : 'Not set';
+  }
+
+  function userLifecycleErrorMessage(err: unknown, action: PendingUserAction['action']) {
+    const fallback =
+      action === 'deactivate'
+        ? 'Failed to deactivate user'
+        : 'Failed to reactivate user';
+    const message = err instanceof Error ? err.message : fallback;
+    const normalized = message.toLowerCase();
+
+    if (
+      normalized.includes('own account') ||
+      normalized.includes('self-deactivation') ||
+      normalized.includes('deactivate yourself')
+    ) {
+      return 'You cannot deactivate your own administrator account.';
+    }
+
+    if (message === 'user cannot be deactivated') {
+      return 'This account cannot be deactivated. A technical specialist may still have assigned or in-progress work, or the account is protected by administrator safety rules.';
+    }
+
+    return message;
+  }
+
+  function updateAdminUserFilter(
+    field: keyof AdminUserFilterState,
+    value: string,
+  ) {
+    setAdminUserFilters((current) => ({ ...current, [field]: value }));
+    setMessage(null);
+  }
+
+  function clearAdminUserFilters() {
+    setAdminUserFilters(emptyAdminUserFilters);
+    setMessage(null);
+  }
+
+  function openUserAction(targetUser: User, action: PendingUserAction['action']) {
+    setPendingUserAction({ user: targetUser, action });
+    setDeactivationReason('');
+    setError(null);
+    setMessage(null);
+  }
+
+  function closeUserAction() {
+    setPendingUserAction(null);
+    setDeactivationReason('');
+  }
+
+  async function handleConfirmUserAction() {
+    if (!pendingUserAction || actingUserID) {
+      return;
+    }
+
+    const { user: targetUser, action } = pendingUserAction;
+    setActingUserID(targetUser.id);
+    setError(null);
+    setMessage(null);
+
+    try {
+      if (action === 'deactivate') {
+        await api.deactivateAdminUser(token, targetUser.id, {
+          reason: deactivationReason.trim() || undefined,
+        });
+      } else {
+        await api.reactivateAdminUser(token, targetUser.id);
+      }
+
+      await Promise.all([refreshAdminUsers(), refreshActiveSpecialists()]);
+      closeUserAction();
+      setMessage(
+        action === 'deactivate'
+          ? 'User account deactivated.'
+          : 'User account reactivated.',
+      );
+    } catch (err) {
+      setError(userLifecycleErrorMessage(err, action));
+    } finally {
+      setActingUserID(null);
+    }
   }
 
   async function handleAssignServiceRequest(request: ServiceRequest) {
@@ -725,6 +962,233 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
             <strong>{competencies.length}</strong>
           </div>
         </div>
+      </section>
+
+      <section className="panel user-management-panel">
+        <div className="panel-header">
+          <div>
+            <h2>User management</h2>
+            <p className="muted">
+              Review active and inactive accounts. User records stay intact for
+              auditability and historical service data.
+            </p>
+          </div>
+          <button
+            className="secondary-button"
+            disabled={isLoadingAdminUsers}
+            type="button"
+            onClick={() => void handleRefreshAdminUsers()}
+          >
+            {isLoadingAdminUsers ? 'Refreshing...' : 'Refresh users'}
+          </button>
+        </div>
+
+        <div className="filter-grid" role="search" aria-label="User filters">
+          <label>
+            Search
+            <input
+              aria-label="Search users by name or email"
+              placeholder="Name or email"
+              value={adminUserFilters.search}
+              onChange={(event) =>
+                updateAdminUserFilter('search', event.target.value)
+              }
+            />
+          </label>
+          <label>
+            Role
+            <select
+              aria-label="Filter users by role"
+              value={adminUserFilters.role}
+              onChange={(event) =>
+                updateAdminUserFilter('role', event.target.value)
+              }
+            >
+              {adminUserRoleFilters.map((role) => (
+                <option key={role.value} value={role.value}>
+                  {role.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Status
+            <select
+              aria-label="Filter users by active status"
+              value={adminUserFilters.status}
+              onChange={(event) =>
+                updateAdminUserFilter('status', event.target.value)
+              }
+            >
+              {adminUserStatusFilters.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={clearAdminUserFilters}
+          >
+            Clear filters
+          </button>
+        </div>
+
+        {pendingUserAction && (
+          <div className="inline-confirmation" role="dialog" aria-live="polite">
+            <div>
+              <span className="badge">
+                {pendingUserAction.action === 'deactivate'
+                  ? 'Confirm deactivate'
+                  : 'Confirm reactivate'}
+              </span>
+              <h3>
+                {pendingUserAction.user.full_name || pendingUserAction.user.email}
+              </h3>
+              <p className="muted">{pendingUserAction.user.email}</p>
+              {pendingUserAction.action === 'deactivate' ? (
+                <label>
+                  Optional reason
+                  <textarea
+                    rows={3}
+                    value={deactivationReason}
+                    onChange={(event) =>
+                      setDeactivationReason(event.target.value)
+                    }
+                    placeholder="Administrative decision"
+                  />
+                </label>
+              ) : (
+                <p>
+                  Reactivating this account restores normal login and dashboard
+                  access for the user.
+                </p>
+              )}
+            </div>
+            <div className="confirmation-actions">
+              <button
+                className={
+                  pendingUserAction.action === 'deactivate'
+                    ? 'danger-button'
+                    : 'primary-button'
+                }
+                disabled={actingUserID === pendingUserAction.user.id}
+                type="button"
+                onClick={() => void handleConfirmUserAction()}
+              >
+                {actingUserID === pendingUserAction.user.id
+                  ? 'Saving...'
+                  : pendingUserAction.action === 'deactivate'
+                    ? 'Deactivate account'
+                    : 'Reactivate account'}
+              </button>
+              <button
+                className="secondary-button"
+                disabled={actingUserID === pendingUserAction.user.id}
+                type="button"
+                onClick={closeUserAction}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isLoadingAdminUsers ? (
+          <p className="info-box">Loading users...</p>
+        ) : adminUsers.length === 0 ? (
+          <div className="empty-state">
+            <p>No users match the selected filters.</p>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void handleRefreshAdminUsers()}
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Deactivated</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {adminUsers.map((adminUser) => {
+                  const isCurrentAdmin = adminUser.id === user.id;
+                  const isActing = actingUserID === adminUser.id;
+
+                  return (
+                    <tr key={adminUser.id}>
+                      <td>
+                        <div className="user-identity">
+                          <strong>{adminUser.full_name || adminUser.email}</strong>
+                          <small>{adminUser.email}</small>
+                          {isCurrentAdmin && <span className="badge">You</span>}
+                        </div>
+                      </td>
+                      <td>{userRoleLabel(adminUser.role)}</td>
+                      <td>
+                        <span
+                          className={`status-pill ${
+                            adminUser.is_active ? 'active' : 'inactive'
+                          }`}
+                        >
+                          {adminUser.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td>{formatTimestamp(adminUser.created_at)}</td>
+                      <td>
+                        {adminUser.deactivated_at
+                          ? formatTimestamp(adminUser.deactivated_at)
+                          : 'Not deactivated'}
+                      </td>
+                      <td>
+                        {adminUser.is_active ? (
+                          <button
+                            className="secondary-button"
+                            disabled={isCurrentAdmin || isActing}
+                            title={
+                              isCurrentAdmin
+                                ? 'You cannot deactivate your own administrator account.'
+                                : undefined
+                            }
+                            type="button"
+                            onClick={() => openUserAction(adminUser, 'deactivate')}
+                          >
+                            {isCurrentAdmin
+                              ? 'Current account'
+                              : isActing
+                                ? 'Saving...'
+                                : 'Deactivate'}
+                          </button>
+                        ) : (
+                          <button
+                            className="primary-button"
+                            disabled={isActing}
+                            type="button"
+                            onClick={() => openUserAction(adminUser, 'reactivate')}
+                          >
+                            {isActing ? 'Saving...' : 'Reactivate'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="panel">
@@ -1371,9 +1835,9 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
           <section className="panel">
             <h2>Planned admin functions</h2>
             <p className="muted">
-              User and role management, recommendation workflows, and specialist
-              threshold editing are intentionally left for later steps. No threshold
-              editing is available in this dashboard foundation.
+              Role editing, administrator provisioning, anonymization workflows, and
+              specialist threshold editing are intentionally left for later steps.
+              No threshold editing is available in this dashboard foundation.
             </p>
           </section>
         </div>

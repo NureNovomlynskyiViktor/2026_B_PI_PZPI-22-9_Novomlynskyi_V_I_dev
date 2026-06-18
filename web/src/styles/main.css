@@ -174,7 +174,10 @@ textarea:disabled {
 
 .form-grid input,
 .form-grid textarea,
-.select-label select {
+.select-label select,
+.filter-grid input,
+.filter-grid select,
+.inline-confirmation textarea {
   border: 1px solid #cdd8ea;
   border-radius: 12px;
   color: #172033;
@@ -187,12 +190,16 @@ textarea:disabled {
 
 .form-grid input:focus,
 .form-grid textarea:focus,
-.select-label select:focus {
+.select-label select:focus,
+.filter-grid input:focus,
+.filter-grid select:focus,
+.inline-confirmation textarea:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
 }
 
-.form-grid textarea {
+.form-grid textarea,
+.inline-confirmation textarea {
   resize: vertical;
 }
 
@@ -203,7 +210,8 @@ textarea:disabled {
 }
 
 .primary-button,
-.secondary-button {
+.secondary-button,
+.danger-button {
   border: 0;
   border-radius: 12px;
   font-weight: 800;
@@ -218,6 +226,11 @@ textarea:disabled {
 .secondary-button {
   background: #edf2fb;
   color: #1f3b70;
+}
+
+.danger-button {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 .error-box,
@@ -333,6 +346,16 @@ textarea:disabled {
 .status-pill.normal {
   background: #dcfce7;
   color: #166534;
+}
+
+.status-pill.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-pill.inactive {
+  background: #e2e8f0;
+  color: #475569;
 }
 
 .status-pill.unknown {
@@ -536,6 +559,51 @@ textarea:disabled {
   margin-top: 16px;
 }
 
+.filter-grid {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(240px, 2fr) repeat(2, minmax(180px, 1fr)) auto;
+  margin: 18px 0;
+}
+
+.filter-grid label,
+.inline-confirmation label {
+  color: #44516a;
+  display: grid;
+  font-size: 0.92rem;
+  font-weight: 700;
+  gap: 7px;
+}
+
+.inline-confirmation {
+  align-items: flex-start;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 16px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.inline-confirmation h3 {
+  margin: 10px 0 4px;
+}
+
+.confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.user-identity {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
 .checkbox-grid {
   display: grid;
   gap: 10px;
@@ -655,6 +723,8 @@ th {
 @media (max-width: 980px) {
   .dashboard-grid,
   .two-column,
+  .filter-grid,
+  .inline-confirmation,
   .metric-grid,
   .metric-grid.compact,
   .trend-grid,

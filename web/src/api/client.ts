@@ -1,4 +1,5 @@
 import type {
+  AdminUserFilters,
   Alert,
   AuthResponse,
   CreateDeviceRequest,
@@ -6,6 +7,7 @@ import type {
   CompleteServiceRequestRequest,
   CreateVehicleRequest,
   CreateVehicleActivationRequest,
+  DeactivateUserRequest,
   Device,
   LoginRequest,
   MaintenanceRecord,
@@ -69,6 +71,25 @@ async function apiRequest<T>(
   }
 
   return (await response.json()) as T;
+}
+
+function buildAdminUserQuery(filters: AdminUserFilters = {}) {
+  const params = new URLSearchParams();
+
+  if (filters.role) {
+    params.set('role', filters.role);
+  }
+
+  if (filters.is_active !== undefined) {
+    params.set('is_active', String(filters.is_active));
+  }
+
+  if (filters.search?.trim()) {
+    params.set('search', filters.search.trim());
+  }
+
+  const query = params.toString();
+  return query ? `?${query}` : '';
 }
 
 export const api = {
@@ -275,6 +296,46 @@ export const api = {
 
   listAdminSpecialists(token: string): Promise<User[]> {
     return apiRequest<User[]>('/api/v1/admin/specialists', {}, token);
+  },
+
+  listAdminUsers(
+    token: string,
+    filters: AdminUserFilters = {},
+  ): Promise<User[]> {
+    return apiRequest<User[]>(
+      `/api/v1/admin/users${buildAdminUserQuery(filters)}`,
+      {},
+      token,
+    );
+  },
+
+  getAdminUser(token: string, userID: string): Promise<User> {
+    return apiRequest<User>(`/api/v1/admin/users/${userID}`, {}, token);
+  },
+
+  deactivateAdminUser(
+    token: string,
+    userID: string,
+    request: DeactivateUserRequest = {},
+  ): Promise<User> {
+    return apiRequest<User>(
+      `/api/v1/admin/users/${userID}/deactivate`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
+  },
+
+  reactivateAdminUser(token: string, userID: string): Promise<User> {
+    return apiRequest<User>(
+      `/api/v1/admin/users/${userID}/reactivate`,
+      {
+        method: 'PATCH',
+      },
+      token,
+    );
   },
 
   listAdminVehicleSpecialists(
