@@ -3,12 +3,14 @@ import type {
   AuthResponse,
   CreateDeviceRequest,
   CreateMaintenanceRecordRequest,
+  CompleteServiceRequestRequest,
   CreateVehicleRequest,
   CreateVehicleActivationRequest,
   Device,
   LoginRequest,
   MaintenanceRecord,
   RegisterRequest,
+  ServiceRequest,
   SpecialistAssignment,
   SpecialistCompetency,
   SpecialistRecommendation,
@@ -347,6 +349,82 @@ export const api = {
       {
         method: 'PUT',
         body: JSON.stringify({ codes }),
+      },
+      token,
+    );
+  },
+
+  listAdminServiceRequests(
+    token: string,
+    status?: string,
+  ): Promise<ServiceRequest[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return apiRequest<ServiceRequest[]>(
+      `/api/v1/admin/service-requests${query}`,
+      {},
+      token,
+    );
+  },
+
+  assignAdminServiceRequest(
+    token: string,
+    requestID: string,
+    specialistID: string,
+  ): Promise<ServiceRequest> {
+    return apiRequest<ServiceRequest>(
+      `/api/v1/admin/service-requests/${requestID}/assign`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ specialist_id: specialistID }),
+      },
+      token,
+    );
+  },
+
+  cancelAdminServiceRequest(
+    token: string,
+    requestID: string,
+  ): Promise<ServiceRequest> {
+    return apiRequest<ServiceRequest>(
+      `/api/v1/admin/service-requests/${requestID}/cancel`,
+      {
+        method: 'PATCH',
+      },
+      token,
+    );
+  },
+
+  listSpecialistServiceRequests(token: string): Promise<ServiceRequest[]> {
+    return apiRequest<ServiceRequest[]>(
+      '/api/v1/specialist/service-requests',
+      {},
+      token,
+    );
+  },
+
+  startSpecialistServiceRequest(
+    token: string,
+    requestID: string,
+  ): Promise<ServiceRequest> {
+    return apiRequest<ServiceRequest>(
+      `/api/v1/specialist/service-requests/${requestID}/start`,
+      {
+        method: 'PATCH',
+      },
+      token,
+    );
+  },
+
+  completeSpecialistServiceRequest(
+    token: string,
+    requestID: string,
+    request: CompleteServiceRequestRequest,
+  ): Promise<ServiceRequest> {
+    return apiRequest<ServiceRequest>(
+      `/api/v1/specialist/service-requests/${requestID}/complete`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(request),
       },
       token,
     );

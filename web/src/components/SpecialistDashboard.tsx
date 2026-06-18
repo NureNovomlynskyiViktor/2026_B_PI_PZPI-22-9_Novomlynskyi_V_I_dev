@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { api } from '../api/client';
 import type {
   MaintenanceRecord,
+  ServiceRequest,
   ThresholdRule,
   User,
   Vehicle,
@@ -20,12 +21,24 @@ type Props = {
 
 export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [status, setStatus] = useState<VehicleStatus | null>(null);
   const [thresholds, setThresholds] = useState<ThresholdRule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingVehicle, setIsLoadingVehicle] = useState(false);
+  const [isLoadingServiceRequests, setIsLoadingServiceRequests] = useState(false);
+  const [actingServiceRequestID, setActingServiceRequestID] = useState<string | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [serviceRequestMessage, setServiceRequestMessage] = useState<string | null>(
+    null,
+  );
+  const [serviceRequestError, setServiceRequestError] = useState<string | null>(
+    null,
+  );
+  const [resultSummaries, setResultSummaries] = useState<Record<string, string>>({});
   const [maintenanceTitle, setMaintenanceTitle] = useState('');
   const [maintenanceDescription, setMaintenanceDescription] = useState('');
   const [maintenanceServiceDate, setMaintenanceServiceDate] = useState('');
@@ -39,6 +52,19 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [vehicles, selectedVehicleID],
   );
+  const vehiclesByID = useMemo(
+    () => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle])),
+    [vehicles],
+  );
+
+  function vehicleLabel(vehicleID: string) {
+    const vehicle = vehiclesByID.get(vehicleID);
+    if (!vehicle) {
+      return vehicleID;
+    }
+
+    return `${vehicle.brand} ${vehicle.model} - ${vehicle.license_plate ?? vehicle.vin ?? vehicle.id}`;
+  }
 
   const loadSelectedVehicle = useCallback(
     async (vehicleID: string) => {
@@ -64,10 +90,15 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setServiceRequestError(null);
 
     try {
-      const assignedVehicles = await api.listSpecialistVehicles(token);
+      const [assignedVehicles, assignedRequests] = await Promise.all([
+        api.listSpecialistVehicles(token),
+        api.listSpecialistServiceRequests(token),
+      ]);
       setVehicles(assignedVehicles);
+      setServiceRequests(assignedRequests);
       const nextVehicleID = selectedVehicleID ?? assignedVehicles[0]?.id ?? null;
       setSelectedVehicleID(nextVehicleID);
       if (nextVehicleID) {
@@ -83,6 +114,22 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     }
   }, [loadSelectedVehicle, selectedVehicleID, token]);
 
+  const loadServiceRequests = useCallback(async () => {
+    setIsLoadingServiceRequests(true);
+    setServiceRequestError(null);
+
+    try {
+      const assignedRequests = await api.listSpecialistServiceRequests(token);
+      setServiceRequests(assignedRequests);
+    } catch (err) {
+      setServiceRequestError(
+        err instanceof Error ? err.message : 'Failed to load service requests',
+      );
+    } finally {
+      setIsLoadingServiceRequests(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
@@ -93,8 +140,55 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     setThresholds([]);
     setMaintenanceMessage(null);
     setMaintenanceError(null);
+    setServiceRequestMessage(null);
+    setServiceRequestError(null);
     setLatestMaintenanceRecord(null);
     void loadSelectedVehicle(vehicleID);
+  }
+
+  async function handleStartServiceRequest(requestID: string) {
+    setActingServiceRequestID(requestID);
+    setServiceRequestMessage(null);
+    setServiceRequestError(null);
+
+    try {
+      await api.startSpecialistServiceRequest(token, requestID);
+      await loadServiceRequests();
+      setServiceRequestMessage('Service request moved to in progress.');
+    } catch (err) {
+      setServiceRequestError(
+        err instanceof Error ? err.message : 'Failed to start service request',
+      );
+    } finally {
+      setActingServiceRequestID(null);
+    }
+  }
+
+  async function handleCompleteServiceRequest(requestID: string) {
+    const resultSummary = (resultSummaries[requestID] ?? '').trim();
+    if (!resultSummary) {
+      setServiceRequestError('Result summary is required to complete a request.');
+      return;
+    }
+
+    setActingServiceRequestID(requestID);
+    setServiceRequestMessage(null);
+    setServiceRequestError(null);
+
+    try {
+      await api.completeSpecialistServiceRequest(token, requestID, {
+        result_summary: resultSummary,
+      });
+      await loadServiceRequests();
+      setResultSummaries((current) => ({ ...current, [requestID]: '' }));
+      setServiceRequestMessage('Service request completed.');
+    } catch (err) {
+      setServiceRequestError(
+        err instanceof Error ? err.message : 'Failed to complete service request',
+      );
+    } finally {
+      setActingServiceRequestID(null);
+    }
   }
 
   async function handleCreateMaintenanceRecord(event: FormEvent<HTMLFormElement>) {
@@ -198,6 +292,121 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
               Manual refresh
             </button>
           </div>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>Assigned service requests</h2>
+                <p className="muted">
+                  Work through administrator-assigned owner requests and record
+                  the final diagnostic result.
+                </p>
+              </div>
+              <button
+                className="secondary-button"
+                disabled={isLoadingServiceRequests}
+                type="button"
+                onClick={() => void loadServiceRequests()}
+              >
+                {isLoadingServiceRequests ? 'Refreshing...' : 'Refresh requests'}
+              </button>
+            </div>
+
+            {serviceRequestMessage && (
+              <div className="success-box">{serviceRequestMessage}</div>
+            )}
+            {serviceRequestError && (
+              <div className="error-box inline">{serviceRequestError}</div>
+            )}
+
+            {isLoadingServiceRequests ? (
+              <p className="info-box">Loading service requests...</p>
+            ) : serviceRequests.length === 0 ? (
+              <p className="empty-state">
+                No service requests are assigned to you yet.
+              </p>
+            ) : (
+              <div className="list-stack">
+                {serviceRequests.map((request) => {
+                  const isActing = actingServiceRequestID === request.id;
+
+                  return (
+                    <article className="service-request-card" key={request.id}>
+                      <div className="service-request-main">
+                        <div className="alert-title-row">
+                          <strong>{request.title}</strong>
+                          <span className={`priority-pill ${request.priority}`}>
+                            {request.priority}
+                          </span>
+                          <span className={`status-pill ${request.status}`}>
+                            {request.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
+                        <p>{request.description}</p>
+                        {request.result_summary ? (
+                          <p>
+                            <strong>Result:</strong> {request.result_summary}
+                          </p>
+                        ) : (
+                          <p className="muted">No result summary yet.</p>
+                        )}
+                        <small>
+                          Created {new Date(request.created_at).toLocaleString()}
+                          {request.assigned_at
+                            ? ` · Assigned ${new Date(request.assigned_at).toLocaleString()}`
+                            : ''}
+                        </small>
+                      </div>
+
+                      <div className="service-request-actions">
+                        {request.status === 'assigned' && (
+                          <button
+                            className="primary-button"
+                            disabled={isActing}
+                            type="button"
+                            onClick={() => void handleStartServiceRequest(request.id)}
+                          >
+                            {isActing ? 'Starting...' : 'Start work'}
+                          </button>
+                        )}
+
+                        {request.status === 'in_progress' && (
+                          <>
+                            <label>
+                              Result summary
+                              <textarea
+                                disabled={isActing}
+                                onChange={(event) =>
+                                  setResultSummaries((current) => ({
+                                    ...current,
+                                    [request.id]: event.target.value,
+                                  }))
+                                }
+                                placeholder="Describe the diagnostic result."
+                                rows={3}
+                                value={resultSummaries[request.id] ?? ''}
+                              />
+                            </label>
+                            <button
+                              className="primary-button"
+                              disabled={isActing}
+                              type="button"
+                              onClick={() =>
+                                void handleCompleteServiceRequest(request.id)
+                              }
+                            >
+                              {isActing ? 'Completing...' : 'Complete'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
           <StatusPanel status={status} isLoading={isLoadingVehicle} />
           <ThresholdsPanel

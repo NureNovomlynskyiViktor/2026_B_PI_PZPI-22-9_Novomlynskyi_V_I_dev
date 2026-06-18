@@ -117,6 +117,35 @@ export type MaintenanceRecord = {
   created_at: string;
 };
 
+export type ServiceRequestPriority = 'low' | 'normal' | 'high' | string;
+
+export type ServiceRequestStatus =
+  | 'pending'
+  | 'assigned'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled'
+  | string;
+
+export type ServiceRequest = {
+  id: string;
+  vehicle_id: string;
+  owner_id: string;
+  assigned_specialist_id?: string | null;
+  assigned_by?: string | null;
+  title: string;
+  description: string;
+  priority: ServiceRequestPriority;
+  status: ServiceRequestStatus;
+  result_summary?: string | null;
+  created_at: string;
+  updated_at: string;
+  assigned_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  cancelled_at?: string | null;
+};
+
 export type VehicleStatus = {
   vehicle: Vehicle;
   device: Device | null;
@@ -176,6 +205,10 @@ export type CreateMaintenanceRecordRequest = {
   title: string;
   description: string;
   service_date: string;
+};
+
+export type CompleteServiceRequestRequest = {
+  result_summary: string;
 };
 
 export type TelemetryIngestionResponse = {

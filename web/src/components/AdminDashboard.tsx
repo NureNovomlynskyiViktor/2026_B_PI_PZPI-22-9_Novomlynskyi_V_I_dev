@@ -5,6 +5,7 @@ import type {
   SpecialistAssignment,
   SpecialistCompetency,
   SpecialistRecommendation,
+  ServiceRequest,
   User,
   Vehicle,
   VehicleActivationResponse,
@@ -23,6 +24,15 @@ const supportedCompetencies = [
   { code: 'fuel_system', name: 'Fuel system' },
   { code: 'general_maintenance', name: 'General maintenance' },
   { code: 'iot_device_setup', name: 'IoT device setup' },
+];
+
+const serviceRequestStatuses = [
+  { value: '', label: 'All statuses' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'assigned', label: 'Assigned' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
 ];
 
 type ActivationFormState = {
@@ -53,8 +63,12 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
     [],
   );
   const [competencies, setCompetencies] = useState<SpecialistCompetency[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [selectedSpecialistID, setSelectedSpecialistID] = useState('');
+  const [serviceRequestStatusFilter, setServiceRequestStatusFilter] = useState('');
+  const [serviceRequestSpecialistSelections, setServiceRequestSpecialistSelections] =
+    useState<Record<string, string>>({});
   const [selectedCompetencySpecialistID, setSelectedCompetencySpecialistID] =
     useState<string | null>(null);
   const [selectedCompetencyCodes, setSelectedCompetencyCodes] = useState<string[]>(
@@ -64,7 +78,11 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   const [isLoadingCompetencies, setIsLoadingCompetencies] = useState(false);
+  const [isLoadingServiceRequests, setIsLoadingServiceRequests] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [actingServiceRequestID, setActingServiceRequestID] = useState<string | null>(
+    null,
+  );
   const [isCreatingActivation, setIsCreatingActivation] = useState(false);
   const [assigningRecommendationID, setAssigningRecommendationID] = useState<
     string | null
@@ -105,6 +123,14 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
         (specialist) => !assignedSpecialistIDs.has(specialist.id),
       ),
     [assignedSpecialistIDs, specialists],
+  );
+  const vehiclesByID = useMemo(
+    () => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle])),
+    [vehicles],
+  );
+  const specialistsByID = useMemo(
+    () => new Map(specialists.map((specialist) => [specialist.id, specialist])),
+    [specialists],
   );
 
   useEffect(() => {
@@ -159,6 +185,38 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       isCurrent = false;
     };
   }, [token]);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setIsLoadingServiceRequests(true);
+    setError(null);
+
+    api
+      .listAdminServiceRequests(token, serviceRequestStatusFilter || undefined)
+      .then((loadedRequests) => {
+        if (isCurrent) {
+          setServiceRequests(loadedRequests);
+        }
+      })
+      .catch((err) => {
+        if (isCurrent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load service requests',
+          );
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsLoadingServiceRequests(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [serviceRequestStatusFilter, token]);
 
   useEffect(() => {
     if (!selectedVehicleID) {
@@ -360,11 +418,93 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
         setAssignments(loadedAssignments);
         setRecommendations(loadedRecommendations);
       }
+      const loadedRequests = await api.listAdminServiceRequests(
+        token,
+        serviceRequestStatusFilter || undefined,
+      );
+      setServiceRequests(loadedRequests);
       setMessage('Admin data refreshed.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to refresh admin data');
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function refreshServiceRequests() {
+    const loadedRequests = await api.listAdminServiceRequests(
+      token,
+      serviceRequestStatusFilter || undefined,
+    );
+    setServiceRequests(loadedRequests);
+  }
+
+  function vehicleLabel(vehicleID: string) {
+    const vehicle = vehiclesByID.get(vehicleID);
+    if (!vehicle) {
+      return vehicleID;
+    }
+
+    return `${vehicle.brand} ${vehicle.model} - ${vehicle.license_plate ?? vehicle.vin ?? vehicle.id}`;
+  }
+
+  function specialistLabel(specialistID?: string | null) {
+    if (!specialistID) {
+      return 'Not assigned';
+    }
+
+    const specialist = specialistsByID.get(specialistID);
+    return specialist?.full_name || specialist?.email || specialistID;
+  }
+
+  async function handleAssignServiceRequest(request: ServiceRequest) {
+    const specialistID =
+      serviceRequestSpecialistSelections[request.id] ??
+      request.assigned_specialist_id ??
+      '';
+    if (!specialistID) {
+      setError('Select an active technical specialist first.');
+      return;
+    }
+
+    setActingServiceRequestID(request.id);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.assignAdminServiceRequest(token, request.id, specialistID);
+      await refreshServiceRequests();
+      setServiceRequestSpecialistSelections((current) => ({
+        ...current,
+        [request.id]: '',
+      }));
+      setMessage(
+        request.status === 'assigned'
+          ? 'Service request reassigned.'
+          : 'Service request assigned.',
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to assign service request',
+      );
+    } finally {
+      setActingServiceRequestID(null);
+    }
+  }
+
+  async function handleCancelServiceRequest(requestID: string) {
+    setActingServiceRequestID(requestID);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.cancelAdminServiceRequest(token, requestID);
+      await refreshServiceRequests();
+      setMessage('Service request cancelled.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to cancel service request',
+      );
+    } finally {
+      setActingServiceRequestID(null);
     }
   }
 
@@ -585,6 +725,166 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
             <strong>{competencies.length}</strong>
           </div>
         </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <h2>Vehicle service requests</h2>
+            <p className="muted">
+              Review owner requests, assign technical specialists, and cancel
+              pending work when needed.
+            </p>
+          </div>
+          <label className="select-label compact-select">
+            Status
+            <select
+              disabled={isLoadingServiceRequests}
+              value={serviceRequestStatusFilter}
+              onChange={(event) => {
+                setServiceRequestStatusFilter(event.target.value);
+                setMessage(null);
+              }}
+            >
+              {serviceRequestStatuses.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {isLoadingServiceRequests ? (
+          <p className="info-box">Loading service requests...</p>
+        ) : serviceRequests.length === 0 ? (
+          <p className="empty-state">
+            No service requests match the selected filter.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request</th>
+                  <th>Vehicle</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Specialist</th>
+                  <th>Timestamps</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {serviceRequests.map((request) => {
+                  const canAssign =
+                    request.status === 'pending' || request.status === 'assigned';
+                  const canCancel =
+                    request.status === 'pending' || request.status === 'assigned';
+                  const isActing = actingServiceRequestID === request.id;
+
+                  return (
+                    <tr key={request.id}>
+                      <td>
+                        <strong>{request.title}</strong>
+                        <small>{request.description}</small>
+                      </td>
+                      <td>{vehicleLabel(request.vehicle_id)}</td>
+                      <td>
+                        <span className={`priority-pill ${request.priority}`}>
+                          {request.priority}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`status-pill ${request.status}`}>
+                          {request.status.replace('_', ' ')}
+                        </span>
+                      </td>
+                      <td>{specialistLabel(request.assigned_specialist_id)}</td>
+                      <td>
+                        <small>Created: {new Date(request.created_at).toLocaleString()}</small>
+                        {request.assigned_at && (
+                          <small>
+                            Assigned:{' '}
+                            {new Date(request.assigned_at).toLocaleString()}
+                          </small>
+                        )}
+                        {request.started_at && (
+                          <small>
+                            Started: {new Date(request.started_at).toLocaleString()}
+                          </small>
+                        )}
+                        {request.completed_at && (
+                          <small>
+                            Completed:{' '}
+                            {new Date(request.completed_at).toLocaleString()}
+                          </small>
+                        )}
+                        {request.cancelled_at && (
+                          <small>
+                            Cancelled:{' '}
+                            {new Date(request.cancelled_at).toLocaleString()}
+                          </small>
+                        )}
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          {canAssign && (
+                            <>
+                              <select
+                                disabled={isActing || specialists.length === 0}
+                                value={
+                                  serviceRequestSpecialistSelections[request.id] ??
+                                  request.assigned_specialist_id ??
+                                  ''
+                                }
+                                onChange={(event) =>
+                                  setServiceRequestSpecialistSelections((current) => ({
+                                    ...current,
+                                    [request.id]: event.target.value,
+                                  }))
+                                }
+                              >
+                                <option value="">Select specialist</option>
+                                {specialists.map((specialist) => (
+                                  <option key={specialist.id} value={specialist.id}>
+                                    {specialist.full_name || specialist.email}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                className="primary-button"
+                                disabled={isActing || specialists.length === 0}
+                                type="button"
+                                onClick={() => void handleAssignServiceRequest(request)}
+                              >
+                                {isActing
+                                  ? 'Saving...'
+                                  : request.status === 'assigned'
+                                    ? 'Reassign'
+                                    : 'Assign'}
+                              </button>
+                            </>
+                          )}
+                          {canCancel && (
+                            <button
+                              className="secondary-button"
+                              disabled={isActing}
+                              type="button"
+                              onClick={() => void handleCancelServiceRequest(request.id)}
+                            >
+                              {isActing ? 'Cancelling...' : 'Cancel'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="panel">
