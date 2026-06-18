@@ -109,9 +109,43 @@ func TestAssignByIDRequiresTechnicalSpecialist(t *testing.T) {
 	}
 }
 
+func TestAssignRejectsInactiveTechnicalSpecialist(t *testing.T) {
+	service := NewService(&stubRepository{
+		user: auth.User{
+			ID:       testSpecialistID,
+			Role:     auth.TechnicalSpecialistRoleCode,
+			IsActive: false,
+		},
+	})
+
+	_, err := service.AssignByEmail(
+		context.Background(),
+		testVehicleID,
+		"specialist@example.com",
+		testOwnerID,
+	)
+	if !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("expected ErrUserNotFound for inactive specialist email assignment, got %v", err)
+	}
+
+	_, err = service.AssignByID(
+		context.Background(),
+		testVehicleID,
+		testSpecialistID,
+		testOwnerID,
+	)
+	if !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("expected ErrUserNotFound for inactive specialist ID assignment, got %v", err)
+	}
+}
+
 func TestAssignByEmailReturnsDuplicate(t *testing.T) {
 	service := NewService(&stubRepository{
-		user:      auth.User{ID: testSpecialistID, Role: auth.TechnicalSpecialistRoleCode},
+		user: auth.User{
+			ID:       testSpecialistID,
+			Role:     auth.TechnicalSpecialistRoleCode,
+			IsActive: true,
+		},
 		createErr: ErrDuplicate,
 	})
 

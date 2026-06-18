@@ -7,6 +7,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
@@ -67,6 +68,7 @@ func NewRouter(
 	specialistServiceRequestHandler *specialistservicerequest.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminServiceRequestHandler *adminservicerequest.Handler,
+	adminUserHandler *adminuser.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
 	corsConfig config.CORSConfig,
@@ -99,6 +101,7 @@ func NewRouter(
 		specialistServiceRequestHandler,
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
+		adminUserHandler,
 		adminHandler,
 		authService,
 		logger,

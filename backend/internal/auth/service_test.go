@@ -286,6 +286,43 @@ func TestServiceLoginRejectsInvalidCredentials(t *testing.T) {
 	}
 }
 
+func TestServiceLoginRejectsInactiveUserAndAllowsReactivatedUser(t *testing.T) {
+	hash := "hashed-password"
+	service := NewService(
+		&repositoryStub{userWithPass: UserWithPassword{
+			User:         User{Email: "user@example.com", IsActive: false},
+			PasswordHash: &hash,
+		}},
+		&hasherStub{valid: true},
+		tokenManagerStub{},
+	)
+	if _, err := service.Login(context.Background(), LoginRequest{
+		Email:    "user@example.com",
+		Password: "StrongPassword123!",
+	}); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("expected ErrInvalidCredentials for inactive user, got %v", err)
+	}
+
+	service = NewService(
+		&repositoryStub{userWithPass: UserWithPassword{
+			User:         User{ID: testUserID, Email: "user@example.com", IsActive: true},
+			PasswordHash: &hash,
+		}},
+		&hasherStub{valid: true},
+		tokenManagerStub{token: "jwt"},
+	)
+	result, err := service.Login(context.Background(), LoginRequest{
+		Email:    "user@example.com",
+		Password: "StrongPassword123!",
+	})
+	if err != nil {
+		t.Fatalf("expected reactivated user to login, got %v", err)
+	}
+	if result.AccessToken != "jwt" {
+		t.Fatalf("expected jwt token, got %q", result.AccessToken)
+	}
+}
+
 func TestServiceCurrentUser(t *testing.T) {
 	service := NewService(
 		&repositoryStub{user: User{ID: testUserID, Email: "user@example.com", IsActive: true}},
@@ -308,5 +345,17 @@ func TestServiceCurrentUser(t *testing.T) {
 	)
 	if _, err := service.CurrentUser(context.Background(), "bad"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized, got %v", err)
+	}
+}
+
+func TestServiceCurrentUserRejectsExistingTokenForInactiveUser(t *testing.T) {
+	service := NewService(
+		&repositoryStub{user: User{ID: testUserID, Email: "user@example.com", IsActive: false}},
+		&hasherStub{},
+		tokenManagerStub{claims: TokenClaims{Subject: testUserID}},
+	)
+
+	if _, err := service.CurrentUser(context.Background(), "previously-issued-token"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("expected ErrUnauthorized for inactive user token, got %v", err)
 	}
 }

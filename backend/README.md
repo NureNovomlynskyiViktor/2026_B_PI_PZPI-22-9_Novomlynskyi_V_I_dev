@@ -690,6 +690,25 @@ Invoke-RestMethod `
 
 Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds remain read-only in this step; specialist-managed threshold editing is planned later.
 
+### Administrator user lifecycle
+
+Administrator user-management endpoints require a Bearer token for an active user with the `administrator` role:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/admin/users` | List users, optionally filtered by `role`, `is_active`, and `search` |
+| `GET` | `/api/v1/admin/users/{user_id}` | Get one user profile for administration |
+| `PATCH` | `/api/v1/admin/users/{user_id}/deactivate` | Deactivate a user without deleting historical data |
+| `PATCH` | `/api/v1/admin/users/{user_id}/reactivate` | Reactivate a previously deactivated user |
+
+Deactivation sets `users.is_active = false`, records `deactivated_at`, and leaves vehicles, alerts, notifications, maintenance records, service requests, and historical specialist assignments intact. Reactivation sets `is_active = true` and clears `deactivated_at`; the user can log in again with their existing credentials.
+
+Administrators cannot deactivate their own account, and the system never allows the number of active administrator accounts to become zero. A technical specialist cannot be deactivated while they have service requests in `assigned` or `in_progress`. Inactive technical specialists are excluded from new assignment candidate lists and cannot be assigned directly by ID or email, while historical assignments remain visible.
+
+Each successful deactivation or reactivation writes an `audit_logs` record in the same PostgreSQL transaction as the user status change. Audit metadata includes the target email, target role, previous/new active state, deactivation timestamps, and the optional deactivation reason. If the audit insert fails, the user status change rolls back too.
+
+Hard deletion of users is intentionally unsupported. A later privacy-oriented anonymization workflow may be added separately for cases where personal data must be minimized while preserving required operational history.
+
 ### Administrator specialist assignment
 
 Administrator endpoints require a Bearer token for a user whose role is `administrator`. Users without the administrator role receive `403`.

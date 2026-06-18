@@ -6,6 +6,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -53,6 +54,7 @@ func RegisterRoutes(
 	specialistServiceRequestHandler *specialistservicerequest.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminServiceRequestHandler *adminservicerequest.Handler,
+	adminUserHandler *adminuser.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
@@ -191,6 +193,22 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/admin/vehicles",
 		auth.RequireUser(authService, logger, adminHandler.ListVehicles),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/users",
+		auth.RequireUser(authService, logger, adminUserHandler.List),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/users/{user_id}",
+		auth.RequireUser(authService, logger, adminUserHandler.Get),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/admin/users/{user_id}/deactivate",
+		auth.RequireUser(authService, logger, adminUserHandler.Deactivate),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/admin/users/{user_id}/reactivate",
+		auth.RequireUser(authService, logger, adminUserHandler.Reactivate),
 	)
 	mux.HandleFunc(
 		"GET /api/v1/admin/service-requests",

@@ -11,6 +11,7 @@ import (
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -304,6 +305,36 @@ func (serviceRequestService) Complete(
 		Status:        servicerequest.StatusCompleted,
 		ResultSummary: &summary,
 	}, nil
+}
+
+type adminUserService struct{}
+
+func (adminUserService) List(
+	context.Context,
+	adminuser.ListFilters,
+) ([]adminuser.User, error) {
+	return []adminuser.User{}, nil
+}
+
+func (adminUserService) Get(context.Context, string) (adminuser.User, error) {
+	return adminuser.User{ID: testID, Role: auth.DefaultRoleCode}, nil
+}
+
+func (adminUserService) Deactivate(
+	context.Context,
+	auth.User,
+	string,
+	adminuser.DeactivateRequest,
+) (adminuser.User, error) {
+	return adminuser.User{ID: testID, Role: auth.DefaultRoleCode, IsActive: false}, nil
+}
+
+func (adminUserService) Reactivate(
+	context.Context,
+	auth.User,
+	string,
+) (adminuser.User, error) {
+	return adminuser.User{ID: testID, Role: auth.DefaultRoleCode, IsActive: true}, nil
 }
 
 type specialistAssignmentService struct{}
@@ -605,6 +636,7 @@ func TestRegisterRoutes(t *testing.T) {
 		serviceRequestService{},
 		logger,
 	)
+	adminUserHandler := adminuser.NewHandler(adminUserService{}, logger)
 	adminHandler := admin.NewHandler(
 		vehicleService{},
 		specialistAssignmentService{},
@@ -638,6 +670,7 @@ func TestRegisterRoutes(t *testing.T) {
 		specialistServiceRequestHandler,
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
+		adminUserHandler,
 		adminHandler,
 		authService{},
 		logger,
@@ -808,6 +841,22 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/admin/vehicles",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/users",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/users/" + testID,
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/admin/users/" + testID + "/deactivate",
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/admin/users/" + testID + "/reactivate",
 		},
 		{
 			method: http.MethodGet,

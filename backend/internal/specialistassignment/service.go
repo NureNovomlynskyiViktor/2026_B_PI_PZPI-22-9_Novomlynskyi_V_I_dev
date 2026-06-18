@@ -55,6 +55,9 @@ func (s *service) AssignByEmail(
 	if specialist.Role != auth.TechnicalSpecialistRoleCode {
 		return Assignment{}, ErrInvalidRole
 	}
+	if !specialist.IsActive {
+		return Assignment{}, ErrUserNotFound
+	}
 
 	return s.repository.Create(ctx, vehicleID, specialist, assignedBy)
 }
@@ -77,6 +80,9 @@ func (s *service) AssignByID(
 	}
 	if specialist.Role != auth.TechnicalSpecialistRoleCode {
 		return Assignment{}, ErrInvalidRole
+	}
+	if !specialist.IsActive {
+		return Assignment{}, ErrUserNotFound
 	}
 
 	return s.repository.Create(ctx, vehicleID, specialist, assignedBy)
