@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
@@ -337,6 +338,15 @@ func (adminUserService) Reactivate(
 	return adminuser.User{ID: testID, Role: auth.DefaultRoleCode, IsActive: true}, nil
 }
 
+type adminAuditService struct{}
+
+func (adminAuditService) List(
+	context.Context,
+	adminaudit.ListFilters,
+) (adminaudit.ListResponse, error) {
+	return adminaudit.ListResponse{}, nil
+}
+
 type specialistAssignmentService struct{}
 
 func (specialistAssignmentService) AssignByEmail(
@@ -637,6 +647,7 @@ func TestRegisterRoutes(t *testing.T) {
 		logger,
 	)
 	adminUserHandler := adminuser.NewHandler(adminUserService{}, logger)
+	adminAuditHandler := adminaudit.NewHandler(adminAuditService{}, logger)
 	adminHandler := admin.NewHandler(
 		vehicleService{},
 		specialistAssignmentService{},
@@ -671,6 +682,7 @@ func TestRegisterRoutes(t *testing.T) {
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
 		adminUserHandler,
+		adminAuditHandler,
 		adminHandler,
 		authService{},
 		logger,
@@ -857,6 +869,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodPatch,
 			path:   "/api/v1/admin/users/" + testID + "/reactivate",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/audit-logs",
 		},
 		{
 			method: http.MethodGet,

@@ -707,6 +707,8 @@ Administrators cannot deactivate their own account, and the system never allows 
 
 Each successful deactivation or reactivation writes an `audit_logs` record in the same PostgreSQL transaction as the user status change. Audit metadata includes the target email, target role, previous/new active state, deactivation timestamps, and the optional deactivation reason. If the audit insert fails, the user status change rolls back too.
 
+Administrators can inspect audit history with `GET /api/v1/admin/audit-logs`. The endpoint is read-only and supports `action`, `actor_id`, `actor_search`, `entity_type`, `entity_id`, `date_from`, `date_to`, `limit`, and `offset` query filters. It returns newest records first in `items` with nullable actor context, JSON metadata, and pagination details. Audit read access does not expose password hashes, OAuth identities, or other authentication secrets.
+
 Hard deletion of users is intentionally unsupported. A later privacy-oriented anonymization workflow may be added separately for cases where personal data must be minimized while preserving required operational history.
 
 ### Administrator specialist assignment

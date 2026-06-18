@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
@@ -232,6 +233,9 @@ func main() {
 	adminUserRepository := adminuser.NewPostgresRepository(db)
 	adminUserService := adminuser.NewService(adminUserRepository)
 	adminUserHandler := adminuser.NewHandler(adminUserService, log)
+	adminAuditRepository := adminaudit.NewPostgresRepository(db)
+	adminAuditService := adminaudit.NewService(adminAuditRepository)
+	adminAuditHandler := adminaudit.NewHandler(adminAuditService, log)
 	adminHandler := admin.NewHandler(
 		vehicleService,
 		specialistAssignmentService,
@@ -290,6 +294,7 @@ func main() {
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
 		adminUserHandler,
+		adminAuditHandler,
 		adminHandler,
 		authService,
 		cfg.CORS,

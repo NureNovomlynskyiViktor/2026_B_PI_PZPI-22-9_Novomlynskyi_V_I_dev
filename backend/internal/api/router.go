@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
@@ -55,6 +56,7 @@ func RegisterRoutes(
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminServiceRequestHandler *adminservicerequest.Handler,
 	adminUserHandler *adminuser.Handler,
+	adminAuditHandler *adminaudit.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
@@ -209,6 +211,10 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"PATCH /api/v1/admin/users/{user_id}/reactivate",
 		auth.RequireUser(authService, logger, adminUserHandler.Reactivate),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/audit-logs",
+		auth.RequireUser(authService, logger, adminAuditHandler.List),
 	)
 	mux.HandleFunc(
 		"GET /api/v1/admin/service-requests",
