@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/api"
@@ -17,11 +18,13 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -58,9 +61,12 @@ func NewRouter(
 	ownerThresholdHandler *ownerthreshold.Handler,
 	ownerMaintenanceHandler *ownermaintenance.Handler,
 	ownerNotificationHandler *ownernotification.Handler,
+	ownerServiceRequestHandler *ownerservicerequest.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
 	specialistMaintenanceHandler *specialistmaintenance.Handler,
+	specialistServiceRequestHandler *specialistservicerequest.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
+	adminServiceRequestHandler *adminservicerequest.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
 	corsConfig config.CORSConfig,
@@ -87,9 +93,12 @@ func NewRouter(
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerNotificationHandler,
+		ownerServiceRequestHandler,
 		ownerSpecialistHandler,
 		specialistMaintenanceHandler,
+		specialistServiceRequestHandler,
 		specialistVehicleHandler,
+		adminServiceRequestHandler,
 		adminHandler,
 		authService,
 		logger,

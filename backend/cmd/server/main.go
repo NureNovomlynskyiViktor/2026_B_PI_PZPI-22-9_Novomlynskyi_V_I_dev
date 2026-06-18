@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -27,14 +28,17 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/servicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -114,6 +118,11 @@ func main() {
 	specialistAssignmentService := specialistassignment.NewService(
 		specialistAssignmentRepository,
 	)
+	serviceRequestRepository := servicerequest.NewPostgresRepository(db)
+	serviceRequestService := servicerequest.NewService(
+		serviceRequestRepository,
+		specialistAssignmentService,
+	)
 	specialistCompetencyRepository := specialistcompetency.NewPostgresRepository(db)
 	specialistCompetencyService := specialistcompetency.NewService(
 		specialistCompetencyRepository,
@@ -188,6 +197,11 @@ func main() {
 		notificationService,
 		log,
 	)
+	ownerServiceRequestHandler := ownerservicerequest.NewHandler(
+		serviceRequestService,
+		vehicleService,
+		log,
+	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
 		specialistAssignmentService,
 		vehicleService,
@@ -199,10 +213,18 @@ func main() {
 		vehicleService,
 		log,
 	)
+	specialistServiceRequestHandler := specialistservicerequest.NewHandler(
+		serviceRequestService,
+		log,
+	)
 	specialistVehicleHandler := specialistvehicle.NewHandler(
 		specialistAssignmentService,
 		statusService,
 		thresholdService,
+		log,
+	)
+	adminServiceRequestHandler := adminservicerequest.NewHandler(
+		serviceRequestService,
 		log,
 	)
 	adminHandler := admin.NewHandler(
@@ -256,9 +278,12 @@ func main() {
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerNotificationHandler,
+		ownerServiceRequestHandler,
 		ownerSpecialistHandler,
 		specialistMaintenanceHandler,
+		specialistServiceRequestHandler,
 		specialistVehicleHandler,
+		adminServiceRequestHandler,
 		adminHandler,
 		authService,
 		cfg.CORS,

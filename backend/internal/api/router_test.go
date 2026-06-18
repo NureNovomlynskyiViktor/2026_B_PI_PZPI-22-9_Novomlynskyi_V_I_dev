@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -20,14 +21,17 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/servicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistrecommendation"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -198,6 +202,103 @@ func (notificationService) MarkReadForUser(
 	string,
 ) (notification.Notification, error) {
 	return notification.Notification{ID: testID, IsRead: true}, nil
+}
+
+type serviceRequestService struct{}
+
+func (serviceRequestService) Create(
+	context.Context,
+	servicerequest.CreateRequest,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusPending}, nil
+}
+
+func (serviceRequestService) ListForOwner(
+	context.Context,
+	string,
+) ([]servicerequest.Request, error) {
+	return []servicerequest.Request{}, nil
+}
+
+func (serviceRequestService) GetForOwner(
+	context.Context,
+	string,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusPending}, nil
+}
+
+func (serviceRequestService) CancelByOwner(
+	context.Context,
+	string,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusCancelled}, nil
+}
+
+func (serviceRequestService) ListForAdmin(
+	context.Context,
+	string,
+) ([]servicerequest.Request, error) {
+	return []servicerequest.Request{}, nil
+}
+
+func (serviceRequestService) GetForAdmin(
+	context.Context,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusPending}, nil
+}
+
+func (serviceRequestService) Assign(
+	context.Context,
+	servicerequest.AssignRequest,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusAssigned}, nil
+}
+
+func (serviceRequestService) CancelByAdmin(
+	context.Context,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusCancelled}, nil
+}
+
+func (serviceRequestService) ListForSpecialist(
+	context.Context,
+	string,
+) ([]servicerequest.Request, error) {
+	return []servicerequest.Request{}, nil
+}
+
+func (serviceRequestService) GetForSpecialist(
+	context.Context,
+	string,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusAssigned}, nil
+}
+
+func (serviceRequestService) Start(
+	context.Context,
+	string,
+	string,
+) (servicerequest.Request, error) {
+	return servicerequest.Request{ID: testID, Status: servicerequest.StatusInProgress}, nil
+}
+
+func (serviceRequestService) Complete(
+	context.Context,
+	string,
+	string,
+	string,
+) (servicerequest.Request, error) {
+	summary := "Completed diagnostics."
+	return servicerequest.Request{
+		ID:            testID,
+		Status:        servicerequest.StatusCompleted,
+		ResultSummary: &summary,
+	}, nil
 }
 
 type specialistAssignmentService struct{}
@@ -468,6 +569,11 @@ func TestRegisterRoutes(t *testing.T) {
 		notificationService{},
 		logger,
 	)
+	ownerServiceRequestHandler := ownerservicerequest.NewHandler(
+		serviceRequestService{},
+		vehicleService{},
+		logger,
+	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
 		specialistAssignmentService{},
 		vehicleService{},
@@ -479,10 +585,18 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	specialistServiceRequestHandler := specialistservicerequest.NewHandler(
+		serviceRequestService{},
+		logger,
+	)
 	specialistVehicleHandler := specialistvehicle.NewHandler(
 		specialistAssignmentService{},
 		statusService{},
 		thresholdService{},
+		logger,
+	)
+	adminServiceRequestHandler := adminservicerequest.NewHandler(
+		serviceRequestService{},
 		logger,
 	)
 	adminHandler := admin.NewHandler(
@@ -512,9 +626,12 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerThresholdHandler,
 		ownerMaintenanceHandler,
 		ownerNotificationHandler,
+		ownerServiceRequestHandler,
 		ownerSpecialistHandler,
 		specialistMaintenanceHandler,
+		specialistServiceRequestHandler,
 		specialistVehicleHandler,
+		adminServiceRequestHandler,
 		adminHandler,
 		authService{},
 		logger,
@@ -599,6 +716,22 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/me/vehicles/" + testID + "/maintenance-records",
 		},
 		{
+			method: http.MethodPost,
+			path:   "/api/v1/me/vehicles/" + testID + "/service-requests",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/service-requests",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/me/service-requests/" + testID,
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/me/service-requests/" + testID + "/cancel",
+		},
+		{
 			method: http.MethodGet,
 			path:   "/api/v1/me/vehicles/" + testID + "/specialists",
 		},
@@ -652,7 +785,39 @@ func TestRegisterRoutes(t *testing.T) {
 		},
 		{
 			method: http.MethodGet,
+			path:   "/api/v1/specialist/service-requests",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/service-requests/" + testID,
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/specialist/service-requests/" + testID + "/start",
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/specialist/service-requests/" + testID + "/complete",
+		},
+		{
+			method: http.MethodGet,
 			path:   "/api/v1/admin/vehicles",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/service-requests",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/admin/service-requests/" + testID,
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/admin/service-requests/" + testID + "/assign",
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/admin/service-requests/" + testID + "/cancel",
 		},
 		{
 			method: http.MethodPost,
@@ -744,6 +909,15 @@ func TestRegisterRoutes(t *testing.T) {
 				}`)
 			}
 			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/service-requests") {
+				body = strings.NewReader(`{
+					"title":"Engine warning",
+					"description":"Owner reports dashboard warning light.",
+					"priority":"normal"
+				}`)
+			}
+			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/specialist/vehicles/") &&
 				strings.HasSuffix(route.path, "/maintenance-records") {
 				body = strings.NewReader(`{
@@ -752,9 +926,23 @@ func TestRegisterRoutes(t *testing.T) {
 					"service_date":"2026-06-17"
 				}`)
 			}
+			if route.method == http.MethodPatch &&
+				strings.HasPrefix(route.path, "/api/v1/specialist/service-requests/") &&
+				strings.HasSuffix(route.path, "/complete") {
+				body = strings.NewReader(`{
+					"result_summary":"Completed diagnostics."
+				}`)
+			}
 			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/admin/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
+				body = strings.NewReader(`{
+					"specialist_id":"11111111-1111-1111-1111-111111111111"
+				}`)
+			}
+			if route.method == http.MethodPatch &&
+				strings.HasPrefix(route.path, "/api/v1/admin/service-requests/") &&
+				strings.HasSuffix(route.path, "/assign") {
 				body = strings.NewReader(`{
 					"specialist_id":"11111111-1111-1111-1111-111111111111"
 				}`)
@@ -811,6 +999,11 @@ func TestRegisterRoutes(t *testing.T) {
 			if route.method == http.MethodPost &&
 				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
 				strings.HasSuffix(route.path, "/specialists") {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost &&
+				strings.HasPrefix(route.path, "/api/v1/me/vehicles/") &&
+				strings.HasSuffix(route.path, "/service-requests") {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodPost &&

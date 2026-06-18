@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
@@ -13,11 +14,13 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerdevice"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownermaintenance"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownernotification"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownertelemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistservicerequest"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistvehicle"
 	vehiclestatus "github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/status"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
@@ -44,9 +47,12 @@ func RegisterRoutes(
 	ownerThresholdHandler *ownerthreshold.Handler,
 	ownerMaintenanceHandler *ownermaintenance.Handler,
 	ownerNotificationHandler *ownernotification.Handler,
+	ownerServiceRequestHandler *ownerservicerequest.Handler,
 	ownerSpecialistHandler *ownerspecialist.Handler,
 	specialistMaintenanceHandler *specialistmaintenance.Handler,
+	specialistServiceRequestHandler *specialistservicerequest.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
+	adminServiceRequestHandler *adminservicerequest.Handler,
 	adminHandler *admin.Handler,
 	authService auth.Service,
 	logger *slog.Logger,
@@ -97,6 +103,22 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/me/vehicles/{vehicle_id}/maintenance-records",
 		auth.RequireUser(authService, logger, ownerMaintenanceHandler.ListByVehicle),
+	)
+	mux.HandleFunc(
+		"POST /api/v1/me/vehicles/{vehicle_id}/service-requests",
+		auth.RequireUser(authService, logger, ownerServiceRequestHandler.Create),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/service-requests",
+		auth.RequireUser(authService, logger, ownerServiceRequestHandler.List),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/me/service-requests/{request_id}",
+		auth.RequireUser(authService, logger, ownerServiceRequestHandler.Get),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/me/service-requests/{request_id}/cancel",
+		auth.RequireUser(authService, logger, ownerServiceRequestHandler.Cancel),
 	)
 	mux.HandleFunc(
 		"GET /api/v1/me/vehicles/{vehicle_id}/specialists",
@@ -151,8 +173,40 @@ func RegisterRoutes(
 		auth.RequireUser(authService, logger, specialistMaintenanceHandler.Create),
 	)
 	mux.HandleFunc(
+		"GET /api/v1/specialist/service-requests",
+		auth.RequireUser(authService, logger, specialistServiceRequestHandler.List),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/specialist/service-requests/{request_id}",
+		auth.RequireUser(authService, logger, specialistServiceRequestHandler.Get),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/specialist/service-requests/{request_id}/start",
+		auth.RequireUser(authService, logger, specialistServiceRequestHandler.Start),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/specialist/service-requests/{request_id}/complete",
+		auth.RequireUser(authService, logger, specialistServiceRequestHandler.Complete),
+	)
+	mux.HandleFunc(
 		"GET /api/v1/admin/vehicles",
 		auth.RequireUser(authService, logger, adminHandler.ListVehicles),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/service-requests",
+		auth.RequireUser(authService, logger, adminServiceRequestHandler.List),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/admin/service-requests/{request_id}",
+		auth.RequireUser(authService, logger, adminServiceRequestHandler.Get),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/admin/service-requests/{request_id}/assign",
+		auth.RequireUser(authService, logger, adminServiceRequestHandler.Assign),
+	)
+	mux.HandleFunc(
+		"PATCH /api/v1/admin/service-requests/{request_id}/cancel",
+		auth.RequireUser(authService, logger, adminServiceRequestHandler.Cancel),
 	)
 	mux.HandleFunc(
 		"POST /api/v1/admin/vehicle-activations",
