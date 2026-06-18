@@ -234,9 +234,10 @@ func (s *service) createNotification(
 	_, err := s.notifications.Create(
 		ctx,
 		notification.NewNotification{
-			UserID:  vehicleItem.OwnerID,
-			AlertID: item.ID,
-			Title:   title,
+			UserID:           vehicleItem.OwnerID,
+			AlertID:          &item.ID,
+			NotificationType: notification.TypeVehicleAlert,
+			Title:            title,
 			Message: fmt.Sprintf(
 				"%s for %s: %s",
 				messagePrefix,

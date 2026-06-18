@@ -171,6 +171,9 @@ func TestAdminReassignOnlyWhileAssigned(t *testing.T) {
 	if !errors.Is(err, ErrInvalidTransition) {
 		t.Fatalf("expected ErrInvalidTransition, got %v", err)
 	}
+	if repo.assignCalls != 0 {
+		t.Fatalf("expected no assignment repository call for rejected transition, got %d", repo.assignCalls)
+	}
 }
 
 func TestSpecialistStartAndCompleteTransitions(t *testing.T) {
@@ -206,9 +209,37 @@ func TestSpecialistStartAndCompleteTransitions(t *testing.T) {
 	}
 }
 
+func TestRejectedSpecialistTransitionsDoNotReachRepository(t *testing.T) {
+	repo := &fakeRepository{current: Request{
+		ID:                   testRequestID,
+		AssignedSpecialistID: stringPtr(testSpecialistID),
+		Status:               StatusPending,
+	}}
+	service := NewService(repo, &fakeAssignments{})
+
+	_, err := service.Start(context.Background(), testSpecialistID, testRequestID)
+	if !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("expected ErrInvalidTransition, got %v", err)
+	}
+	if repo.startCalls != 0 {
+		t.Fatalf("expected no start repository call for rejected transition, got %d", repo.startCalls)
+	}
+
+	_, err = service.Complete(context.Background(), testSpecialistID, testRequestID, "Done")
+	if !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("expected ErrInvalidTransition, got %v", err)
+	}
+	if repo.completeCalls != 0 {
+		t.Fatalf("expected no complete repository call for rejected transition, got %d", repo.completeCalls)
+	}
+}
+
 type fakeRepository struct {
-	created CreateRequest
-	current Request
+	created       CreateRequest
+	current       Request
+	assignCalls   int
+	startCalls    int
+	completeCalls int
 }
 
 func (r *fakeRepository) Create(_ context.Context, request CreateRequest) (Request, error) {
@@ -241,6 +272,7 @@ func (r *fakeRepository) GetByID(context.Context, string) (Request, error) {
 }
 
 func (r *fakeRepository) Assign(context.Context, string, string, string) (Request, error) {
+	r.assignCalls++
 	r.current.Status = StatusAssigned
 	r.current.AssignedSpecialistID = stringPtr(testSpecialistID)
 	return r.current, nil
@@ -265,11 +297,13 @@ func (r *fakeRepository) GetForSpecialist(context.Context, string, string) (Requ
 }
 
 func (r *fakeRepository) Start(context.Context, string, string) (Request, error) {
+	r.startCalls++
 	r.current.Status = StatusInProgress
 	return r.current, nil
 }
 
 func (r *fakeRepository) Complete(context.Context, string, string, string) (Request, error) {
+	r.completeCalls++
 	r.current.Status = StatusCompleted
 	r.current.ResultSummary = stringPtr("Replaced battery terminal.")
 	return r.current, nil

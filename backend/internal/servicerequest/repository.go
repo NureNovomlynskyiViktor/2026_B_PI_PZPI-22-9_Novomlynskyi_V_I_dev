@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/notification"
 )
 
 var (
@@ -29,11 +31,15 @@ type Repository interface {
 }
 
 type PostgresRepository struct {
-	db *sql.DB
+	db            *sql.DB
+	notifications notification.Writer
 }
 
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
-	return &PostgresRepository{db: db}
+	return &PostgresRepository{
+		db:            db,
+		notifications: notification.NewPostgresWriter(),
+	}
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, request CreateRequest) (Request, error) {
@@ -213,6 +219,14 @@ func (r *PostgresRepository) Assign(
 	specialistID string,
 	adminID string,
 ) (Request, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Request{}, fmt.Errorf("begin service request assignment transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	const query = `
 		UPDATE vehicle_service_requests
 		SET
@@ -222,6 +236,7 @@ func (r *PostgresRepository) Assign(
 			assigned_at = CURRENT_TIMESTAMP,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
+		  AND status IN ('pending', 'assigned')
 		RETURNING
 			id,
 			vehicle_id,
@@ -242,7 +257,22 @@ func (r *PostgresRepository) Assign(
 			cancelled_at
 	`
 
-	return getRequest(ctx, r.db, query, requestID, specialistID, adminID)
+	item, err := getRequest(ctx, tx, query, requestID, specialistID, adminID)
+	if err != nil {
+		return Request{}, err
+	}
+	if err := r.createLifecycleNotification(
+		ctx,
+		tx,
+		assignmentNotification(item),
+	); err != nil {
+		return Request{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Request{}, fmt.Errorf("commit service request assignment transaction: %w", err)
+	}
+
+	return item, nil
 }
 
 func (r *PostgresRepository) CancelByOwner(
@@ -378,6 +408,14 @@ func (r *PostgresRepository) Start(
 	specialistID string,
 	requestID string,
 ) (Request, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Request{}, fmt.Errorf("begin service request start transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	const query = `
 		UPDATE vehicle_service_requests
 		SET
@@ -385,6 +423,7 @@ func (r *PostgresRepository) Start(
 			started_at = CURRENT_TIMESTAMP,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1 AND assigned_specialist_id = $2
+		  AND status = 'assigned'
 		RETURNING
 			id,
 			vehicle_id,
@@ -405,7 +444,22 @@ func (r *PostgresRepository) Start(
 			cancelled_at
 	`
 
-	return getRequest(ctx, r.db, query, requestID, specialistID)
+	item, err := getRequest(ctx, tx, query, requestID, specialistID)
+	if err != nil {
+		return Request{}, err
+	}
+	if err := r.createLifecycleNotification(
+		ctx,
+		tx,
+		startedNotification(item),
+	); err != nil {
+		return Request{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Request{}, fmt.Errorf("commit service request start transaction: %w", err)
+	}
+
+	return item, nil
 }
 
 func (r *PostgresRepository) Complete(
@@ -414,6 +468,14 @@ func (r *PostgresRepository) Complete(
 	requestID string,
 	resultSummary string,
 ) (Request, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Request{}, fmt.Errorf("begin service request completion transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
 	const query = `
 		UPDATE vehicle_service_requests
 		SET
@@ -422,6 +484,7 @@ func (r *PostgresRepository) Complete(
 			completed_at = CURRENT_TIMESTAMP,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1 AND assigned_specialist_id = $2
+		  AND status = 'in_progress'
 		RETURNING
 			id,
 			vehicle_id,
@@ -442,7 +505,77 @@ func (r *PostgresRepository) Complete(
 			cancelled_at
 	`
 
-	return getRequest(ctx, r.db, query, requestID, specialistID, resultSummary)
+	item, err := getRequest(ctx, tx, query, requestID, specialistID, resultSummary)
+	if err != nil {
+		return Request{}, err
+	}
+	if err := r.createLifecycleNotification(
+		ctx,
+		tx,
+		completedNotification(item, resultSummary),
+	); err != nil {
+		return Request{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Request{}, fmt.Errorf("commit service request completion transaction: %w", err)
+	}
+
+	return item, nil
+}
+
+func (r *PostgresRepository) createLifecycleNotification(
+	ctx context.Context,
+	tx notification.Executor,
+	input notification.NewNotification,
+) error {
+	if r.notifications == nil {
+		return nil
+	}
+
+	_, err := r.notifications.Create(
+		ctx,
+		tx,
+		input,
+	)
+	if err != nil {
+		return fmt.Errorf("create service request lifecycle notification: %w", err)
+	}
+
+	return nil
+}
+
+func assignmentNotification(item Request) notification.NewNotification {
+	return notification.NewNotification{
+		UserID:           item.OwnerID,
+		ServiceRequestID: &item.ID,
+		NotificationType: notification.TypeServiceRequestAssigned,
+		Title:            "Specialist assigned",
+		Message:          fmt.Sprintf("A technical specialist was assigned to service request %q.", item.Title),
+	}
+}
+
+func startedNotification(item Request) notification.NewNotification {
+	return notification.NewNotification{
+		UserID:           item.OwnerID,
+		ServiceRequestID: &item.ID,
+		NotificationType: notification.TypeServiceRequestStarted,
+		Title:            "Service work started",
+		Message:          fmt.Sprintf("Work started on service request %q.", item.Title),
+	}
+}
+
+func completedNotification(item Request, resultSummary string) notification.NewNotification {
+	return notification.NewNotification{
+		UserID:           item.OwnerID,
+		ServiceRequestID: &item.ID,
+		NotificationType: notification.TypeServiceRequestCompleted,
+		Title:            "Service request completed",
+		Message: fmt.Sprintf(
+			"Service request %q was completed. Result: %s",
+			item.Title,
+			resultSummary,
+		),
+	}
 }
 
 type queryer interface {

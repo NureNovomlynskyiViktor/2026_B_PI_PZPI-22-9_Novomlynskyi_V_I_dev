@@ -162,11 +162,12 @@ func (w *notificationWriter) Create(
 	}
 
 	return notification.Notification{
-		ID:      "notification-" + input.AlertID,
-		UserID:  input.UserID,
-		AlertID: input.AlertID,
-		Title:   input.Title,
-		Message: input.Message,
+		ID:               "notification",
+		UserID:           input.UserID,
+		AlertID:          input.AlertID,
+		NotificationType: input.NotificationType,
+		Title:            input.Title,
+		Message:          input.Message,
 	}, nil
 }
 
@@ -267,8 +268,12 @@ func TestEvaluateRecordCreatesNotificationForNewWarningAlert(t *testing.T) {
 	if len(notifications.inputs) != 1 {
 		t.Fatalf("expected one notification, got %d", len(notifications.inputs))
 	}
-	if notifications.inputs[0].AlertID != result.CreatedAlerts[0].ID {
+	if notifications.inputs[0].AlertID == nil ||
+		*notifications.inputs[0].AlertID != result.CreatedAlerts[0].ID {
 		t.Fatalf("expected notification linked to created alert")
+	}
+	if notifications.inputs[0].NotificationType != notification.TypeVehicleAlert {
+		t.Fatalf("expected vehicle alert notification type, got %q", notifications.inputs[0].NotificationType)
 	}
 	if notifications.inputs[0].Title != "WARNING alert: engine_temperature" {
 		t.Fatalf("unexpected notification title: %q", notifications.inputs[0].Title)

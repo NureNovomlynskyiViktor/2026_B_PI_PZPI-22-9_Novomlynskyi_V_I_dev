@@ -201,7 +201,12 @@ func (notificationService) MarkReadForUser(
 	string,
 	string,
 ) (notification.Notification, error) {
-	return notification.Notification{ID: testID, IsRead: true}, nil
+	return notification.Notification{
+		ID:               testID,
+		AlertID:          stringPtr(testID),
+		NotificationType: notification.TypeVehicleAlert,
+		IsRead:           true,
+	}, nil
 }
 
 type serviceRequestService struct{}
@@ -1028,4 +1033,8 @@ func TestRegisterRoutes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func stringPtr(value string) *string {
+	return &value
 }

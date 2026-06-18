@@ -48,13 +48,14 @@ func (s *stubNotificationService) MarkReadForUser(
 	}
 
 	return notification.Notification{
-		ID:        notificationID,
-		UserID:    userID,
-		AlertID:   testAlertID,
-		Title:     "WARNING alert: rpm",
-		Message:   "WARNING for Toyota Corolla: rpm reached warning level.",
-		IsRead:    true,
-		CreatedAt: time.Date(2026, 6, 17, 12, 0, 0, 0, time.UTC),
+		ID:               notificationID,
+		UserID:           userID,
+		AlertID:          stringPtr(testAlertID),
+		NotificationType: notification.TypeVehicleAlert,
+		Title:            "WARNING alert: rpm",
+		Message:          "WARNING for Toyota Corolla: rpm reached warning level.",
+		IsRead:           true,
+		CreatedAt:        time.Date(2026, 6, 17, 12, 0, 0, 0, time.UTC),
 	}, nil
 }
 
@@ -74,13 +75,14 @@ func TestOwnerCanListOwnNotifications(t *testing.T) {
 	service := &stubNotificationService{
 		items: []notification.Notification{
 			{
-				ID:        testNotificationID,
-				UserID:    testOwnerID,
-				AlertID:   testAlertID,
-				Title:     "CRITICAL alert: vibration_level",
-				Message:   "CRITICAL for Toyota Corolla: vibration_level reached critical level.",
-				IsRead:    false,
-				CreatedAt: time.Date(2026, 6, 17, 12, 0, 0, 0, time.UTC),
+				ID:               testNotificationID,
+				UserID:           testOwnerID,
+				AlertID:          stringPtr(testAlertID),
+				NotificationType: notification.TypeVehicleAlert,
+				Title:            "CRITICAL alert: vibration_level",
+				Message:          "CRITICAL for Toyota Corolla: vibration_level reached critical level.",
+				IsRead:           false,
+				CreatedAt:        time.Date(2026, 6, 17, 12, 0, 0, 0, time.UTC),
 			},
 		},
 	}
@@ -169,4 +171,8 @@ func requestWithUser(method string, target string) *http.Request {
 
 func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func stringPtr(value string) *string {
+	return &value
 }

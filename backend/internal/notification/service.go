@@ -34,15 +34,37 @@ func (s *service) Create(
 ) (Notification, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Message = strings.TrimSpace(input.Message)
+	input.NotificationType = strings.TrimSpace(input.NotificationType)
+	if input.NotificationType == "" {
+		input.NotificationType = TypeVehicleAlert
+	}
 
 	if !identifier.IsUUID(input.UserID) ||
-		!identifier.IsUUID(input.AlertID) ||
+		(input.AlertID != nil && !identifier.IsUUID(*input.AlertID)) ||
+		(input.ServiceRequestID != nil && !identifier.IsUUID(*input.ServiceRequestID)) ||
+		!isValidType(input.NotificationType) ||
+		!hasReferenceForType(input) ||
 		input.Title == "" ||
 		input.Message == "" {
 		return Notification{}, ErrInvalidInput
 	}
 
 	return s.repository.Create(ctx, input)
+}
+
+func isValidType(value string) bool {
+	return value == TypeVehicleAlert ||
+		value == TypeServiceRequestAssigned ||
+		value == TypeServiceRequestStarted ||
+		value == TypeServiceRequestCompleted
+}
+
+func hasReferenceForType(input NewNotification) bool {
+	if input.NotificationType == TypeVehicleAlert {
+		return input.AlertID != nil
+	}
+
+	return input.ServiceRequestID != nil
 }
 
 func (s *service) ListByUser(

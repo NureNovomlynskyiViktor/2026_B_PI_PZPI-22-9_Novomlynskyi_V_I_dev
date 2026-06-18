@@ -19,41 +19,73 @@ type Repository interface {
 	) (Notification, error)
 }
 
+type Executor interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+type Writer interface {
+	Create(ctx context.Context, executor Executor, input NewNotification) (Notification, error)
+}
+
 type PostgresRepository struct {
-	db *sql.DB
+	db     *sql.DB
+	writer Writer
 }
 
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
-	return &PostgresRepository{db: db}
+	return &PostgresRepository{
+		db:     db,
+		writer: PostgresWriter{},
+	}
 }
 
 func (r *PostgresRepository) Create(
 	ctx context.Context,
 	input NewNotification,
 ) (Notification, error) {
+	return r.writer.Create(ctx, r.db, input)
+}
+
+type PostgresWriter struct{}
+
+func NewPostgresWriter() PostgresWriter {
+	return PostgresWriter{}
+}
+
+func (PostgresWriter) Create(
+	ctx context.Context,
+	executor Executor,
+	input NewNotification,
+) (Notification, error) {
 	const query = `
 		INSERT INTO notifications (
 			user_id,
 			alert_id,
+			service_request_id,
+			notification_type,
 			title,
 			message
 		)
-		VALUES ($1, $2, $3, $4)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING
 			id,
 			user_id,
 			alert_id,
+			service_request_id,
+			notification_type,
 			title,
 			message,
 			is_read,
 			created_at
 	`
 
-	item, err := scanNotification(r.db.QueryRowContext(
+	item, err := scanNotification(executor.QueryRowContext(
 		ctx,
 		query,
 		input.UserID,
 		input.AlertID,
+		input.ServiceRequestID,
+		input.NotificationType,
 		input.Title,
 		input.Message,
 	))
@@ -73,6 +105,8 @@ func (r *PostgresRepository) ListByUser(
 			id,
 			user_id,
 			alert_id,
+			service_request_id,
+			notification_type,
 			title,
 			message,
 			is_read,
@@ -118,6 +152,8 @@ func (r *PostgresRepository) MarkReadForUser(
 			id,
 			user_id,
 			alert_id,
+			service_request_id,
+			notification_type,
 			title,
 			message,
 			is_read,
@@ -146,16 +182,27 @@ type scanner interface {
 
 func scanNotification(row scanner) (Notification, error) {
 	var item Notification
+	var alertID sql.NullString
+	var serviceRequestID sql.NullString
 	if err := row.Scan(
 		&item.ID,
 		&item.UserID,
-		&item.AlertID,
+		&alertID,
+		&serviceRequestID,
+		&item.NotificationType,
 		&item.Title,
 		&item.Message,
 		&item.IsRead,
 		&item.CreatedAt,
 	); err != nil {
 		return Notification{}, err
+	}
+
+	if alertID.Valid {
+		item.AlertID = &alertID.String
+	}
+	if serviceRequestID.Valid {
+		item.ServiceRequestID = &serviceRequestID.String
 	}
 
 	return item, nil

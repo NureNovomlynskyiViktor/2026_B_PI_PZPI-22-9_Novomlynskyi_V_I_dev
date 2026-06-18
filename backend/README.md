@@ -1161,6 +1161,14 @@ Invoke-RestMethod "http://localhost:8080/api/v1/vehicles/$vehicleId/status"
 
 Vehicle and device list endpoints return an empty JSON array when the corresponding table has no rows. Their detail endpoints return HTTP status `404` for an invalid or unknown UUID.
 
+## In-app notifications and future push delivery
+
+The `notifications` table is the authoritative domain record for owner-facing in-app notifications. Alert evaluation creates `vehicle_alert` notifications when a new alert is created, and service-request lifecycle transitions create provider-neutral notification records for assignment, work start, and completion.
+
+Service-request lifecycle code writes these notification records through a small notification writer abstraction inside the same PostgreSQL transaction as the lifecycle update. If notification insertion fails, the lifecycle change is rolled back too. The lifecycle code does not call Firebase, email, WebSocket, or any other external delivery provider.
+
+A later push-notification implementation can be added without changing service-request lifecycle logic by introducing push-device registrations, a notification outbox, delivery-attempt tracking, and an asynchronous worker that sends pending notifications through Firebase Cloud Messaging or another provider. External push-provider requests should happen outside the service-request database transaction.
+
 ## Tests
 
 Run backend tests from the `backend` directory:
