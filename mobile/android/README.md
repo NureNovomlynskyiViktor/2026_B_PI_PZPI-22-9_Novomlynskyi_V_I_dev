@@ -9,6 +9,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 - Login screen.
 - Owner vehicles screen.
 - Connect vehicle screen with manual activation-code entry and QR scanning.
+- Notifications screen for in-app vehicle alerts and service-request updates.
 - Vehicle status/details screen.
 - Service request screens for creating and tracking owner diagnostic requests.
 
@@ -37,6 +38,8 @@ The app uses the existing backend endpoints:
 - `GET /api/v1/me/service-requests`
 - `POST /api/v1/me/vehicles/{vehicle_id}/service-requests`
 - `PATCH /api/v1/me/service-requests/{request_id}/cancel`
+- `GET /api/v1/me/notifications`
+- `PATCH /api/v1/me/notifications/{notification_id}/read`
 
 The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
 
@@ -47,6 +50,19 @@ On the vehicle status screen, owners can open `Service Requests` to view diagnos
 Each active warning or critical alert also offers `Create service request`. The app opens an editable form prefilled from the alert type, message, and recommendation. Critical alerts default to `high` priority; warning alerts default to `normal` priority. The request is linked to the alert through `source_alert_id`, but creating the request does not resolve the alert.
 
 Only pending service requests can be cancelled from the owner app. Completed requests display the specialist result summary when available.
+
+## In-app Notifications
+
+The Notifications screen reads provider-neutral in-app notification records from PostgreSQL through the backend. It supports vehicle-alert notifications and service-request lifecycle updates:
+
+- `vehicle_alert`
+- `service_request_assigned`
+- `service_request_started`
+- `service_request_completed`
+
+Vehicle-alert notifications can include `alert_id` and show severity when it is available from the notification title or message. Service-request notifications can include `service_request_id`; the app shows `View service request`, loads the owner's service requests, and opens a focused detail view with title, description, priority, status, assigned specialist state, timestamps, and result summary.
+
+The app does not use Firebase Cloud Messaging, background polling, or Android system push notifications in this step. Notifications remain an authenticated in-app screen, and `Mark as read` uses the existing backend endpoint.
 
 ## Vehicle Activation QR Codes
 

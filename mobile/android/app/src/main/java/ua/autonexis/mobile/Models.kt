@@ -92,7 +92,9 @@ data class ServiceRequestDraft(
 
 data class OwnerNotification(
     val id: String,
-    val alertId: String,
+    val alertId: String?,
+    val serviceRequestId: String?,
+    val notificationType: String,
     val title: String,
     val message: String,
     val isRead: Boolean,

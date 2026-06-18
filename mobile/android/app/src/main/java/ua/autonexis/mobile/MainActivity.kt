@@ -478,17 +478,30 @@ class MainActivity : Activity() {
         }
 
         if (items.isEmpty()) {
-            content.addView(emptyState("No notifications yet. New vehicle alerts will appear here."))
+            content.addView(emptyState("No notifications yet. Vehicle alerts and service-request updates will appear here."))
         } else {
             items.forEach { item ->
                 content.addView(card {
                     addView(text(if (item.isRead) "Read" else "Unread").apply {
                         setTextColor(if (item.isRead) Color.rgb(92, 104, 120) else Color.rgb(180, 35, 24))
                     })
-                    addView(subtitle(item.title.ifBlank { "Vehicle alert" }))
-                    addView(text("Severity: ${notificationSeverity(item)}", small = true))
+                    addView(subtitle(item.title.ifBlank { "Notification" }))
+                    addView(text("Type: ${NotificationPresentation.typeLabel(item.notificationType)}", small = true))
+                    NotificationPresentation.severityLabel(item)?.let { severity ->
+                        addView(text("Severity: $severity", small = true))
+                    }
                     addView(text(item.message))
                     addView(text("Created: ${item.createdAt}", small = true))
+                    item.alertId?.let { alertId ->
+                        addView(text("Alert ID: $alertId", small = true))
+                    }
+                    if (NotificationPresentation.canViewServiceRequest(item)) {
+                        addView(button("View service request").apply {
+                            setOnClickListener {
+                                showNotificationServiceRequest(item.serviceRequestId.orEmpty())
+                            }
+                        })
+                    }
                     if (!item.isRead) {
                         addView(button("Mark as read").apply {
                             setOnClickListener { markNotificationRead(item.id) }
@@ -518,6 +531,69 @@ class MainActivity : Activity() {
                 }
             },
         )
+    }
+
+    private fun showNotificationServiceRequest(requestId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (requestId.isBlank()) {
+            showErrorScreen("This notification does not reference a service request.") {
+                showNotifications()
+            }
+            return
+        }
+
+        showLoading("Loading service request...")
+        runAsync(
+            task = {
+                apiClient.listServiceRequests(token)
+                    .firstOrNull { request -> request.id == requestId }
+            },
+            onSuccess = { request ->
+                if (request == null) {
+                    showErrorScreen("The referenced service request is no longer available.") {
+                        showNotifications()
+                    }
+                } else {
+                    showNotificationServiceRequestScreen(request)
+                }
+            },
+            onError = { error ->
+                showErrorScreen("Could not load service request: ${error.userMessage()}") {
+                    showNotifications()
+                }
+            },
+        )
+    }
+
+    private fun showNotificationServiceRequestScreen(request: ServiceRequest) {
+        val content = verticalLayout()
+        content.addView(title("Service Request"))
+        content.addView(button("Back to notifications").apply {
+            setOnClickListener { showNotifications() }
+        })
+        content.addView(button("Open vehicle status").apply {
+            setOnClickListener { showVehicleDetails(request.vehicleId) }
+        })
+        content.addView(card {
+            addView(subtitle(request.title))
+            addView(text("Priority: ${request.priority.uppercase()}"))
+            addView(text("Status: ${request.status.replace('_', ' ').uppercase()}"))
+            addView(text(request.description))
+            if (request.sourceAlertId != null) {
+                addView(info("Created from vehicle alert"))
+            }
+            if (request.assignedSpecialistId != null) {
+                addView(info("Technical specialist assigned"))
+            } else {
+                addView(info("No specialist assigned yet"))
+            }
+            request.resultSummary?.let { result ->
+                addView(info("Result: $result"))
+            }
+            addServiceRequestTimestamps(request)
+        })
+
+        setContentView(scroll(content))
     }
 
     private fun showVehicleDetails(vehicleId: String) {
@@ -718,7 +794,7 @@ class MainActivity : Activity() {
                         addView(info("Created from vehicle alert"))
                     }
                     if (request.assignedSpecialistId != null) {
-                        addView(info("Specialist assigned: ${request.assignedSpecialistId}"))
+                        addView(info("Technical specialist assigned"))
                     }
                     request.resultSummary?.let { result ->
                         addView(info("Result: $result"))
@@ -1057,15 +1133,6 @@ class MainActivity : Activity() {
             "Notifications ($notificationUnreadCount unread)"
         } else {
             "Notifications"
-        }
-    }
-
-    private fun notificationSeverity(item: OwnerNotification): String {
-        val title = item.title.uppercase()
-        return when {
-            "CRITICAL" in title -> "CRITICAL"
-            "WARNING" in title -> "WARNING"
-            else -> "n/a"
         }
     }
 

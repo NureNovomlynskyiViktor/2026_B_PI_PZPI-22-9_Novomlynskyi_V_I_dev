@@ -281,7 +281,9 @@ class ApiClient(var baseUrl: String) {
     private fun parseNotification(json: JSONObject): OwnerNotification {
         return OwnerNotification(
             id = json.getString("id"),
-            alertId = json.optString("alert_id", ""),
+            alertId = json.optionalString("alert_id"),
+            serviceRequestId = json.optionalString("service_request_id"),
+            notificationType = json.optString("notification_type", "vehicle_alert"),
             title = json.optString("title", ""),
             message = json.optString("message", ""),
             isRead = json.optBoolean("is_read", false),
