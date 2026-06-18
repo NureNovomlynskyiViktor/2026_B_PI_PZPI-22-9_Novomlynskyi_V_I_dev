@@ -572,6 +572,7 @@ func TestRegisterRoutes(t *testing.T) {
 	ownerServiceRequestHandler := ownerservicerequest.NewHandler(
 		serviceRequestService{},
 		vehicleService{},
+		alertService{},
 		logger,
 	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(

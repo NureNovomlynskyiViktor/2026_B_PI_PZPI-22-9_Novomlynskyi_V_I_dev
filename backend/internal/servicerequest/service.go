@@ -55,7 +55,8 @@ func (s *service) Create(ctx context.Context, request CreateRequest) (Request, e
 		!identifier.IsUUID(request.OwnerID) ||
 		request.Title == "" ||
 		request.Description == "" ||
-		!isValidPriority(request.Priority) {
+		!isValidPriority(request.Priority) ||
+		(request.SourceAlertID != nil && !identifier.IsUUID(*request.SourceAlertID)) {
 		return Request{}, ErrInvalidInput
 	}
 
@@ -268,12 +269,25 @@ func normalizeCreateRequest(request CreateRequest) CreateRequest {
 	}
 
 	return CreateRequest{
-		VehicleID:   strings.TrimSpace(request.VehicleID),
-		OwnerID:     strings.TrimSpace(request.OwnerID),
-		Title:       strings.TrimSpace(request.Title),
-		Description: strings.TrimSpace(request.Description),
-		Priority:    priority,
+		VehicleID:     strings.TrimSpace(request.VehicleID),
+		OwnerID:       strings.TrimSpace(request.OwnerID),
+		Title:         strings.TrimSpace(request.Title),
+		Description:   strings.TrimSpace(request.Description),
+		Priority:      priority,
+		SourceAlertID: normalizeOptionalUUID(request.SourceAlertID),
 	}
+}
+
+func normalizeOptionalUUID(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return nil
+	}
+
+	return &trimmed
 }
 
 func isValidPriority(priority string) bool {

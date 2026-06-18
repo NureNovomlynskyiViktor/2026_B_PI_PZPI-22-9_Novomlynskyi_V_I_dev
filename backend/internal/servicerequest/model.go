@@ -18,6 +18,7 @@ type Request struct {
 	ID                   string     `json:"id"`
 	VehicleID            string     `json:"vehicle_id"`
 	OwnerID              string     `json:"owner_id"`
+	SourceAlertID        *string    `json:"source_alert_id,omitempty"`
 	AssignedSpecialistID *string    `json:"assigned_specialist_id,omitempty"`
 	AssignedBy           *string    `json:"assigned_by,omitempty"`
 	Title                string     `json:"title"`
@@ -34,11 +35,12 @@ type Request struct {
 }
 
 type CreateRequest struct {
-	VehicleID   string
-	OwnerID     string
-	Title       string
-	Description string
-	Priority    string
+	VehicleID     string
+	OwnerID       string
+	Title         string
+	Description   string
+	Priority      string
+	SourceAlertID *string
 }
 
 type AssignRequest struct {

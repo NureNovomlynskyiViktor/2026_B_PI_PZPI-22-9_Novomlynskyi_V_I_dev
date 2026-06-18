@@ -5,9 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
-var ErrNotFound = errors.New("service request not found")
+var (
+	ErrNotFound                  = errors.New("service request not found")
+	ErrDuplicateOpenAlertRequest = errors.New("open service request already exists for alert")
+)
 
 type Repository interface {
 	Create(ctx context.Context, request CreateRequest) (Request, error)
@@ -37,15 +41,17 @@ func (r *PostgresRepository) Create(ctx context.Context, request CreateRequest) 
 		INSERT INTO vehicle_service_requests (
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			title,
 			description,
 			priority
 		)
-		VALUES ($1, $2, $3, $4, $5)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -66,10 +72,14 @@ func (r *PostgresRepository) Create(ctx context.Context, request CreateRequest) 
 		query,
 		request.VehicleID,
 		request.OwnerID,
+		request.SourceAlertID,
 		request.Title,
 		request.Description,
 		request.Priority,
 	))
+	if isDuplicateOpenAlertRequest(err) {
+		return Request{}, ErrDuplicateOpenAlertRequest
+	}
 	if err != nil {
 		return Request{}, fmt.Errorf("create service request: %w", err)
 	}
@@ -83,6 +93,7 @@ func (r *PostgresRepository) ListForOwner(ctx context.Context, ownerID string) (
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -114,6 +125,7 @@ func (r *PostgresRepository) GetForOwner(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -140,6 +152,7 @@ func (r *PostgresRepository) ListForAdmin(ctx context.Context, status string) ([
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -173,6 +186,7 @@ func (r *PostgresRepository) GetByID(ctx context.Context, requestID string) (Req
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -212,6 +226,7 @@ func (r *PostgresRepository) Assign(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -246,6 +261,7 @@ func (r *PostgresRepository) CancelByOwner(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -276,6 +292,7 @@ func (r *PostgresRepository) CancelByAdmin(ctx context.Context, requestID string
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -303,6 +320,7 @@ func (r *PostgresRepository) ListForSpecialist(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -334,6 +352,7 @@ func (r *PostgresRepository) GetForSpecialist(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -370,6 +389,7 @@ func (r *PostgresRepository) Start(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -406,6 +426,7 @@ func (r *PostgresRepository) Complete(
 			id,
 			vehicle_id,
 			owner_id,
+			source_alert_id,
 			assigned_specialist_id,
 			assigned_by,
 			title,
@@ -483,6 +504,7 @@ func getRequest(
 func scanRequest(row scanner) (Request, error) {
 	var (
 		item                 Request
+		sourceAlertID        sql.NullString
 		assignedSpecialistID sql.NullString
 		assignedBy           sql.NullString
 		resultSummary        sql.NullString
@@ -496,6 +518,7 @@ func scanRequest(row scanner) (Request, error) {
 		&item.ID,
 		&item.VehicleID,
 		&item.OwnerID,
+		&sourceAlertID,
 		&assignedSpecialistID,
 		&assignedBy,
 		&item.Title,
@@ -513,6 +536,9 @@ func scanRequest(row scanner) (Request, error) {
 		return Request{}, err
 	}
 
+	if sourceAlertID.Valid {
+		item.SourceAlertID = &sourceAlertID.String
+	}
 	if assignedSpecialistID.Valid {
 		item.AssignedSpecialistID = &assignedSpecialistID.String
 	}
@@ -536,4 +562,14 @@ func scanRequest(row scanner) (Request, error) {
 	}
 
 	return item, nil
+}
+
+func isDuplicateOpenAlertRequest(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	message := err.Error()
+	return strings.Contains(message, "vehicle_service_requests_open_source_alert_unique") ||
+		strings.Contains(message, "duplicate key")
 }

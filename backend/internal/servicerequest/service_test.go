@@ -20,12 +20,14 @@ const (
 func TestCreateNormalizesAndDefaultsPriority(t *testing.T) {
 	repo := &fakeRepository{}
 	service := NewService(repo, &fakeAssignments{})
+	sourceAlertID := " 66666666-6666-6666-6666-666666666666 "
 
 	item, err := service.Create(context.Background(), CreateRequest{
-		VehicleID:   testVehicleID,
-		OwnerID:     testOwnerID,
-		Title:       "  Strange engine sound ",
-		Description: "  Noise appears above 2000 RPM ",
+		VehicleID:     testVehicleID,
+		OwnerID:       testOwnerID,
+		Title:         "  Strange engine sound ",
+		Description:   "  Noise appears above 2000 RPM ",
+		SourceAlertID: &sourceAlertID,
 	})
 	if err != nil {
 		t.Fatalf("Create returned error: %v", err)
@@ -35,6 +37,10 @@ func TestCreateNormalizesAndDefaultsPriority(t *testing.T) {
 	}
 	if repo.created.Title != "Strange engine sound" {
 		t.Fatalf("expected trimmed title, got %q", repo.created.Title)
+	}
+	if repo.created.SourceAlertID == nil ||
+		*repo.created.SourceAlertID != "66666666-6666-6666-6666-666666666666" {
+		t.Fatalf("expected trimmed source alert ID, got %#v", repo.created.SourceAlertID)
 	}
 }
 
@@ -47,6 +53,23 @@ func TestCreateRejectsInvalidInput(t *testing.T) {
 		Title:       " ",
 		Description: "details",
 		Priority:    PriorityNormal,
+	})
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput, got %v", err)
+	}
+}
+
+func TestCreateRejectsInvalidSourceAlertID(t *testing.T) {
+	service := NewService(&fakeRepository{}, &fakeAssignments{})
+	sourceAlertID := "not-a-uuid"
+
+	_, err := service.Create(context.Background(), CreateRequest{
+		VehicleID:     testVehicleID,
+		OwnerID:       testOwnerID,
+		Title:         "Engine warning",
+		Description:   "Owner requests diagnostics",
+		Priority:      PriorityHigh,
+		SourceAlertID: &sourceAlertID,
 	})
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput, got %v", err)

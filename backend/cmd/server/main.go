@@ -200,6 +200,7 @@ func main() {
 	ownerServiceRequestHandler := ownerservicerequest.NewHandler(
 		serviceRequestService,
 		vehicleService,
+		alertService,
 		log,
 	)
 	ownerSpecialistHandler := ownerspecialist.NewHandler(
