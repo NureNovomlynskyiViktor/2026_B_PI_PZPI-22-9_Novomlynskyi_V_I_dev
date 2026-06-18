@@ -63,6 +63,33 @@ data class MaintenanceRecord(
     val createdAt: String,
 )
 
+data class ServiceRequest(
+    val id: String,
+    val vehicleId: String,
+    val ownerId: String,
+    val sourceAlertId: String?,
+    val assignedSpecialistId: String?,
+    val assignedBy: String?,
+    val title: String,
+    val description: String,
+    val priority: String,
+    val status: String,
+    val resultSummary: String?,
+    val createdAt: String,
+    val updatedAt: String,
+    val assignedAt: String?,
+    val startedAt: String?,
+    val completedAt: String?,
+    val cancelledAt: String?,
+)
+
+data class ServiceRequestDraft(
+    val title: String,
+    val description: String,
+    val priority: String,
+    val sourceAlertId: String? = null,
+)
+
 data class OwnerNotification(
     val id: String,
     val alertId: String,

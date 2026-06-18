@@ -10,6 +10,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 - Owner vehicles screen.
 - Connect vehicle screen with manual activation-code entry and QR scanning.
 - Vehicle status/details screen.
+- Service request screens for creating and tracking owner diagnostic requests.
 
 The vehicle details screen shows:
 
@@ -18,6 +19,7 @@ The vehicle details screen shows:
 - overall vehicle status;
 - latest telemetry summary;
 - active alerts;
+- owner service requests, including requests linked to active warning/critical alerts;
 - read-only technical thresholds.
 
 Threshold editing is not available in the owner mobile app.
@@ -32,8 +34,19 @@ The app uses the existing backend endpoints:
 - `POST /api/v1/me/vehicle-activations/claim`
 - `GET /api/v1/me/vehicles/{vehicle_id}/status`
 - `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
+- `GET /api/v1/me/service-requests`
+- `POST /api/v1/me/vehicles/{vehicle_id}/service-requests`
+- `PATCH /api/v1/me/service-requests/{request_id}/cancel`
 
 The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
+
+## Service Requests
+
+On the vehicle status screen, owners can open `Service Requests` to view diagnostic/service requests for the selected vehicle. They can create a manual request for vehicles in any state, including `NORMAL`, `UNKNOWN`, `WARNING`, and `CRITICAL`.
+
+Each active warning or critical alert also offers `Create service request`. The app opens an editable form prefilled from the alert type, message, and recommendation. Critical alerts default to `high` priority; warning alerts default to `normal` priority. The request is linked to the alert through `source_alert_id`, but creating the request does not resolve the alert.
+
+Only pending service requests can be cancelled from the owner app. Completed requests display the specialist result summary when available.
 
 ## Vehicle Activation QR Codes
 

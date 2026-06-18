@@ -81,6 +81,39 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseMaintenanceRecord(items.getJSONObject(index)) }
     }
 
+    fun listServiceRequests(token: String): List<ServiceRequest> {
+        val payload = request("GET", "/api/v1/me/service-requests", token)
+        val items = JSONArray(payload)
+        return List(items.length()) { index -> parseServiceRequest(items.getJSONObject(index)) }
+    }
+
+    fun createServiceRequest(
+        token: String,
+        vehicleId: String,
+        draft: ServiceRequestDraft,
+    ): ServiceRequest {
+        val body = JSONObject()
+            .put("title", draft.title)
+            .put("description", draft.description)
+            .put("priority", draft.priority)
+        if (!draft.sourceAlertId.isNullOrBlank()) {
+            body.put("source_alert_id", draft.sourceAlertId)
+        }
+
+        val payload = request(
+            "POST",
+            "/api/v1/me/vehicles/$vehicleId/service-requests",
+            token,
+            body.toString(),
+        )
+        return parseServiceRequest(JSONObject(payload))
+    }
+
+    fun cancelServiceRequest(token: String, requestId: String): ServiceRequest {
+        val payload = request("PATCH", "/api/v1/me/service-requests/$requestId/cancel", token)
+        return parseServiceRequest(JSONObject(payload))
+    }
+
     fun listNotifications(token: String): List<OwnerNotification> {
         val payload = request("GET", "/api/v1/me/notifications", token)
         val items = JSONArray(payload)
@@ -220,6 +253,28 @@ class ApiClient(var baseUrl: String) {
             description = json.optString("description", ""),
             serviceDate = json.optString("service_date", ""),
             createdAt = json.optString("created_at", ""),
+        )
+    }
+
+    private fun parseServiceRequest(json: JSONObject): ServiceRequest {
+        return ServiceRequest(
+            id = json.getString("id"),
+            vehicleId = json.optString("vehicle_id", ""),
+            ownerId = json.optString("owner_id", ""),
+            sourceAlertId = json.optionalString("source_alert_id"),
+            assignedSpecialistId = json.optionalString("assigned_specialist_id"),
+            assignedBy = json.optionalString("assigned_by"),
+            title = json.optString("title", ""),
+            description = json.optString("description", ""),
+            priority = json.optString("priority", ""),
+            status = json.optString("status", ""),
+            resultSummary = json.optionalString("result_summary"),
+            createdAt = json.optString("created_at", ""),
+            updatedAt = json.optString("updated_at", ""),
+            assignedAt = json.optionalString("assigned_at"),
+            startedAt = json.optionalString("started_at"),
+            completedAt = json.optionalString("completed_at"),
+            cancelledAt = json.optionalString("cancelled_at"),
         )
     }
 

@@ -12,9 +12,11 @@ import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import com.google.zxing.integration.android.IntentIntegrator
 import java.util.concurrent.Executors
@@ -651,6 +653,197 @@ class MainActivity : Activity() {
         setContentView(scroll(content))
     }
 
+    private fun showServiceRequests(vehicleId: String, successMessage: String? = null) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Loading service requests...")
+
+        runAsync(
+            task = {
+                apiClient.listServiceRequests(token)
+                    .filter { request -> request.vehicleId == vehicleId }
+            },
+            onSuccess = { requests ->
+                showServiceRequestsScreen(vehicleId, requests, successMessage)
+            },
+            onError = { error ->
+                showErrorScreen("Could not load service requests: ${error.userMessage()}") {
+                    showVehicleDetails(vehicleId)
+                }
+            },
+        )
+    }
+
+    private fun showServiceRequestsScreen(
+        vehicleId: String,
+        requests: List<ServiceRequest>,
+        successMessage: String? = null,
+    ) {
+        val content = verticalLayout()
+        content.addView(title("Service Requests"))
+        content.addView(button("Back to status").apply {
+            setOnClickListener { showVehicleDetails(vehicleId) }
+        })
+        content.addView(button("Refresh requests").apply {
+            setOnClickListener { showServiceRequests(vehicleId) }
+        })
+        content.addView(button("Create manual request").apply {
+            setOnClickListener {
+                showServiceRequestForm(
+                    vehicleId,
+                    ServiceRequestDraft(
+                        title = "",
+                        description = "",
+                        priority = "normal",
+                    ),
+                )
+            }
+        })
+
+        if (!successMessage.isNullOrBlank()) {
+            content.addView(info(successMessage).apply {
+                setTextColor(Color.rgb(34, 139, 92))
+            })
+        }
+
+        if (requests.isEmpty()) {
+            content.addView(emptyState("No service requests for this vehicle yet."))
+        } else {
+            requests.forEach { request ->
+                content.addView(card {
+                    addView(subtitle(request.title))
+                    addView(text("Priority: ${request.priority.uppercase()}"))
+                    addView(text("Status: ${request.status.replace('_', ' ').uppercase()}"))
+                    addView(text(request.description))
+                    if (request.sourceAlertId != null) {
+                        addView(info("Created from vehicle alert"))
+                    }
+                    if (request.assignedSpecialistId != null) {
+                        addView(info("Specialist assigned: ${request.assignedSpecialistId}"))
+                    }
+                    request.resultSummary?.let { result ->
+                        addView(info("Result: $result"))
+                    }
+                    addServiceRequestTimestamps(request)
+                    if (request.status == "pending") {
+                        addView(button("Cancel request").apply {
+                            setOnClickListener { cancelServiceRequest(vehicleId, request.id) }
+                        })
+                    }
+                })
+            }
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun showServiceRequestForm(
+        vehicleId: String,
+        draft: ServiceRequestDraft,
+        message: String? = null,
+        isError: Boolean = false,
+    ) {
+        val content = verticalLayout()
+        content.addView(title("Create Service Request"))
+        content.addView(subtitle("Describe what should be checked by a technical specialist."))
+
+        val titleInput = input("Title", draft.title)
+        val descriptionInput = multilineInput("Description", draft.description)
+        val priorityInput = prioritySpinner(draft.priority)
+        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
+        val createButton = button("Create request")
+
+        if (!message.isNullOrBlank()) {
+            statusView.setTextColor(
+                if (isError) Color.rgb(180, 35, 24) else Color.rgb(34, 139, 92),
+            )
+        }
+
+        if (draft.sourceAlertId != null) {
+            content.addView(info("Linked to active vehicle alert: ${draft.sourceAlertId}"))
+            content.addView(info("Creating this request will not resolve the alert automatically."))
+        } else {
+            content.addView(info("Manual request. It is not linked to an alert."))
+        }
+
+        content.addView(label("Title"))
+        content.addView(titleInput)
+        content.addView(label("Description"))
+        content.addView(descriptionInput)
+        content.addView(label("Priority"))
+        content.addView(priorityInput)
+        content.addView(createButton)
+        content.addView(button("Back to status").apply {
+            setOnClickListener { showVehicleDetails(vehicleId) }
+        })
+        content.addView(button("View requests").apply {
+            setOnClickListener { showServiceRequests(vehicleId) }
+        })
+        content.addView(statusView)
+
+        createButton.setOnClickListener {
+            val title = titleInput.text.toString().trim()
+            val description = descriptionInput.text.toString().trim()
+            val priority = priorityInput.selectedItem?.toString() ?: "normal"
+
+            if (title.isBlank() || description.isBlank()) {
+                statusView.text = "Title and description are required."
+                statusView.setTextColor(Color.rgb(180, 35, 24))
+                return@setOnClickListener
+            }
+
+            val token = sessionStore.token ?: return@setOnClickListener showLoginScreen()
+            val request = ServiceRequestDraft(
+                title = title,
+                description = description,
+                priority = priority,
+                sourceAlertId = draft.sourceAlertId,
+            )
+            createButton.isEnabled = false
+            statusView.text = "Creating service request..."
+            statusView.setTextColor(Color.rgb(80, 80, 80))
+
+            runAsync(
+                task = {
+                    apiClient.createServiceRequest(token, vehicleId, request)
+                },
+                onSuccess = {
+                    showServiceRequests(vehicleId, "Service request created.")
+                },
+                onError = { error ->
+                    createButton.isEnabled = true
+                    val duplicateHint = if (error is ApiException && error.statusCode == 409) {
+                        " An open service request already exists for this alert."
+                    } else {
+                        ""
+                    }
+                    statusView.text = error.userMessage() + duplicateHint
+                    statusView.setTextColor(Color.rgb(180, 35, 24))
+                },
+            )
+        }
+
+        setContentView(scroll(content))
+    }
+
+    private fun cancelServiceRequest(vehicleId: String, requestId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        showLoading("Cancelling service request...")
+
+        runAsync(
+            task = {
+                apiClient.cancelServiceRequest(token, requestId)
+            },
+            onSuccess = {
+                showServiceRequests(vehicleId, "Service request cancelled.")
+            },
+            onError = { error ->
+                showErrorScreen("Could not cancel service request: ${error.userMessage()}") {
+                    showServiceRequests(vehicleId)
+                }
+            },
+        )
+    }
+
     private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
         val vehicle = status.vehicle
         val content = verticalLayout()
@@ -708,6 +901,26 @@ class MainActivity : Activity() {
         })
 
         content.addView(card {
+            addView(subtitle("Service Requests"))
+            addView(info("Create diagnostic requests for this vehicle and track current work status."))
+            addView(button("View requests").apply {
+                setOnClickListener { showServiceRequests(vehicle.id) }
+            })
+            addView(button("Create manual request").apply {
+                setOnClickListener {
+                    showServiceRequestForm(
+                        vehicle.id,
+                        ServiceRequestDraft(
+                            title = "",
+                            description = "",
+                            priority = "normal",
+                        ),
+                    )
+                }
+            })
+        })
+
+        content.addView(card {
             addView(subtitle("Active Alerts"))
             if (status.activeAlerts.isEmpty()) {
                 addView(emptyState("No active alerts. The vehicle is currently within configured monitoring limits."))
@@ -717,6 +930,16 @@ class MainActivity : Activity() {
                     addView(text(alert.message))
                     alert.recommendation?.let { addView(info("Recommendation: $it")) }
                     addView(text("Created: ${alert.createdAt}", small = true))
+                    if (alert.isServiceRequestEligible()) {
+                        addView(button("Create service request").apply {
+                            setOnClickListener {
+                                showServiceRequestForm(
+                                    vehicle.id,
+                                    ServiceRequestDefaults.fromAlert(alert),
+                                )
+                            }
+                        })
+                    }
                     addView(button("Resolve").apply {
                         setOnClickListener { resolveAlert(vehicle.id, alert.id) }
                     })
@@ -887,6 +1110,19 @@ class MainActivity : Activity() {
         return Regex("^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$").matches(normalized)
     }
 
+    private fun Alert.isServiceRequestEligible(): Boolean {
+        return severity.equals("warning", ignoreCase = true) ||
+            severity.equals("critical", ignoreCase = true)
+    }
+
+    private fun LinearLayout.addServiceRequestTimestamps(request: ServiceRequest) {
+        addView(text("Created: ${request.createdAt}", small = true))
+        request.assignedAt?.let { addView(text("Assigned: $it", small = true)) }
+        request.startedAt?.let { addView(text("Started: $it", small = true)) }
+        request.completedAt?.let { addView(text("Completed: $it", small = true)) }
+        request.cancelledAt?.let { addView(text("Cancelled: $it", small = true)) }
+    }
+
     private fun LinearLayout.addTelemetryMetrics(telemetry: TelemetryRecord) {
         addView(metricRow("Engine temperature", "${telemetry.engineTemperature} C"))
         addView(metricRow("Battery voltage", "${telemetry.batteryVoltage} V"))
@@ -976,6 +1212,30 @@ class MainActivity : Activity() {
             this.hint = hint
             setText(value)
             setSingleLine()
+        }
+    }
+
+    private fun multilineInput(hint: String, value: String = ""): EditText {
+        return EditText(this).apply {
+            this.hint = hint
+            setText(value)
+            minLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            gravity = Gravity.TOP
+        }
+    }
+
+    private fun prioritySpinner(priority: String): Spinner {
+        val options = listOf("low", "normal", "high")
+        return Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                options,
+            )
+            setSelection(options.indexOf(priority).takeIf { it >= 0 } ?: 1)
         }
     }
 
