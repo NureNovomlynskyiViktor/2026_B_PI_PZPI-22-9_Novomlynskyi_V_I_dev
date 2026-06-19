@@ -30,7 +30,7 @@ type Service interface {
 	ListForAdmin(ctx context.Context, status string) ([]Request, error)
 	GetForAdmin(ctx context.Context, requestID string) (Request, error)
 	Assign(ctx context.Context, request AssignRequest) (Request, error)
-	CancelByAdmin(ctx context.Context, requestID string) (Request, error)
+	CancelByAdmin(ctx context.Context, request AdminCancelRequest) (Request, error)
 	ListForSpecialist(ctx context.Context, specialistID string) ([]Request, error)
 	GetForSpecialist(ctx context.Context, specialistID string, requestID string) (Request, error)
 	Start(ctx context.Context, specialistID string, requestID string) (Request, error)
@@ -163,12 +163,15 @@ func (s *service) Assign(ctx context.Context, request AssignRequest) (Request, e
 	)
 }
 
-func (s *service) CancelByAdmin(ctx context.Context, requestID string) (Request, error) {
-	if !identifier.IsUUID(requestID) {
+func (s *service) CancelByAdmin(
+	ctx context.Context,
+	request AdminCancelRequest,
+) (Request, error) {
+	if !identifier.IsUUID(request.RequestID) || !identifier.IsUUID(request.AdminID) {
 		return Request{}, ErrNotFound
 	}
 
-	current, err := s.repository.GetByID(ctx, requestID)
+	current, err := s.repository.GetByID(ctx, request.RequestID)
 	if err != nil {
 		return Request{}, err
 	}
@@ -176,7 +179,7 @@ func (s *service) CancelByAdmin(ctx context.Context, requestID string) (Request,
 		return Request{}, ErrInvalidTransition
 	}
 
-	return s.repository.CancelByAdmin(ctx, requestID)
+	return s.repository.CancelByAdmin(ctx, request.AdminID, request.RequestID)
 }
 
 func (s *service) ListForSpecialist(

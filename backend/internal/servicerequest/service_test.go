@@ -176,6 +176,28 @@ func TestAdminReassignOnlyWhileAssigned(t *testing.T) {
 	}
 }
 
+func TestAdminCancelPropagatesActor(t *testing.T) {
+	repo := &fakeRepository{current: Request{
+		ID:     testRequestID,
+		Status: StatusAssigned,
+	}}
+	service := NewService(repo, &fakeAssignments{})
+
+	item, err := service.CancelByAdmin(context.Background(), AdminCancelRequest{
+		RequestID: testRequestID,
+		AdminID:   testAdminID,
+	})
+	if err != nil {
+		t.Fatalf("CancelByAdmin returned error: %v", err)
+	}
+	if item.Status != StatusCancelled {
+		t.Fatalf("expected cancelled status, got %q", item.Status)
+	}
+	if repo.adminID != testAdminID {
+		t.Fatalf("expected admin actor %q, got %q", testAdminID, repo.adminID)
+	}
+}
+
 func TestSpecialistStartAndCompleteTransitions(t *testing.T) {
 	repo := &fakeRepository{current: Request{
 		ID:                   testRequestID,
@@ -238,6 +260,7 @@ type fakeRepository struct {
 	created       CreateRequest
 	current       Request
 	assignCalls   int
+	adminID       string
 	startCalls    int
 	completeCalls int
 }
@@ -283,7 +306,8 @@ func (r *fakeRepository) CancelByOwner(context.Context, string, string) (Request
 	return r.current, nil
 }
 
-func (r *fakeRepository) CancelByAdmin(context.Context, string) (Request, error) {
+func (r *fakeRepository) CancelByAdmin(_ context.Context, adminID string, _ string) (Request, error) {
+	r.adminID = adminID
 	r.current.Status = StatusCancelled
 	return r.current, nil
 }

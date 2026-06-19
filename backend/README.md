@@ -709,6 +709,8 @@ Each successful deactivation or reactivation writes an `audit_logs` record in th
 
 Administrators can inspect audit history with `GET /api/v1/admin/audit-logs`. The endpoint is read-only and supports `action`, `actor_id`, `actor_search`, `entity_type`, `entity_id`, `date_from`, `date_to`, `limit`, and `offset` query filters. It returns newest records first in `items` with nullable actor context, JSON metadata, and pagination details. Audit read access does not expose password hashes, OAuth identities, or other authentication secrets.
 
+Administrative service-request assignment, reassignment, and cancellation are also recorded as `service_request.assigned`, `service_request.reassigned`, and `service_request.cancelled` audit actions. These records use `entity_type = service_request` and include non-sensitive request context such as vehicle, owner, title, priority, status transition, and previous/new specialist identifiers.
+
 Hard deletion of users is intentionally unsupported. A later privacy-oriented anonymization workflow may be added separately for cases where personal data must be minimized while preserving required operational history.
 
 ### Administrator specialist assignment

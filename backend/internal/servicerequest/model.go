@@ -48,3 +48,8 @@ type AssignRequest struct {
 	SpecialistID string
 	AdminID      string
 }
+
+type AdminCancelRequest struct {
+	RequestID string
+	AdminID   string
+}

@@ -266,7 +266,7 @@ func (serviceRequestService) Assign(
 
 func (serviceRequestService) CancelByAdmin(
 	context.Context,
-	string,
+	servicerequest.AdminCancelRequest,
 ) (servicerequest.Request, error) {
 	return servicerequest.Request{ID: testID, Status: servicerequest.StatusCancelled}, nil
 }

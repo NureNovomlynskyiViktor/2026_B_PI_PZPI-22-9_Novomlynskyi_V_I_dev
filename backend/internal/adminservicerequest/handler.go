@@ -20,7 +20,7 @@ type ServiceRequestService interface {
 	ListForAdmin(ctx context.Context, status string) ([]servicerequest.Request, error)
 	GetForAdmin(ctx context.Context, requestID string) (servicerequest.Request, error)
 	Assign(ctx context.Context, request servicerequest.AssignRequest) (servicerequest.Request, error)
-	CancelByAdmin(ctx context.Context, requestID string) (servicerequest.Request, error)
+	CancelByAdmin(ctx context.Context, request servicerequest.AdminCancelRequest) (servicerequest.Request, error)
 }
 
 type Handler struct {
@@ -132,7 +132,10 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.requests.CancelByAdmin(r.Context(), requestID)
+	item, err := h.requests.CancelByAdmin(r.Context(), servicerequest.AdminCancelRequest{
+		RequestID: requestID,
+		AdminID:   user.ID,
+	})
 	if errors.Is(err, servicerequest.ErrNotFound) {
 		response.Error(w, http.StatusNotFound, "service request not found")
 		return

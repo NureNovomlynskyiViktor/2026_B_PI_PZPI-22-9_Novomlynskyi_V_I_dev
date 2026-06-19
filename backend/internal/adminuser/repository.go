@@ -3,11 +3,11 @@ package adminuser
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auditlog"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auth"
 )
 
@@ -17,7 +17,7 @@ var (
 	ErrAlreadyActive        = errors.New("user already active")
 	ErrLastAdministrator    = errors.New("last active administrator cannot be deactivated")
 	ErrSpecialistActiveWork = errors.New("technical specialist has active service requests")
-	ErrAuditInsertFailed    = errors.New("audit insert failed")
+	ErrAuditInsertFailed    = auditlog.ErrWriteFailed
 )
 
 type Repository interface {
@@ -327,35 +327,22 @@ func insertAuditLog(
 	actorID string,
 	action string,
 	targetID string,
-	metadata []byte,
+	metadata map[string]any,
 ) error {
-	const query = `
-		INSERT INTO audit_logs (
-			user_id,
-			action,
-			entity_type,
-			entity_id,
-			metadata
-		)
-		VALUES ($1, $2, $3, $4, $5)
-	`
-
-	if _, err := tx.ExecContext(
+	return auditlog.NewPostgresWriter().Write(
 		ctx,
-		query,
-		actorID,
-		action,
-		EntityTypeUser,
-		targetID,
-		metadata,
-	); err != nil {
-		return fmt.Errorf("%w: %v", ErrAuditInsertFailed, err)
-	}
-
-	return nil
+		tx,
+		auditlog.Entry{
+			ActorID:    actorID,
+			Action:     action,
+			EntityType: EntityTypeUser,
+			EntityID:   targetID,
+			Metadata:   metadata,
+		},
+	)
 }
 
-func auditMetadata(previous User, next User, reason *string) []byte {
+func auditMetadata(previous User, next User, reason *string) map[string]any {
 	metadata := map[string]any{
 		"target_email":            next.Email,
 		"target_role":             next.Role,
@@ -368,12 +355,7 @@ func auditMetadata(previous User, next User, reason *string) []byte {
 		metadata["reason"] = *reason
 	}
 
-	payload, err := json.Marshal(metadata)
-	if err != nil {
-		return []byte(`{}`)
-	}
-
-	return payload
+	return metadata
 }
 
 type queryer interface {

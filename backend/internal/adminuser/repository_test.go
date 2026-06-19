@@ -1,7 +1,6 @@
 package adminuser
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -26,21 +25,17 @@ func TestAuditMetadataIncludesLifecycleContextAndReason(t *testing.T) {
 		&reason,
 	)
 
-	var payload map[string]any
-	if err := json.Unmarshal(metadata, &payload); err != nil {
-		t.Fatalf("metadata was not valid JSON: %v", err)
+	if metadata["target_email"] != "owner@example.com" {
+		t.Fatalf("unexpected target email: %#v", metadata["target_email"])
 	}
-	if payload["target_email"] != "owner@example.com" {
-		t.Fatalf("unexpected target email: %#v", payload["target_email"])
+	if metadata["target_role"] != auth.DefaultRoleCode {
+		t.Fatalf("unexpected target role: %#v", metadata["target_role"])
 	}
-	if payload["target_role"] != auth.DefaultRoleCode {
-		t.Fatalf("unexpected target role: %#v", payload["target_role"])
+	if metadata["previous_active_state"] != true || metadata["new_active_state"] != false {
+		t.Fatalf("unexpected active-state metadata: %#v", metadata)
 	}
-	if payload["previous_active_state"] != true || payload["new_active_state"] != false {
-		t.Fatalf("unexpected active-state metadata: %#v", payload)
-	}
-	if payload["reason"] != reason {
-		t.Fatalf("unexpected reason: %#v", payload["reason"])
+	if metadata["reason"] != reason {
+		t.Fatalf("unexpected reason: %#v", metadata["reason"])
 	}
 }
 
@@ -51,11 +46,7 @@ func TestAuditMetadataOmitsBlankReason(t *testing.T) {
 		nil,
 	)
 
-	var payload map[string]any
-	if err := json.Unmarshal(metadata, &payload); err != nil {
-		t.Fatalf("metadata was not valid JSON: %v", err)
-	}
-	if _, ok := payload["reason"]; ok {
-		t.Fatalf("reason should be omitted when absent: %#v", payload)
+	if _, ok := metadata["reason"]; ok {
+		t.Fatalf("reason should be omitted when absent: %#v", metadata)
 	}
 }
