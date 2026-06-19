@@ -8,16 +8,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auditlog"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/device"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/vehicle"
 )
 
+const (
+	ActionVehicleActivationCreated = "vehicle.activation_created"
+	EntityTypeVehicle              = "vehicle"
+)
+
 type PostgresRepository struct {
-	db *sql.DB
+	db     *sql.DB
+	audits auditlog.Writer
 }
 
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
-	return &PostgresRepository{db: db}
+	return &PostgresRepository{
+		db:     db,
+		audits: auditlog.NewPostgresWriter(),
+	}
 }
 
 func (r *PostgresRepository) CreateUnclaimed(
@@ -57,15 +67,20 @@ func (r *PostgresRepository) CreateUnclaimed(
 		return CreateResult{}, err
 	}
 
+	result := CreateResult{
+		Vehicle:    vehicleItem,
+		Device:     deviceItem,
+		Activation: activation,
+	}
+	if err := r.writeActivationCreatedAudit(ctx, tx, input, result); err != nil {
+		return CreateResult{}, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return CreateResult{}, fmt.Errorf("commit vehicle activation transaction: %w", err)
 	}
 
-	return CreateResult{
-		Vehicle:    vehicleItem,
-		Device:     deviceItem,
-		Activation: activation,
-	}, nil
+	return result, nil
 }
 
 func (r *PostgresRepository) Claim(
@@ -316,6 +331,69 @@ func insertActivationCode(
 	}
 
 	return item, nil
+}
+
+func (r *PostgresRepository) writeActivationCreatedAudit(
+	ctx context.Context,
+	tx auditlog.Executor,
+	input CreateInput,
+	result CreateResult,
+) error {
+	writer := r.audits
+	if writer == nil {
+		writer = auditlog.NewPostgresWriter()
+	}
+
+	if err := writer.Write(ctx, tx, activationCreatedAuditEntry(input, result)); err != nil {
+		return fmt.Errorf("write vehicle activation audit: %w", err)
+	}
+
+	return nil
+}
+
+func activationCreatedAuditEntry(input CreateInput, result CreateResult) auditlog.Entry {
+	return auditlog.Entry{
+		ActorID:    input.CreatedBy,
+		Action:     ActionVehicleActivationCreated,
+		EntityType: EntityTypeVehicle,
+		EntityID:   result.Vehicle.ID,
+		Metadata:   activationCreatedAuditMetadata(input, result),
+	}
+}
+
+func activationCreatedAuditMetadata(
+	input CreateInput,
+	result CreateResult,
+) map[string]any {
+	return map[string]any{
+		"vehicle_id":              result.Vehicle.ID,
+		"device_id":               result.Device.ID,
+		"device_uid":              result.Device.DeviceUID,
+		"vin":                     stringValue(result.Vehicle.VIN),
+		"brand":                   result.Vehicle.Brand,
+		"model":                   result.Vehicle.Model,
+		"year":                    intValue(result.Vehicle.Year),
+		"license_plate":           stringValue(result.Vehicle.LicensePlate),
+		"activation_id":           result.Activation.ID,
+		"activation_expires_at":   result.Activation.ExpiresAt,
+		"default_threshold_count": len(input.DefaultRules),
+	}
+}
+
+func stringValue(value *string) any {
+	if value == nil {
+		return nil
+	}
+
+	return *value
+}
+
+func intValue(value *int16) any {
+	if value == nil {
+		return nil
+	}
+
+	return *value
 }
 
 func assignVehicleOwner(

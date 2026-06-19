@@ -711,6 +711,8 @@ Administrators can inspect audit history with `GET /api/v1/admin/audit-logs`. Th
 
 Administrative service-request assignment, reassignment, and cancellation are also recorded as `service_request.assigned`, `service_request.reassigned`, and `service_request.cancelled` audit actions. These records use `entity_type = service_request` and include non-sensitive request context such as vehicle, owner, title, priority, status transition, and previous/new specialist identifiers.
 
+Administrator vehicle onboarding writes `vehicle.activation_created` with `entity_type = vehicle`. Metadata includes vehicle and device identifiers, VIN, brand, model, year, license plate, activation record ID, activation expiration, and default threshold count; it never includes the plaintext activation code or activation-code hash.
+
 Hard deletion of users is intentionally unsupported. A later privacy-oriented anonymization workflow may be added separately for cases where personal data must be minimized while preserving required operational history.
 
 ### Administrator specialist assignment
