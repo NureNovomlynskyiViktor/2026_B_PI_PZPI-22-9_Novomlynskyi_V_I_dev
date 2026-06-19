@@ -15,7 +15,6 @@ import type {
 } from '../api/types';
 import {
   AlertIncidentPanel,
-  formatAlertParameter,
   splitAlertsByLifecycle,
 } from './AlertIncidentPanel';
 import { DemoTelemetryPanel } from './DemoTelemetryPanel';
@@ -53,9 +52,6 @@ export function Dashboard({ token, onLogout }: Props) {
   const [isLoadingSpecialists, setIsLoadingSpecialists] = useState(false);
   const [isAssigningSpecialist, setIsAssigningSpecialist] = useState(false);
   const [removingSpecialistID, setRemovingSpecialistID] = useState<string | null>(null);
-  const [resolvingAlertID, setResolvingAlertID] = useState<string | null>(null);
-  const [alertMessage, setAlertMessage] = useState<string | null>(null);
-  const [alertError, setAlertError] = useState<string | null>(null);
   const [specialistMessage, setSpecialistMessage] = useState<string | null>(null);
   const [specialistError, setSpecialistError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,26 +201,6 @@ export function Dashboard({ token, onLogout }: Props) {
     setAllDevices(ownedDevices);
   }
 
-  async function handleResolveAlert(alertID: string) {
-    setResolvingAlertID(alertID);
-    setAlertMessage(null);
-    setAlertError(null);
-
-    try {
-      const resolved = await api.resolveAlert(token, alertID);
-      setAlertMessage(
-        `${formatAlertParameter(resolved.type)} incident confirmed resolved.`,
-      );
-      if (selectedVehicleID) {
-        await loadSelectedVehicle(selectedVehicleID, false);
-      }
-    } catch (err) {
-      setAlertError(err instanceof Error ? err.message : 'Failed to resolve alert');
-    } finally {
-      setResolvingAlertID(null);
-    }
-  }
-
   async function handleAssignSpecialist(email: string) {
     if (!selectedVehicleID) {
       setSpecialistError('Select a vehicle before assigning a specialist');
@@ -289,8 +265,6 @@ export function Dashboard({ token, onLogout }: Props) {
     setAlerts([]);
     setThresholds([]);
     setSpecialists([]);
-    setAlertMessage(null);
-    setAlertError(null);
     setSpecialistMessage(null);
     setSpecialistError(null);
     setSelectedDeviceUID(null);
@@ -358,8 +332,6 @@ export function Dashboard({ token, onLogout }: Props) {
             status={vehicleStatus}
             isLoading={isRefreshingStatus || isLoadingDashboard}
           />
-          {alertMessage && <div className="success-box">{alertMessage}</div>}
-          {alertError && <div className="error-box inline">{alertError}</div>}
           <AlertIncidentPanel
             title="Active conditions"
             description="Current warning and critical conditions. These remain open until telemetry stabilizes."
@@ -369,17 +341,15 @@ export function Dashboard({ token, onLogout }: Props) {
           />
           <AlertIncidentPanel
             title="Cleared - awaiting inspection"
-            description="Telemetry has returned to the recovery zone. Confirm resolution only after the cause has been inspected."
+            description="Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required."
             alerts={clearedAlerts}
             isLoading={isLoadingAlerts || isLoadingDashboard}
             emptyMessage="No cleared incidents are awaiting confirmation."
-            actionLabel="Confirm resolved"
-            actingAlertID={resolvingAlertID}
-            onAction={handleResolveAlert}
+            clearedNote="Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required."
           />
           <AlertIncidentPanel
             title="Resolved incidents"
-            description="Manually confirmed alert incidents for this vehicle."
+            description="Specialist-confirmed incident history for this vehicle."
             alerts={resolvedAlerts}
             isLoading={isLoadingAlerts || isLoadingDashboard}
             emptyMessage="No resolved incidents are recorded for this vehicle."

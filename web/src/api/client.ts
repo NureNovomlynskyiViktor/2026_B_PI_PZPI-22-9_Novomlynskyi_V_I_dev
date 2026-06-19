@@ -217,16 +217,6 @@ export const api = {
     );
   },
 
-  resolveAlert(token: string, alertID: string): Promise<Alert> {
-    return apiRequest<Alert>(
-      `/api/v1/me/alerts/${alertID}/resolve`,
-      {
-        method: 'PATCH',
-      },
-      token,
-    );
-  },
-
   listVehicleThresholds(
     token: string,
     vehicleID: string,
