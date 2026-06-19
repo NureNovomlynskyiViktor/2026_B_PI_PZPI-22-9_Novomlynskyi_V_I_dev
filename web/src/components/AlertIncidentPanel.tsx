@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Alert } from '../api/types';
 
 type AlertIncidentPanelProps = {
@@ -10,6 +11,9 @@ type AlertIncidentPanelProps = {
   actionLabel?: string;
   actingAlertID?: string | null;
   onAction?: (alertID: string) => void;
+  clearedNote?: string;
+  renderAction?: (alert: Alert) => ReactNode;
+  renderExtra?: (alert: Alert) => ReactNode;
 };
 
 const alertDateFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -78,6 +82,9 @@ export function AlertIncidentPanel({
   actionLabel,
   actingAlertID = null,
   onAction,
+  clearedNote = 'Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Technical inspection is still recommended.',
+  renderAction,
+  renderExtra,
 }: AlertIncidentPanelProps) {
   return (
     <section className="panel">
@@ -160,12 +167,26 @@ export function AlertIncidentPanel({
 
                 {alert.status === 'cleared' && (
                   <div className="alert-cleared-note">
-                    Telemetry has stabilized, but the underlying cause has not
-                    been confirmed as repaired. Technical inspection is still
-                    recommended.
+                    {clearedNote}
                   </div>
                 )}
+
+                {alert.status === 'resolved' && alert.resolved_by_user_id && (
+                  <div className="alert-resolution-note">
+                    Resolved by technical specialist
+                  </div>
+                )}
+
+                {alert.status === 'resolved' && alert.resolution_note && (
+                  <div className="alert-resolution-note">
+                    <strong>Resolution note:</strong> {alert.resolution_note}
+                  </div>
+                )}
+
+                {renderExtra?.(alert)}
               </div>
+
+              {renderAction?.(alert)}
 
               {onAction && actionLabel && (
                 <button

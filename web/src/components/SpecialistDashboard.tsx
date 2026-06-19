@@ -63,6 +63,12 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const [latestMaintenanceRecord, setLatestMaintenanceRecord] =
     useState<MaintenanceRecord | null>(null);
   const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
+  const [resolutionAlertID, setResolutionAlertID] = useState<string | null>(null);
+  const [resolutionNote, setResolutionNote] = useState('');
+  const [resolutionServiceRequestID, setResolutionServiceRequestID] = useState('');
+  const [isResolvingAlert, setIsResolvingAlert] = useState(false);
+  const [resolutionMessage, setResolutionMessage] = useState<string | null>(null);
+  const [resolutionError, setResolutionError] = useState<string | null>(null);
   const diagnosticRequestRef = useRef(0);
 
   const selectedVehicle = useMemo(
@@ -240,8 +246,16 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     setMaintenanceError(null);
     setServiceRequestMessage(null);
     setServiceRequestError(null);
+    resetResolutionForm();
     setLatestMaintenanceRecord(null);
     void loadSelectedVehicle(vehicleID);
+  }
+
+  function resetResolutionForm() {
+    setResolutionAlertID(null);
+    setResolutionNote('');
+    setResolutionServiceRequestID('');
+    setResolutionError(null);
   }
 
   async function handleStartServiceRequest(requestID: string) {
@@ -329,6 +343,175 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     } finally {
       setIsCreatingMaintenance(false);
     }
+  }
+
+  function linkedCompletedRequestsForAlert(alert: Alert) {
+    return serviceRequests.filter(
+      (request) =>
+        request.vehicle_id === alert.vehicle_id &&
+        request.source_alert_id === alert.id &&
+        request.assigned_specialist_id === user.id &&
+        request.status === 'completed',
+    );
+  }
+
+  function linkedServiceRequestForAlert(alert: Alert) {
+    if (!alert.resolution_service_request_id) {
+      return null;
+    }
+
+    return (
+      serviceRequests.find(
+        (request) => request.id === alert.resolution_service_request_id,
+      ) ?? null
+    );
+  }
+
+  async function handleResolveIncident(
+    event: FormEvent<HTMLFormElement>,
+    alert: Alert,
+  ) {
+    event.preventDefault();
+    const trimmedNote = resolutionNote.trim();
+    setResolutionMessage(null);
+    setResolutionError(null);
+
+    if (trimmedNote.length < 10 || trimmedNote.length > 2000) {
+      setResolutionError('Resolution note must be 10-2000 characters.');
+      return;
+    }
+
+    setIsResolvingAlert(true);
+    try {
+      await api.resolveSpecialistAlert(token, alert.id, {
+        resolution_note: trimmedNote,
+        service_request_id: resolutionServiceRequestID || undefined,
+      });
+
+      if (selectedVehicleID) {
+        await Promise.all([
+          loadSelectedVehicle(selectedVehicleID),
+          loadServiceRequests(),
+        ]);
+      } else {
+        await loadServiceRequests();
+      }
+
+      resetResolutionForm();
+      setResolutionMessage('Incident resolution confirmed.');
+    } catch (err) {
+      setResolutionError(
+        err instanceof Error ? err.message : 'Failed to resolve incident',
+      );
+    } finally {
+      setIsResolvingAlert(false);
+    }
+  }
+
+  function renderResolutionForm(alert: Alert) {
+    if (resolutionAlertID !== alert.id) {
+      return (
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => {
+            setResolutionAlertID(alert.id);
+            setResolutionNote('');
+            setResolutionServiceRequestID('');
+            setResolutionError(null);
+            setResolutionMessage(null);
+          }}
+        >
+          Resolve incident
+        </button>
+      );
+    }
+
+    const linkedRequests = linkedCompletedRequestsForAlert(alert);
+
+    return (
+      <form
+        className="alert-resolution-form"
+        onSubmit={(event) => void handleResolveIncident(event, alert)}
+      >
+        <label>
+          Diagnostic resolution note
+          <textarea
+            disabled={isResolvingAlert}
+            maxLength={2000}
+            onChange={(event) => setResolutionNote(event.target.value)}
+            placeholder="Describe the confirmed repair or diagnostic conclusion."
+            rows={4}
+            value={resolutionNote}
+          />
+        </label>
+        <small>{resolutionNote.trim().length}/2000 characters</small>
+
+        <label>
+          Linked completed service request
+          <select
+            disabled={isResolvingAlert}
+            onChange={(event) => setResolutionServiceRequestID(event.target.value)}
+            value={resolutionServiceRequestID}
+          >
+            <option value="">No linked service request</option>
+            {linkedRequests.map((request) => (
+              <option key={request.id} value={request.id}>
+                {request.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        {linkedRequests.length === 0 && (
+          <small>
+            No completed service request is linked to this incident yet.
+          </small>
+        )}
+
+        <div className="alert-resolution-actions">
+          <button
+            className="secondary-button"
+            disabled={isResolvingAlert}
+            type="button"
+            onClick={resetResolutionForm}
+          >
+            Cancel
+          </button>
+          <button
+            className="primary-button"
+            disabled={isResolvingAlert}
+            type="submit"
+          >
+            {isResolvingAlert ? 'Confirming...' : 'Confirm resolution'}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  function renderResolvedIncidentDetails(alert: Alert) {
+    const request = linkedServiceRequestForAlert(alert);
+
+    if (!alert.resolution_service_request_id) {
+      return null;
+    }
+
+    return (
+      <div className="alert-linked-service-request">
+        {request ? (
+          <>
+            <strong>Linked service request:</strong> {request.title}
+            {request.result_summary && (
+              <span>
+                <strong>Result:</strong> {request.result_summary}
+              </span>
+            )}
+          </>
+        ) : (
+          <span>Linked service request is not available in this workspace.</span>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -518,6 +701,12 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
           {diagnosticError && (
             <div className="error-box inline">{diagnosticError}</div>
           )}
+          {resolutionMessage && (
+            <div className="success-box">{resolutionMessage}</div>
+          )}
+          {resolutionError && (
+            <div className="error-box inline">{resolutionError}</div>
+          )}
           <TelemetryHistory
             records={telemetryHistory}
             isLoading={isLoadingDiagnostics}
@@ -536,11 +725,13 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
           />
           <AlertIncidentPanel
             title="Cleared - awaiting inspection"
-            description="Telemetry has stabilized, but the incident still needs inspection or owner confirmation."
+            description="Telemetry has stabilized, but specialist confirmation is required before the incident is resolved."
             alerts={clearedAlerts}
             emptyMessage="No cleared incidents are awaiting inspection."
             isLoading={isLoadingDiagnostics}
             isRefreshing={isPollingDiagnostics}
+            clearedNote="Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Specialist confirmation is required."
+            renderAction={renderResolutionForm}
           />
           <AlertIncidentPanel
             title="Resolved incidents"
@@ -549,6 +740,7 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
             emptyMessage="No resolved incidents are recorded for this assigned vehicle."
             isLoading={isLoadingDiagnostics}
             isRefreshing={isPollingDiagnostics}
+            renderExtra={renderResolvedIncidentDetails}
           />
           {otherAlerts.length > 0 && (
             <AlertIncidentPanel

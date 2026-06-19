@@ -14,6 +14,7 @@ import type {
   LoginRequest,
   MaintenanceRecord,
   RegisterRequest,
+  ResolveSpecialistAlertRequest,
   ServiceRequest,
   SpecialistAssignment,
   SpecialistCompetency,
@@ -324,6 +325,21 @@ export const api = {
     return apiRequest<Alert[]>(
       `/api/v1/specialist/vehicles/${vehicleID}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`,
       {},
+      token,
+    );
+  },
+
+  resolveSpecialistAlert(
+    token: string,
+    alertID: string,
+    request: ResolveSpecialistAlertRequest,
+  ): Promise<Alert> {
+    return apiRequest<Alert>(
+      `/api/v1/specialist/alerts/${alertID}/resolve`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(request),
+      },
       token,
     );
   },

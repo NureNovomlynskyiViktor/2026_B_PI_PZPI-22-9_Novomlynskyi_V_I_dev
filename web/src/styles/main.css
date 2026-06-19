@@ -179,7 +179,9 @@ textarea:disabled {
 .filter-grid select,
 .audit-filter-grid input,
 .audit-filter-grid select,
-.inline-confirmation textarea {
+.inline-confirmation textarea,
+.alert-resolution-form select,
+.alert-resolution-form textarea {
   border: 1px solid #cdd8ea;
   border-radius: 12px;
   color: #172033;
@@ -203,7 +205,8 @@ textarea:disabled {
 }
 
 .form-grid textarea,
-.inline-confirmation textarea {
+.inline-confirmation textarea,
+.alert-resolution-form textarea {
   resize: vertical;
 }
 
@@ -796,7 +799,9 @@ textarea:disabled {
 }
 
 .alert-stabilization,
-.alert-cleared-note {
+.alert-cleared-note,
+.alert-resolution-note,
+.alert-linked-service-request {
   border-radius: 12px;
   padding: 10px 12px;
 }
@@ -811,6 +816,49 @@ textarea:disabled {
   background: #fff7ed;
   border: 1px solid #fed7aa;
   color: #9a3412;
+}
+
+.alert-resolution-note {
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.alert-linked-service-request {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  display: grid;
+  gap: 5px;
+}
+
+.alert-resolution-form {
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  min-width: 280px;
+  padding: 12px;
+}
+
+.alert-resolution-form label {
+  color: #44516a;
+  display: grid;
+  font-size: 0.92rem;
+  font-weight: 700;
+  gap: 7px;
+}
+
+.alert-resolution-form small {
+  color: #68758c;
+}
+
+.alert-resolution-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
 }
 
 .attention-banner {
@@ -895,6 +943,12 @@ th {
   .pagination-row,
   .selected-vehicle,
   .user-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .alert-card,
+  .alert-resolution-actions {
     align-items: stretch;
     flex-direction: column;
   }

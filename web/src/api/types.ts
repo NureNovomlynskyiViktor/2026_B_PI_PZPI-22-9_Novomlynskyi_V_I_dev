@@ -148,6 +148,9 @@ export type Alert = {
   created_at: string;
   cleared_at: string | null;
   resolved_at: string | null;
+  resolved_by_user_id: string | null;
+  resolution_note: string | null;
+  resolution_service_request_id: string | null;
 };
 
 export type ThresholdRule = {
@@ -188,6 +191,7 @@ export type ServiceRequest = {
   id: string;
   vehicle_id: string;
   owner_id: string;
+  source_alert_id?: string | null;
   assigned_specialist_id?: string | null;
   assigned_by?: string | null;
   title: string;
@@ -266,6 +270,11 @@ export type CreateMaintenanceRecordRequest = {
 
 export type CompleteServiceRequestRequest = {
   result_summary: string;
+};
+
+export type ResolveSpecialistAlertRequest = {
+  resolution_note: string;
+  service_request_id?: string | null;
 };
 
 export type TelemetryIngestionResponse = {
