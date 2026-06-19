@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api } from '../api/client';
+import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import type {
   SpecialistAssignment,
   SpecialistCompetency,
@@ -101,6 +102,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
   const [adminUserFilters, setAdminUserFilters] = useState<AdminUserFilterState>(
     emptyAdminUserFilters,
   );
+  const [auditLogRefreshKey, setAuditLogRefreshKey] = useState(0);
   const [serviceRequestSpecialistSelections, setServiceRequestSpecialistSelections] =
     useState<Record<string, string>>({});
   const [selectedCompetencySpecialistID, setSelectedCompetencySpecialistID] =
@@ -548,6 +550,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       );
       setServiceRequests(loadedRequests);
       await refreshAdminUsers();
+      setAuditLogRefreshKey((current) => current + 1);
       setMessage('Admin data refreshed.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to refresh admin data');
@@ -681,6 +684,7 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
       }
 
       await Promise.all([refreshAdminUsers(), refreshActiveSpecialists()]);
+      setAuditLogRefreshKey((current) => current + 1);
       closeUserAction();
       setMessage(
         action === 'deactivate'
@@ -1190,6 +1194,8 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
           </div>
         )}
       </section>
+
+      <AdminAuditLogPanel token={token} refreshKey={auditLogRefreshKey} />
 
       <section className="panel">
         <div className="panel-header">

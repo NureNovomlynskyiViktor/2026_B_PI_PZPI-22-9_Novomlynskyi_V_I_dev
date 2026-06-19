@@ -177,6 +177,8 @@ textarea:disabled {
 .select-label select,
 .filter-grid input,
 .filter-grid select,
+.audit-filter-grid input,
+.audit-filter-grid select,
 .inline-confirmation textarea {
   border: 1px solid #cdd8ea;
   border-radius: 12px;
@@ -193,6 +195,8 @@ textarea:disabled {
 .select-label select:focus,
 .filter-grid input:focus,
 .filter-grid select:focus,
+.audit-filter-grid input:focus,
+.audit-filter-grid select:focus,
 .inline-confirmation textarea:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
@@ -559,6 +563,10 @@ textarea:disabled {
   margin-top: 16px;
 }
 
+.button-row.compact {
+  margin-top: 0;
+}
+
 .filter-grid {
   align-items: end;
   display: grid;
@@ -568,12 +576,53 @@ textarea:disabled {
 }
 
 .filter-grid label,
+.audit-filter-grid label,
 .inline-confirmation label {
   color: #44516a;
   display: grid;
   font-size: 0.92rem;
   font-weight: 700;
   gap: 7px;
+}
+
+.audit-filter-grid {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  margin: 18px 0;
+}
+
+.audit-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.metadata-details summary {
+  color: #1f3b70;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.metadata-details pre {
+  background: #f8fbff;
+  border: 1px solid #dde5f2;
+  border-radius: 12px;
+  color: #172033;
+  font-size: 0.82rem;
+  margin: 8px 0 0;
+  max-width: 360px;
+  overflow-x: auto;
+  padding: 10px;
+}
+
+.pagination-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 14px;
 }
 
 .inline-confirmation {
@@ -724,6 +773,7 @@ th {
   .dashboard-grid,
   .two-column,
   .filter-grid,
+  .audit-filter-grid,
   .inline-confirmation,
   .metric-grid,
   .metric-grid.compact,
@@ -735,6 +785,7 @@ th {
 
   .topbar,
   .panel-header,
+  .pagination-row,
   .selected-vehicle,
   .user-card {
     align-items: stretch;

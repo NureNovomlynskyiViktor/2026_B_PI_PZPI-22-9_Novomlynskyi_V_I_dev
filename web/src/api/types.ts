@@ -20,6 +20,47 @@ export type DeactivateUserRequest = {
   reason?: string;
 };
 
+export type AdminAuditActor = {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+};
+
+export type AdminAuditLog = {
+  id: number;
+  actor: AdminAuditActor | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+};
+
+export type AdminAuditFilters = {
+  action?: string;
+  actor_id?: string;
+  actor_search?: string;
+  entity_type?: string;
+  entity_id?: string;
+  date_from?: string;
+  date_to?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type AdminAuditPagination = {
+  limit: number;
+  offset: number;
+  total: number;
+  has_more: boolean;
+};
+
+export type AdminAuditListResponse = {
+  items: AdminAuditLog[];
+  pagination: AdminAuditPagination;
+};
+
 export type SpecialistAssignment = {
   id: string;
   vehicle_id: string;

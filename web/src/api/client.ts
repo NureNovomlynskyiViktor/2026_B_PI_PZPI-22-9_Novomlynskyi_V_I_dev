@@ -1,4 +1,6 @@
 import type {
+  AdminAuditFilters,
+  AdminAuditListResponse,
   AdminUserFilters,
   Alert,
   AuthResponse,
@@ -86,6 +88,45 @@ function buildAdminUserQuery(filters: AdminUserFilters = {}) {
 
   if (filters.search?.trim()) {
     params.set('search', filters.search.trim());
+  }
+
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+function buildAdminAuditQuery(filters: AdminAuditFilters = {}) {
+  const params = new URLSearchParams();
+  const stringFilters: Array<keyof Pick<
+    AdminAuditFilters,
+    | 'action'
+    | 'actor_id'
+    | 'actor_search'
+    | 'entity_type'
+    | 'entity_id'
+    | 'date_from'
+    | 'date_to'
+  >> = [
+    'action',
+    'actor_id',
+    'actor_search',
+    'entity_type',
+    'entity_id',
+    'date_from',
+    'date_to',
+  ];
+
+  stringFilters.forEach((key) => {
+    const value = filters[key];
+    if (typeof value === 'string' && value.trim()) {
+      params.set(key, value.trim());
+    }
+  });
+
+  if (filters.limit !== undefined) {
+    params.set('limit', String(filters.limit));
+  }
+  if (filters.offset !== undefined) {
+    params.set('offset', String(filters.offset));
   }
 
   const query = params.toString();
@@ -334,6 +375,17 @@ export const api = {
       {
         method: 'PATCH',
       },
+      token,
+    );
+  },
+
+  listAdminAuditLogs(
+    token: string,
+    filters: AdminAuditFilters = {},
+  ): Promise<AdminAuditListResponse> {
+    return apiRequest<AdminAuditListResponse>(
+      `/api/v1/admin/audit-logs${buildAdminAuditQuery(filters)}`,
+      {},
       token,
     );
   },
