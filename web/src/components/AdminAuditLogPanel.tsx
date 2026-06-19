@@ -11,6 +11,7 @@ const auditActions = [
   { value: 'service_request.assigned', label: 'Service request assigned' },
   { value: 'service_request.reassigned', label: 'Service request reassigned' },
   { value: 'service_request.cancelled', label: 'Service request cancelled' },
+  { value: 'vehicle.activation_created', label: 'Vehicle activation created' },
 ];
 
 type Props = {
@@ -356,6 +357,8 @@ function actionLabel(action: string) {
       return 'Service request reassigned';
     case 'service_request.cancelled':
       return 'Service request cancelled';
+    case 'vehicle.activation_created':
+      return 'Vehicle activation created';
     default:
       return action;
   }
