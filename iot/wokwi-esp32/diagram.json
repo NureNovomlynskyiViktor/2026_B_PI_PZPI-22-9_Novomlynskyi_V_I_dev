@@ -15,7 +15,7 @@
       "id": "tempPot",
       "top": -16,
       "left": 260,
-      "attrs": { "value": "50" }
+      "attrs": { "value": "35" }
     },
     {
       "type": "wokwi-potentiometer",
