@@ -3,6 +3,10 @@ import type { TelemetryRecord } from '../api/types';
 type Props = {
   records: TelemetryRecord[];
   isLoading: boolean;
+  title?: string;
+  description?: string;
+  emptyMessage?: string;
+  loadingMessage?: string;
 };
 
 type MetricSummary = {
@@ -46,7 +50,14 @@ function deltaClass(current: number, previous?: number): string {
   return current > previous ? 'trend-delta upward' : 'trend-delta downward';
 }
 
-export function TelemetryHistory({ records, isLoading }: Props) {
+export function TelemetryHistory({
+  records,
+  isLoading,
+  title = 'Telemetry history',
+  description = 'Newest records for the selected vehicle.',
+  emptyMessage = 'No telemetry records yet. Send demo telemetry for the selected device to fill this table.',
+  loadingMessage = 'Loading telemetry history...',
+}: Props) {
   const latest = records[0];
   const previous = records[1];
   const summaries: MetricSummary[] = latest
@@ -82,8 +93,8 @@ export function TelemetryHistory({ records, isLoading }: Props) {
     <section className="panel telemetry-history">
       <div className="panel-header">
         <div>
-          <h2>Telemetry history</h2>
-          <p className="muted">Newest records for the selected vehicle.</p>
+          <h2>{title}</h2>
+          <p className="muted">{description}</p>
         </div>
         {isLoading && <span className="badge">Refreshing</span>}
       </div>
@@ -104,11 +115,10 @@ export function TelemetryHistory({ records, isLoading }: Props) {
         </div>
       )}
 
-      {records.length === 0 ? (
-        <p className="empty-state">
-          No telemetry records yet. Send demo telemetry for the selected device
-          to fill this table.
-        </p>
+      {isLoading && records.length === 0 ? (
+        <p className="info-box">{loadingMessage}</p>
+      ) : records.length === 0 ? (
+        <p className="empty-state">{emptyMessage}</p>
       ) : (
         <div className="table-wrap">
           <table>

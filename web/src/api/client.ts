@@ -302,6 +302,31 @@ export const api = {
     );
   },
 
+  listSpecialistVehicleTelemetry(
+    token: string,
+    vehicleID: string,
+    limit = 50,
+  ): Promise<TelemetryRecord[]> {
+    return apiRequest<TelemetryRecord[]>(
+      `/api/v1/specialist/vehicles/${vehicleID}/telemetry?limit=${limit}`,
+      {},
+      token,
+    );
+  },
+
+  listSpecialistVehicleAlerts(
+    token: string,
+    vehicleID: string,
+    status = 'all',
+    limit = 50,
+  ): Promise<Alert[]> {
+    return apiRequest<Alert[]>(
+      `/api/v1/specialist/vehicles/${vehicleID}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`,
+      {},
+      token,
+    );
+  },
+
   createSpecialistMaintenanceRecord(
     token: string,
     vehicleID: string,

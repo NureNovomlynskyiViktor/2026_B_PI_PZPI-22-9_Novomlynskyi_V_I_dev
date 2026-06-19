@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api/client';
 import type {
+  Alert,
   MaintenanceRecord,
   ServiceRequest,
+  TelemetryRecord,
   ThresholdRule,
   User,
   Vehicle,
   VehicleStatus,
 } from '../api/types';
 import { StatusPanel } from './StatusPanel';
+import { TelemetryHistory } from './TelemetryHistory';
 import { ThresholdsPanel } from './ThresholdsPanel';
 import { VehicleList } from './VehicleList';
+
+const diagnosticRefreshMs = 5000;
 
 type Props = {
   token: string;
@@ -25,8 +30,12 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
   const [status, setStatus] = useState<VehicleStatus | null>(null);
   const [thresholds, setThresholds] = useState<ThresholdRule[]>([]);
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingVehicle, setIsLoadingVehicle] = useState(false);
+  const [isLoadingDiagnostics, setIsLoadingDiagnostics] = useState(false);
+  const [isPollingDiagnostics, setIsPollingDiagnostics] = useState(false);
   const [isLoadingServiceRequests, setIsLoadingServiceRequests] = useState(false);
   const [actingServiceRequestID, setActingServiceRequestID] = useState<string | null>(
     null,
@@ -47,6 +56,8 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const [isCreatingMaintenance, setIsCreatingMaintenance] = useState(false);
   const [latestMaintenanceRecord, setLatestMaintenanceRecord] =
     useState<MaintenanceRecord | null>(null);
+  const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
+  const diagnosticRequestRef = useRef(0);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
@@ -55,6 +66,14 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   const vehiclesByID = useMemo(
     () => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle])),
     [vehicles],
+  );
+  const activeAlerts = useMemo(
+    () => alerts.filter((alert) => alert.status === 'active'),
+    [alerts],
+  );
+  const resolvedAlerts = useMemo(
+    () => alerts.filter((alert) => alert.status === 'resolved'),
+    [alerts],
   );
 
   function vehicleLabel(vehicleID: string) {
@@ -67,21 +86,64 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   }
 
   const loadSelectedVehicle = useCallback(
-    async (vehicleID: string) => {
-      setIsLoadingVehicle(true);
+    async (
+      vehicleID: string,
+      options: { background?: boolean; includeThresholds?: boolean } = {},
+    ) => {
+      const { background = false, includeThresholds = true } = options;
+      const requestID = diagnosticRequestRef.current + 1;
+      diagnosticRequestRef.current = requestID;
+
+      if (background) {
+        setIsPollingDiagnostics(true);
+      } else {
+        setIsLoadingVehicle(true);
+        setIsLoadingDiagnostics(true);
+      }
       setError(null);
+      setDiagnosticError(null);
 
       try {
-        const [nextStatus, nextThresholds] = await Promise.all([
-          api.getSpecialistVehicleStatus(token, vehicleID),
-          api.listSpecialistVehicleThresholds(token, vehicleID),
-        ]);
+        const [nextStatus, nextThresholds, nextTelemetry, nextAlerts] =
+          await Promise.all([
+            api.getSpecialistVehicleStatus(token, vehicleID),
+            includeThresholds
+              ? api.listSpecialistVehicleThresholds(token, vehicleID)
+              : Promise.resolve<ThresholdRule[] | null>(null),
+            api.listSpecialistVehicleTelemetry(token, vehicleID, 50),
+            api.listSpecialistVehicleAlerts(token, vehicleID, 'all', 50),
+          ]);
+
+        if (diagnosticRequestRef.current !== requestID) {
+          return;
+        }
+
         setStatus(nextStatus);
-        setThresholds(nextThresholds);
+        if (nextThresholds) {
+          setThresholds(nextThresholds);
+        }
+        setTelemetryHistory(nextTelemetry);
+        setAlerts(nextAlerts);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load vehicle');
+        if (diagnosticRequestRef.current !== requestID) {
+          return;
+        }
+
+        const message =
+          err instanceof Error ? err.message : 'Failed to load vehicle diagnostics';
+        setDiagnosticError(message);
+        if (!background) {
+          setError(message);
+        }
       } finally {
-        setIsLoadingVehicle(false);
+        if (diagnosticRequestRef.current === requestID) {
+          if (background) {
+            setIsPollingDiagnostics(false);
+          } else {
+            setIsLoadingVehicle(false);
+            setIsLoadingDiagnostics(false);
+          }
+        }
       }
     },
     [token],
@@ -106,6 +168,9 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
       } else {
         setStatus(null);
         setThresholds([]);
+        setTelemetryHistory([]);
+        setAlerts([]);
+        setDiagnosticError(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard');
@@ -113,6 +178,21 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
       setIsLoading(false);
     }
   }, [loadSelectedVehicle, selectedVehicleID, token]);
+
+  useEffect(() => {
+    if (!selectedVehicleID) {
+      return undefined;
+    }
+
+    const intervalID = window.setInterval(() => {
+      void loadSelectedVehicle(selectedVehicleID, {
+        background: true,
+        includeThresholds: false,
+      });
+    }, diagnosticRefreshMs);
+
+    return () => window.clearInterval(intervalID);
+  }, [loadSelectedVehicle, selectedVehicleID]);
 
   const loadServiceRequests = useCallback(async () => {
     setIsLoadingServiceRequests(true);
@@ -135,9 +215,13 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   }, [loadDashboard]);
 
   function handleSelectVehicle(vehicleID: string) {
+    diagnosticRequestRef.current += 1;
     setSelectedVehicleID(vehicleID);
     setStatus(null);
     setThresholds([]);
+    setTelemetryHistory([]);
+    setAlerts([]);
+    setDiagnosticError(null);
     setMaintenanceMessage(null);
     setMaintenanceError(null);
     setServiceRequestMessage(null);
@@ -414,6 +498,34 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
             isLoading={isLoadingVehicle}
             audience="specialist"
           />
+          {diagnosticError && (
+            <div className="error-box inline">{diagnosticError}</div>
+          )}
+          <TelemetryHistory
+            records={telemetryHistory}
+            isLoading={isLoadingDiagnostics}
+            title="Diagnostic telemetry history"
+            description="Newest 50 telemetry records for the selected assigned vehicle."
+            emptyMessage="No telemetry records are available for this assigned vehicle yet."
+            loadingMessage="Loading diagnostic telemetry..."
+          />
+          <ReadOnlyAlertsPanel
+            title="Active alerts"
+            description="Current warning and critical alerts for this assigned vehicle. Alert lifecycle actions remain owner-only."
+            alerts={activeAlerts}
+            emptyMessage="No active alerts for this assigned vehicle."
+            isLoading={isLoadingDiagnostics}
+            isRefreshing={isPollingDiagnostics}
+          />
+          <ReadOnlyAlertsPanel
+            title="Resolved alert history"
+            description="Previously resolved alerts for this assigned vehicle."
+            alerts={resolvedAlerts}
+            emptyMessage="No resolved alerts are recorded for this assigned vehicle."
+            isLoading={isLoadingDiagnostics}
+            isRefreshing={isPollingDiagnostics}
+            showResolvedAt
+          />
 
           <section className="panel">
             <h2>Create maintenance record</h2>
@@ -477,5 +589,79 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
         </section>
       </section>
     </main>
+  );
+}
+
+type ReadOnlyAlertsPanelProps = {
+  title: string;
+  description: string;
+  alerts: Alert[];
+  emptyMessage: string;
+  isLoading: boolean;
+  isRefreshing: boolean;
+  showResolvedAt?: boolean;
+};
+
+const alertDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+});
+
+function ReadOnlyAlertsPanel({
+  title,
+  description,
+  alerts,
+  emptyMessage,
+  isLoading,
+  isRefreshing,
+  showResolvedAt = false,
+}: ReadOnlyAlertsPanelProps) {
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2>{title}</h2>
+          <p className="muted">{description}</p>
+        </div>
+        {isRefreshing && <span className="badge">Refreshing</span>}
+      </div>
+
+      {isLoading && alerts.length === 0 ? (
+        <p className="info-box">Loading alerts...</p>
+      ) : alerts.length === 0 ? (
+        <p className="empty-state">{emptyMessage}</p>
+      ) : (
+        <div className="list-stack">
+          {alerts.map((alert) => (
+            <article className="alert-card" key={alert.id}>
+              <div>
+                <div className="alert-title-row">
+                  <strong>{alert.type}</strong>
+                  <span className={`status-pill ${alert.severity}`}>
+                    {alert.severity}
+                  </span>
+                  <span className={`status-pill ${alert.status}`}>
+                    {alert.status}
+                  </span>
+                </div>
+                <p>{alert.message}</p>
+                {alert.recommendation && <small>{alert.recommendation}</small>}
+                <small>
+                  Created at {alertDateFormatter.format(new Date(alert.created_at))}
+                </small>
+                {showResolvedAt && (
+                  <small>
+                    Resolved at{' '}
+                    {alert.resolved_at
+                      ? alertDateFormatter.format(new Date(alert.resolved_at))
+                      : 'not recorded'}
+                  </small>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
