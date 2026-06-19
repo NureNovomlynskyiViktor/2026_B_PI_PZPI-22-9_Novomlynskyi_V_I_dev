@@ -52,6 +52,9 @@ data class Alert(
     val createdAt: String,
     val clearedAt: String?,
     val resolvedAt: String?,
+    val resolvedByUserId: String? = null,
+    val resolutionNote: String? = null,
+    val resolutionServiceRequestId: String? = null,
 )
 
 data class ThresholdRule(

@@ -126,11 +126,6 @@ class ApiClient(var baseUrl: String) {
         return List(items.length()) { index -> parseNotification(items.getJSONObject(index)) }
     }
 
-    fun resolveAlert(token: String, alertId: String): Alert {
-        val payload = request("PATCH", "/api/v1/me/alerts/$alertId/resolve", token)
-        return parseAlert(JSONObject(payload))
-    }
-
     fun markNotificationRead(token: String, notificationId: String): OwnerNotification {
         val payload = request("PATCH", "/api/v1/me/notifications/$notificationId/read", token)
         return parseNotification(JSONObject(payload))
@@ -246,6 +241,9 @@ class ApiClient(var baseUrl: String) {
             createdAt = json.optString("created_at", ""),
             clearedAt = json.optionalString("cleared_at"),
             resolvedAt = json.optionalString("resolved_at"),
+            resolvedByUserId = json.optionalString("resolved_by_user_id"),
+            resolutionNote = json.optionalString("resolution_note"),
+            resolutionServiceRequestId = json.optionalString("resolution_service_request_id"),
         )
     }
 

@@ -63,10 +63,12 @@ GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50
 The app groups incidents into:
 
 - `Active conditions`: ongoing warning or critical conditions. The owner can create a service request, but cannot manually resolve the incident while it is active.
-- `Cleared - awaiting inspection`: telemetry has stabilized, but repair has not been confirmed. The owner can create a service request or press `Confirm resolved`, which uses the existing alert resolve endpoint.
-- `Resolved incidents`: manually confirmed history and read-only in the app.
+- `Cleared - awaiting inspection`: telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required. The owner can still create a service request unless an open linked request already exists.
+- `Resolved incidents`: specialist-confirmed incident history and read-only in the app. Older resolved incidents without specialist metadata remain visible as legacy/manual incident history.
 
 The backend `severity` field is the maximum severity reached during an incident. `current_severity` is shown only for active incidents. The app also displays occurrence count, recovery progress, last-triggered time, cleared time, and resolved time when available.
+
+Resolved incidents may include `resolved_by_user_id`, `resolution_note`, and `resolution_service_request_id`. When the linked service request is present in the owner's request list, the app displays its title, status, and result summary.
 
 If current telemetry is `NORMAL`, no active condition exists, and a cleared critical incident remains, the app shows:
 

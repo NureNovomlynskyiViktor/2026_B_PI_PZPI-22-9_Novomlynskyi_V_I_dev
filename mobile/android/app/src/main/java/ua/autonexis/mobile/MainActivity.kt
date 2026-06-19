@@ -27,6 +27,7 @@ private data class VehicleDetailData(
     val status: VehicleStatus,
     val thresholds: List<ThresholdRule>,
     val alerts: List<Alert>,
+    val serviceRequests: List<ServiceRequest>,
 )
 
 private enum class AlertIncidentSection {
@@ -618,10 +619,17 @@ class MainActivity : Activity() {
                 val status = apiClient.getVehicleStatus(token, vehicleId)
                 val thresholds = apiClient.listVehicleThresholds(token, vehicleId)
                 val alerts = apiClient.listVehicleAlerts(token, vehicleId, 50)
-                VehicleDetailData(status, thresholds, alerts)
+                val serviceRequests = apiClient.listServiceRequests(token)
+                    .filter { request -> request.vehicleId == vehicleId }
+                VehicleDetailData(status, thresholds, alerts, serviceRequests)
             },
             onSuccess = { result ->
-                showVehicleStatusScreen(result.status, result.thresholds, result.alerts)
+                showVehicleStatusScreen(
+                    result.status,
+                    result.thresholds,
+                    result.alerts,
+                    result.serviceRequests,
+                )
             },
             onError = { error ->
                 showErrorScreen(error.userMessage()) {
@@ -631,25 +639,6 @@ class MainActivity : Activity() {
                     } else {
                         showVehiclesScreen(user, vehicles)
                     }
-                }
-            },
-        )
-    }
-
-    private fun resolveAlert(vehicleId: String, alertId: String) {
-        val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Confirming resolved incident...")
-
-        runAsync(
-            task = {
-                apiClient.resolveAlert(token, alertId)
-            },
-            onSuccess = {
-                showVehicleDetails(vehicleId)
-            },
-            onError = { error ->
-                showErrorScreen(error.userMessage()) {
-                    showVehicleDetails(vehicleId)
                 }
             },
         )
@@ -938,6 +927,7 @@ class MainActivity : Activity() {
         status: VehicleStatus,
         thresholds: List<ThresholdRule>,
         alerts: List<Alert>,
+        serviceRequests: List<ServiceRequest>,
     ) {
         val vehicle = status.vehicle
         val alertGroups = AlertLifecyclePresentation.group(alerts)
@@ -1026,26 +1016,29 @@ class MainActivity : Activity() {
         content.addAlertIncidentSection(
             vehicle.id,
             "Active conditions",
-            "Current warning or critical conditions. Resolution is available only after telemetry stabilizes.",
+            "Condition is currently detected.",
             alertGroups.active,
             "No active conditions. The vehicle is currently within configured monitoring limits.",
             AlertIncidentSection.ACTIVE,
+            serviceRequests,
         )
         content.addAlertIncidentSection(
             vehicle.id,
             "Cleared - awaiting inspection",
-            "Telemetry has stabilized, but repair has not been confirmed.",
+            "Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required.",
             alertGroups.cleared,
             "No cleared incidents are awaiting inspection.",
             AlertIncidentSection.CLEARED,
+            serviceRequests,
         )
         content.addAlertIncidentSection(
             vehicle.id,
             "Resolved incidents",
-            "Manually confirmed incident history.",
+            "Specialist-confirmed incident history.",
             alertGroups.resolved,
             "No resolved incidents are recorded for this vehicle.",
             AlertIncidentSection.RESOLVED,
+            serviceRequests,
         )
         if (alertGroups.historicalOther.isNotEmpty()) {
             content.addAlertIncidentSection(
@@ -1055,6 +1048,7 @@ class MainActivity : Activity() {
                 alertGroups.historicalOther,
                 "No other incidents are recorded for this vehicle.",
                 AlertIncidentSection.OTHER,
+                serviceRequests,
             )
         }
 
@@ -1096,6 +1090,7 @@ class MainActivity : Activity() {
         alerts: List<Alert>,
         emptyMessage: String,
         section: AlertIncidentSection,
+        serviceRequests: List<ServiceRequest>,
     ) {
         addView(card {
             addView(subtitle(title))
@@ -1105,7 +1100,7 @@ class MainActivity : Activity() {
                 addView(emptyState(emptyMessage))
             } else {
                 alerts.forEach { alert ->
-                    addIncidentBlock(vehicleId, alert, section)
+                    addIncidentBlock(vehicleId, alert, section, serviceRequests)
                 }
             }
         })
@@ -1115,6 +1110,7 @@ class MainActivity : Activity() {
         vehicleId: String,
         alert: Alert,
         section: AlertIncidentSection,
+        serviceRequests: List<ServiceRequest>,
     ) {
         val block = verticalLayout().apply {
             setBackgroundColor(Color.rgb(248, 251, 255))
@@ -1159,26 +1155,45 @@ class MainActivity : Activity() {
             }
 
             if (section == AlertIncidentSection.CLEARED) {
-                addView(info("Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Technical inspection is still recommended."))
+                addView(info("Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required."))
             }
 
             if (section == AlertIncidentSection.ACTIVE || section == AlertIncidentSection.CLEARED) {
                 if (alert.isServiceRequestEligible()) {
-                    addView(button("Create service request").apply {
-                        setOnClickListener {
-                            showServiceRequestForm(
-                                vehicleId,
-                                ServiceRequestDefaults.fromAlert(alert),
-                            )
-                        }
-                    })
+                    val openLinkedRequest =
+                        AlertLifecyclePresentation.openLinkedServiceRequest(
+                            alert,
+                            serviceRequests,
+                        )
+                    if (openLinkedRequest == null) {
+                        addView(button("Create service request").apply {
+                            setOnClickListener {
+                                showServiceRequestForm(
+                                    vehicleId,
+                                    ServiceRequestDefaults.fromAlert(alert),
+                                )
+                            }
+                        })
+                    } else {
+                        addView(info("Open linked service request: ${openLinkedRequest.status.replace('_', ' ').uppercase()}"))
+                    }
                 }
             }
 
-            if (section == AlertIncidentSection.CLEARED) {
-                addView(button("Confirm resolved").apply {
-                    setOnClickListener { resolveAlert(vehicleId, alert.id) }
-                })
+            if (section == AlertIncidentSection.RESOLVED) {
+                addView(info(AlertLifecyclePresentation.resolvedHistoryLabel(alert)))
+                alert.resolutionNote?.let { note ->
+                    addView(info("Resolution note: $note"))
+                }
+                AlertLifecyclePresentation
+                    .linkedResolutionServiceRequest(alert, serviceRequests)
+                    ?.let { request ->
+                        addView(info("Linked request: ${request.title}"))
+                        addView(info("Request status: ${request.status.replace('_', ' ').uppercase()}"))
+                        request.resultSummary?.let { result ->
+                            addView(info("Result: $result"))
+                        }
+                    }
             }
         }
 

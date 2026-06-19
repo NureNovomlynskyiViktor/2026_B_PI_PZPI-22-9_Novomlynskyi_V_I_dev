@@ -8,6 +8,8 @@ data class AlertLifecycleGroups(
 )
 
 object AlertLifecyclePresentation {
+    private val openServiceRequestStatuses = setOf("pending", "assigned", "in_progress")
+
     fun group(alerts: List<Alert>): AlertLifecycleGroups {
         return AlertLifecycleGroups(
             active = alerts.filter { it.status.equals("active", ignoreCase = true) },
@@ -55,6 +57,35 @@ object AlertLifecyclePresentation {
             alert.severity.equals("critical", ignoreCase = true) ||
             alert.currentSeverity.equals("warning", ignoreCase = true) ||
             alert.currentSeverity.equals("critical", ignoreCase = true)
+    }
+
+    fun ownerCanResolveAlert(alert: Alert): Boolean {
+        return false
+    }
+
+    fun openLinkedServiceRequest(alert: Alert, requests: List<ServiceRequest>): ServiceRequest? {
+        return requests.firstOrNull { request ->
+            request.sourceAlertId == alert.id &&
+                openServiceRequestStatuses.any { status ->
+                    request.status.equals(status, ignoreCase = true)
+                }
+        }
+    }
+
+    fun linkedResolutionServiceRequest(
+        alert: Alert,
+        requests: List<ServiceRequest>,
+    ): ServiceRequest? {
+        val requestId = alert.resolutionServiceRequestId ?: return null
+        return requests.firstOrNull { request -> request.id == requestId }
+    }
+
+    fun resolvedHistoryLabel(alert: Alert): String {
+        return if (alert.resolvedByUserId.isNullOrBlank()) {
+            "Legacy/manual incident history"
+        } else {
+            "Resolved by technical specialist"
+        }
     }
 
     fun latestClearedCriticalWhenInspectionRecommended(
