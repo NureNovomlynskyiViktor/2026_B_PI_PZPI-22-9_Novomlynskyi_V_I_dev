@@ -13,7 +13,11 @@ import type {
   Vehicle,
   VehicleStatus,
 } from '../api/types';
-import { ActiveAlertsPanel } from './ActiveAlertsPanel';
+import {
+  AlertIncidentPanel,
+  formatAlertParameter,
+  splitAlertsByLifecycle,
+} from './AlertIncidentPanel';
 import { DemoTelemetryPanel } from './DemoTelemetryPanel';
 import { DeviceForm } from './DeviceForm';
 import { DeviceList } from './DeviceList';
@@ -36,7 +40,7 @@ export function Dashboard({ token, onLogout }: Props) {
   const [vehicleStatus, setVehicleStatus] = useState<VehicleStatus | null>(null);
   const [vehicleDevices, setVehicleDevices] = useState<Device[]>([]);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryRecord[]>([]);
-  const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [thresholds, setThresholds] = useState<ThresholdRule[]>([]);
   const [specialists, setSpecialists] = useState<SpecialistAssignment[]>([]);
   const [selectedDeviceUID, setSelectedDeviceUID] = useState<string | null>(null);
@@ -60,6 +64,10 @@ export function Dashboard({ token, onLogout }: Props) {
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [vehicles, selectedVehicleID],
   );
+  const { activeAlerts, clearedAlerts, resolvedAlerts, otherAlerts } = useMemo(
+    () => splitAlertsByLifecycle(alerts),
+    [alerts],
+  );
 
   const loadSelectedVehicle = useCallback(
     async (vehicleID: string, showLoading = true) => {
@@ -76,14 +84,14 @@ export function Dashboard({ token, onLogout }: Props) {
           api.getVehicleStatus(token, vehicleID),
           api.listVehicleDevices(token, vehicleID),
           api.listVehicleTelemetry(token, vehicleID, 50),
-          api.listActiveVehicleAlerts(token, vehicleID),
+          api.listVehicleAlerts(token, vehicleID, 50),
           api.listVehicleThresholds(token, vehicleID),
           api.listVehicleSpecialists(token, vehicleID),
         ]);
         setVehicleStatus(status);
         setVehicleDevices(devices);
         setTelemetryHistory(history);
-        setActiveAlerts(alerts);
+        setAlerts(alerts);
         setThresholds(thresholdRules);
         setSpecialists(assignments);
         setSelectedDeviceUID((current) => {
@@ -130,7 +138,7 @@ export function Dashboard({ token, onLogout }: Props) {
         setVehicleStatus(null);
         setVehicleDevices([]);
         setTelemetryHistory([]);
-        setActiveAlerts([]);
+        setAlerts([]);
         setThresholds([]);
         setSpecialists([]);
         setSelectedDeviceUID(null);
@@ -204,7 +212,9 @@ export function Dashboard({ token, onLogout }: Props) {
 
     try {
       const resolved = await api.resolveAlert(token, alertID);
-      setAlertMessage(`Alert ${resolved.type} marked as resolved.`);
+      setAlertMessage(
+        `${formatAlertParameter(resolved.type)} incident confirmed resolved.`,
+      );
       if (selectedVehicleID) {
         await loadSelectedVehicle(selectedVehicleID, false);
       }
@@ -276,7 +286,7 @@ export function Dashboard({ token, onLogout }: Props) {
     setVehicleStatus(null);
     setVehicleDevices([]);
     setTelemetryHistory([]);
-    setActiveAlerts([]);
+    setAlerts([]);
     setThresholds([]);
     setSpecialists([]);
     setAlertMessage(null);
@@ -350,12 +360,39 @@ export function Dashboard({ token, onLogout }: Props) {
           />
           {alertMessage && <div className="success-box">{alertMessage}</div>}
           {alertError && <div className="error-box inline">{alertError}</div>}
-          <ActiveAlertsPanel
+          <AlertIncidentPanel
+            title="Active conditions"
+            description="Current warning and critical conditions. These remain open until telemetry stabilizes."
             alerts={activeAlerts}
             isLoading={isLoadingAlerts || isLoadingDashboard}
-            resolvingAlertID={resolvingAlertID}
-            onResolve={handleResolveAlert}
+            emptyMessage="No active incidents for this vehicle."
           />
+          <AlertIncidentPanel
+            title="Cleared - awaiting inspection"
+            description="Telemetry has returned to the recovery zone. Confirm resolution only after the cause has been inspected."
+            alerts={clearedAlerts}
+            isLoading={isLoadingAlerts || isLoadingDashboard}
+            emptyMessage="No cleared incidents are awaiting confirmation."
+            actionLabel="Confirm resolved"
+            actingAlertID={resolvingAlertID}
+            onAction={handleResolveAlert}
+          />
+          <AlertIncidentPanel
+            title="Resolved incidents"
+            description="Manually confirmed alert incidents for this vehicle."
+            alerts={resolvedAlerts}
+            isLoading={isLoadingAlerts || isLoadingDashboard}
+            emptyMessage="No resolved incidents are recorded for this vehicle."
+          />
+          {otherAlerts.length > 0 && (
+            <AlertIncidentPanel
+              title="Other incidents"
+              description="Incidents with a newer lifecycle state that this dashboard does not classify yet."
+              alerts={otherAlerts}
+              isLoading={isLoadingAlerts || isLoadingDashboard}
+              emptyMessage="No other incidents are recorded for this vehicle."
+            />
+          )}
           <ThresholdsPanel
             thresholds={thresholds}
             isLoading={isLoadingThresholds || isLoadingDashboard}

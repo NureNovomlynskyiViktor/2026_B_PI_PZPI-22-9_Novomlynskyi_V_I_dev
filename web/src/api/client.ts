@@ -199,9 +199,10 @@ export const api = {
     token: string,
     vehicleID: string,
     limit = 50,
+    status = 'all',
   ): Promise<Alert[]> {
     return apiRequest<Alert[]>(
-      `/api/v1/me/vehicles/${vehicleID}/alerts?limit=${limit}`,
+      `/api/v1/me/vehicles/${vehicleID}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`,
       {},
       token,
     );

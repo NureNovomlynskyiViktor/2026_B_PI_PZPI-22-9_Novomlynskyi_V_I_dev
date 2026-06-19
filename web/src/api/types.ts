@@ -138,10 +138,15 @@ export type Alert = {
   telemetry_record_id: number | null;
   type: string;
   severity: string;
+  current_severity: string | null;
   status: string;
+  occurrence_count: number;
+  recovery_streak: number;
+  last_triggered_at: string | null;
   message: string;
   recommendation: string | null;
   created_at: string;
+  cleared_at: string | null;
   resolved_at: string | null;
 };
 

@@ -328,7 +328,8 @@ textarea:disabled {
 }
 
 .badge,
-.status-pill {
+.status-pill,
+.alert-status-pill {
   border-radius: 999px;
   display: inline-flex;
   font-size: 0.78rem;
@@ -398,6 +399,31 @@ textarea:disabled {
 }
 
 .status-pill.cancelled {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.alert-status-pill {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.alert-status-pill.active {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.alert-status-pill.cleared {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.alert-status-pill.resolved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.alert-status-pill.unknown {
   background: #e2e8f0;
   color: #475569;
 }
@@ -728,6 +754,7 @@ textarea:disabled {
 .alert-card > div {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .alert-title-row {
@@ -739,6 +766,85 @@ textarea:disabled {
 
 .alert-card p {
   margin: 6px 0;
+}
+
+.alert-meta-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 4px;
+}
+
+.alert-meta-grid span {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  color: #68758c;
+  display: grid;
+  font-size: 0.78rem;
+  font-weight: 800;
+  gap: 3px;
+  padding: 8px 10px;
+  text-transform: uppercase;
+}
+
+.alert-meta-grid strong {
+  color: #172033;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: none;
+}
+
+.alert-stabilization,
+.alert-cleared-note {
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.alert-stabilization {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.alert-cleared-note {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+}
+
+.attention-banner {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 20px;
+  box-shadow: 0 14px 40px rgba(23, 32, 51, 0.04);
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.attention-banner h2 {
+  color: #9a3412;
+  margin: 0 0 8px;
+}
+
+.attention-list {
+  display: grid;
+  gap: 10px;
+}
+
+.attention-list article {
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+
+.attention-list span {
+  color: #68758c;
+  font-size: 0.9rem;
 }
 
 .table-wrap {
@@ -774,12 +880,13 @@ th {
   .two-column,
   .filter-grid,
   .audit-filter-grid,
-  .inline-confirmation,
-  .metric-grid,
-  .metric-grid.compact,
-  .trend-grid,
-  .checkbox-grid,
-  .service-request-card {
+    .inline-confirmation,
+    .metric-grid,
+    .metric-grid.compact,
+    .trend-grid,
+    .checkbox-grid,
+    .service-request-card,
+    .alert-meta-grid {
     grid-template-columns: 1fr;
   }
 

@@ -11,6 +11,12 @@ import type {
   Vehicle,
   VehicleStatus,
 } from '../api/types';
+import {
+  AlertIncidentPanel,
+  formatAlertParameter,
+  formatAlertTimestamp,
+  splitAlertsByLifecycle,
+} from './AlertIncidentPanel';
 import { StatusPanel } from './StatusPanel';
 import { TelemetryHistory } from './TelemetryHistory';
 import { ThresholdsPanel } from './ThresholdsPanel';
@@ -68,13 +74,21 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
     [vehicles],
   );
   const activeAlerts = useMemo(
-    () => alerts.filter((alert) => alert.status === 'active'),
+    () => splitAlertsByLifecycle(alerts).activeAlerts,
     [alerts],
   );
-  const resolvedAlerts = useMemo(
-    () => alerts.filter((alert) => alert.status === 'resolved'),
+  const { clearedAlerts, resolvedAlerts, otherAlerts } = useMemo(
+    () => splitAlertsByLifecycle(alerts),
     [alerts],
   );
+  const clearedCriticalAlerts = useMemo(
+    () => clearedAlerts.filter((alert) => alert.severity === 'critical'),
+    [clearedAlerts],
+  );
+  const shouldShowInspectionBanner =
+    status?.overall_status === 'normal' &&
+    activeAlerts.length === 0 &&
+    clearedCriticalAlerts.length > 0;
 
   function vehicleLabel(vehicleID: string) {
     const vehicle = vehiclesByID.get(vehicleID);
@@ -493,6 +507,9 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
           </section>
 
           <StatusPanel status={status} isLoading={isLoadingVehicle} />
+          {shouldShowInspectionBanner && (
+            <ClearedCriticalAttentionBanner alerts={clearedCriticalAlerts} />
+          )}
           <ThresholdsPanel
             thresholds={thresholds}
             isLoading={isLoadingVehicle}
@@ -509,23 +526,40 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
             emptyMessage="No telemetry records are available for this assigned vehicle yet."
             loadingMessage="Loading diagnostic telemetry..."
           />
-          <ReadOnlyAlertsPanel
-            title="Active alerts"
-            description="Current warning and critical alerts for this assigned vehicle. Alert lifecycle actions remain owner-only."
+          <AlertIncidentPanel
+            title="Active conditions"
+            description="Current warning and critical conditions for this assigned vehicle. Specialist access is read-only."
             alerts={activeAlerts}
-            emptyMessage="No active alerts for this assigned vehicle."
+            emptyMessage="No active conditions for this assigned vehicle."
             isLoading={isLoadingDiagnostics}
             isRefreshing={isPollingDiagnostics}
           />
-          <ReadOnlyAlertsPanel
-            title="Resolved alert history"
-            description="Previously resolved alerts for this assigned vehicle."
+          <AlertIncidentPanel
+            title="Cleared - awaiting inspection"
+            description="Telemetry has stabilized, but the incident still needs inspection or owner confirmation."
+            alerts={clearedAlerts}
+            emptyMessage="No cleared incidents are awaiting inspection."
+            isLoading={isLoadingDiagnostics}
+            isRefreshing={isPollingDiagnostics}
+          />
+          <AlertIncidentPanel
+            title="Resolved incidents"
+            description="Previously confirmed alert incidents for this assigned vehicle."
             alerts={resolvedAlerts}
-            emptyMessage="No resolved alerts are recorded for this assigned vehicle."
+            emptyMessage="No resolved incidents are recorded for this assigned vehicle."
             isLoading={isLoadingDiagnostics}
             isRefreshing={isPollingDiagnostics}
-            showResolvedAt
           />
+          {otherAlerts.length > 0 && (
+            <AlertIncidentPanel
+              title="Other incidents"
+              description="Incidents with a newer lifecycle state that this dashboard does not classify yet."
+              alerts={otherAlerts}
+              emptyMessage="No other incidents are recorded for this assigned vehicle."
+              isLoading={isLoadingDiagnostics}
+              isRefreshing={isPollingDiagnostics}
+            />
+          )}
 
           <section className="panel">
             <h2>Create maintenance record</h2>
@@ -592,76 +626,28 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
   );
 }
 
-type ReadOnlyAlertsPanelProps = {
-  title: string;
-  description: string;
-  alerts: Alert[];
-  emptyMessage: string;
-  isLoading: boolean;
-  isRefreshing: boolean;
-  showResolvedAt?: boolean;
-};
-
-const alertDateFormatter = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
-
-function ReadOnlyAlertsPanel({
-  title,
-  description,
-  alerts,
-  emptyMessage,
-  isLoading,
-  isRefreshing,
-  showResolvedAt = false,
-}: ReadOnlyAlertsPanelProps) {
+function ClearedCriticalAttentionBanner({ alerts }: { alerts: Alert[] }) {
   return (
-    <section className="panel">
-      <div className="panel-header">
-        <div>
-          <h2>{title}</h2>
-          <p className="muted">{description}</p>
-        </div>
-        {isRefreshing && <span className="badge">Refreshing</span>}
+    <section className="attention-banner">
+      <div>
+        <h2>Current telemetry is normal, but inspection is still recommended.</h2>
+        <p className="muted">
+          A critical incident has cleared after telemetry stabilization, but the
+          underlying cause still needs confirmation.
+        </p>
       </div>
-
-      {isLoading && alerts.length === 0 ? (
-        <p className="info-box">Loading alerts...</p>
-      ) : alerts.length === 0 ? (
-        <p className="empty-state">{emptyMessage}</p>
-      ) : (
-        <div className="list-stack">
-          {alerts.map((alert) => (
-            <article className="alert-card" key={alert.id}>
-              <div>
-                <div className="alert-title-row">
-                  <strong>{alert.type}</strong>
-                  <span className={`status-pill ${alert.severity}`}>
-                    {alert.severity}
-                  </span>
-                  <span className={`status-pill ${alert.status}`}>
-                    {alert.status}
-                  </span>
-                </div>
-                <p>{alert.message}</p>
-                {alert.recommendation && <small>{alert.recommendation}</small>}
-                <small>
-                  Created at {alertDateFormatter.format(new Date(alert.created_at))}
-                </small>
-                {showResolvedAt && (
-                  <small>
-                    Resolved at{' '}
-                    {alert.resolved_at
-                      ? alertDateFormatter.format(new Date(alert.resolved_at))
-                      : 'not recorded'}
-                  </small>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+      <div className="attention-list">
+        {alerts.map((alert) => (
+          <article key={alert.id}>
+            <strong>{formatAlertParameter(alert.type)}</strong>
+            <span>Occurrences: {alert.occurrence_count}</span>
+            <span>
+              Last triggered: {formatAlertTimestamp(alert.last_triggered_at)}
+            </span>
+            <span>Cleared: {formatAlertTimestamp(alert.cleared_at)}</span>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
