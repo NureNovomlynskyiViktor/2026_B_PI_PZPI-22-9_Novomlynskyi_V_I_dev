@@ -61,9 +61,16 @@ The Wokwi diagram includes four potentiometers:
 
 Each potentiometer is connected to ESP32 3.3V, GND, and its assigned ADC input pin.
 
-The temperature potentiometer starts at 35%, which maps to approximately 81 C
-with the current 60-120 C range. This keeps the simulator below the 90 C warning
-threshold and starts it in a normal state.
+Wokwi potentiometer `value` attributes use a 0-1023 range. The initial diagram
+values are:
+
+- Engine temperature: 358, approximately 35%, about 81 C.
+- Battery voltage: 767, approximately 75%, about 13.7 V.
+- Vibration level: 460, approximately 45%, about 1.35.
+- RPM: 389, approximately 38%, about 2080 rpm.
+
+The temperature control therefore starts below the 90 C warning threshold and
+keeps the simulator in a normal state.
 
 ## Run in Wokwi
 

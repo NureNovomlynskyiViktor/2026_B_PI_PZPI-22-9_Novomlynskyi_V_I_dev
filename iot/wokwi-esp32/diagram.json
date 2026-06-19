@@ -15,28 +15,28 @@
       "id": "tempPot",
       "top": -16,
       "left": 260,
-      "attrs": { "value": "35" }
+      "attrs": { "value": "358" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "batteryPot",
       "top": 104,
       "left": 260,
-      "attrs": { "value": "75" }
+      "attrs": { "value": "767" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "vibrationPot",
       "top": 224,
       "left": 260,
-      "attrs": { "value": "45" }
+      "attrs": { "value": "460" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "rpmPot",
       "top": 344,
       "left": 260,
-      "attrs": { "value": "38" }
+      "attrs": { "value": "389" }
     }
   ],
   "connections": [
