@@ -8,6 +8,9 @@ const auditActions = [
   { value: '', label: 'All actions' },
   { value: 'user.deactivated', label: 'User deactivated' },
   { value: 'user.reactivated', label: 'User reactivated' },
+  { value: 'service_request.assigned', label: 'Service request assigned' },
+  { value: 'service_request.reassigned', label: 'Service request reassigned' },
+  { value: 'service_request.cancelled', label: 'Service request cancelled' },
 ];
 
 type Props = {
@@ -347,6 +350,12 @@ function actionLabel(action: string) {
       return 'User deactivated';
     case 'user.reactivated':
       return 'User reactivated';
+    case 'service_request.assigned':
+      return 'Service request assigned';
+    case 'service_request.reassigned':
+      return 'Service request reassigned';
+    case 'service_request.cancelled':
+      return 'Service request cancelled';
     default:
       return action;
   }
