@@ -19,7 +19,7 @@ The vehicle details screen shows:
 - assigned device information if available;
 - overall vehicle status;
 - latest telemetry summary;
-- active alerts;
+- alert incidents grouped by active, cleared, and resolved lifecycle state;
 - owner service requests, including requests linked to active warning/critical alerts;
 - read-only technical thresholds.
 
@@ -34,6 +34,7 @@ The app uses the existing backend endpoints:
 - `GET /api/v1/me/vehicles`
 - `POST /api/v1/me/vehicle-activations/claim`
 - `GET /api/v1/me/vehicles/{vehicle_id}/status`
+- `GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50`
 - `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
 - `GET /api/v1/me/service-requests`
 - `POST /api/v1/me/vehicles/{vehicle_id}/service-requests`
@@ -47,9 +48,33 @@ The JWT access token is stored in local `SharedPreferences` for this foundation 
 
 On the vehicle status screen, owners can open `Service Requests` to view diagnostic/service requests for the selected vehicle. They can create a manual request for vehicles in any state, including `NORMAL`, `UNKNOWN`, `WARNING`, and `CRITICAL`.
 
-Each active warning or critical alert also offers `Create service request`. The app opens an editable form prefilled from the alert type, message, and recommendation. Critical alerts default to `high` priority; warning alerts default to `normal` priority. The request is linked to the alert through `source_alert_id`, but creating the request does not resolve the alert.
+Each warning or critical alert incident in the active or cleared lifecycle sections also offers `Create service request`. The app opens an editable form prefilled from the alert type, message, and recommendation. Critical alerts default to `high` priority; warning alerts default to `normal` priority. The request is linked to the alert through `source_alert_id`, but creating the request does not resolve the alert.
 
 Only pending service requests can be cancelled from the owner app. Completed requests display the specialist result summary when available.
+
+## Alert Lifecycle
+
+Vehicle details load the current status and a separate all-alert list from:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50
+```
+
+The app groups incidents into:
+
+- `Active conditions`: ongoing warning or critical conditions. The owner can create a service request, but cannot manually resolve the incident while it is active.
+- `Cleared - awaiting inspection`: telemetry has stabilized, but repair has not been confirmed. The owner can create a service request or press `Confirm resolved`, which uses the existing alert resolve endpoint.
+- `Resolved incidents`: manually confirmed history and read-only in the app.
+
+The backend `severity` field is the maximum severity reached during an incident. `current_severity` is shown only for active incidents. The app also displays occurrence count, recovery progress, last-triggered time, cleared time, and resolved time when available.
+
+If current telemetry is `NORMAL`, no active condition exists, and a cleared critical incident remains, the app shows:
+
+```text
+Current telemetry is normal, but inspection is still recommended.
+```
+
+Unknown future alert statuses are shown in a neutral historical section rather than crashing the UI.
 
 ## In-app Notifications
 

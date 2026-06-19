@@ -23,6 +23,19 @@ import java.util.concurrent.Executors
 
 private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
 
+private data class VehicleDetailData(
+    val status: VehicleStatus,
+    val thresholds: List<ThresholdRule>,
+    val alerts: List<Alert>,
+)
+
+private enum class AlertIncidentSection {
+    ACTIVE,
+    CLEARED,
+    RESOLVED,
+    OTHER,
+}
+
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -604,10 +617,11 @@ class MainActivity : Activity() {
             task = {
                 val status = apiClient.getVehicleStatus(token, vehicleId)
                 val thresholds = apiClient.listVehicleThresholds(token, vehicleId)
-                Pair(status, thresholds)
+                val alerts = apiClient.listVehicleAlerts(token, vehicleId, 50)
+                VehicleDetailData(status, thresholds, alerts)
             },
             onSuccess = { result ->
-                showVehicleStatusScreen(result.first, result.second)
+                showVehicleStatusScreen(result.status, result.thresholds, result.alerts)
             },
             onError = { error ->
                 showErrorScreen(error.userMessage()) {
@@ -624,7 +638,7 @@ class MainActivity : Activity() {
 
     private fun resolveAlert(vehicleId: String, alertId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Resolving alert...")
+        showLoading("Confirming resolved incident...")
 
         runAsync(
             task = {
@@ -835,7 +849,7 @@ class MainActivity : Activity() {
         }
 
         if (draft.sourceAlertId != null) {
-            content.addView(info("Linked to active vehicle alert: ${draft.sourceAlertId}"))
+            content.addView(info("Linked to vehicle alert: ${draft.sourceAlertId}"))
             content.addView(info("Creating this request will not resolve the alert automatically."))
         } else {
             content.addView(info("Manual request. It is not linked to an alert."))
@@ -920,12 +934,25 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun showVehicleStatusScreen(status: VehicleStatus, thresholds: List<ThresholdRule>) {
+    private fun showVehicleStatusScreen(
+        status: VehicleStatus,
+        thresholds: List<ThresholdRule>,
+        alerts: List<Alert>,
+    ) {
         val vehicle = status.vehicle
+        val alertGroups = AlertLifecyclePresentation.group(alerts)
+        val inspectionAlert =
+            AlertLifecyclePresentation.latestClearedCriticalWhenInspectionRecommended(
+                status.overallStatus,
+                alerts,
+            )
         val content = verticalLayout()
         content.addView(title("${vehicle.brand} ${vehicle.model}"))
         content.addView(text("Vehicle ID: ${vehicle.id}", small = true))
         content.addView(statusBlock(status.overallStatus))
+        inspectionAlert?.let { alert ->
+            content.addInspectionRecommendedBanner(alert)
+        }
         content.addView(button("Back to vehicles").apply {
             setOnClickListener { currentUser?.let { showVehiclesScreen(it, vehicles) } }
         })
@@ -996,32 +1023,40 @@ class MainActivity : Activity() {
             })
         })
 
-        content.addView(card {
-            addView(subtitle("Active Alerts"))
-            if (status.activeAlerts.isEmpty()) {
-                addView(emptyState("No active alerts. The vehicle is currently within configured monitoring limits."))
-            } else {
-                status.activeAlerts.forEach { alert ->
-                    addView(text("${alert.severity.uppercase()} - ${alert.type}"))
-                    addView(text(alert.message))
-                    alert.recommendation?.let { addView(info("Recommendation: $it")) }
-                    addView(text("Created: ${alert.createdAt}", small = true))
-                    if (alert.isServiceRequestEligible()) {
-                        addView(button("Create service request").apply {
-                            setOnClickListener {
-                                showServiceRequestForm(
-                                    vehicle.id,
-                                    ServiceRequestDefaults.fromAlert(alert),
-                                )
-                            }
-                        })
-                    }
-                    addView(button("Resolve").apply {
-                        setOnClickListener { resolveAlert(vehicle.id, alert.id) }
-                    })
-                }
-            }
-        })
+        content.addAlertIncidentSection(
+            vehicle.id,
+            "Active conditions",
+            "Current warning or critical conditions. Resolution is available only after telemetry stabilizes.",
+            alertGroups.active,
+            "No active conditions. The vehicle is currently within configured monitoring limits.",
+            AlertIncidentSection.ACTIVE,
+        )
+        content.addAlertIncidentSection(
+            vehicle.id,
+            "Cleared - awaiting inspection",
+            "Telemetry has stabilized, but repair has not been confirmed.",
+            alertGroups.cleared,
+            "No cleared incidents are awaiting inspection.",
+            AlertIncidentSection.CLEARED,
+        )
+        content.addAlertIncidentSection(
+            vehicle.id,
+            "Resolved incidents",
+            "Manually confirmed incident history.",
+            alertGroups.resolved,
+            "No resolved incidents are recorded for this vehicle.",
+            AlertIncidentSection.RESOLVED,
+        )
+        if (alertGroups.historicalOther.isNotEmpty()) {
+            content.addAlertIncidentSection(
+                vehicle.id,
+                "Other incidents",
+                "Historical incidents with a newer lifecycle status.",
+                alertGroups.historicalOther,
+                "No other incidents are recorded for this vehicle.",
+                AlertIncidentSection.OTHER,
+            )
+        }
 
         content.addView(card {
             addView(subtitle("Read-only Thresholds"))
@@ -1039,6 +1074,115 @@ class MainActivity : Activity() {
         })
 
         setContentView(scroll(content))
+    }
+
+    private fun LinearLayout.addInspectionRecommendedBanner(alert: Alert) {
+        addView(card {
+            setBackgroundColor(Color.rgb(255, 247, 237))
+            addView(subtitle("Current telemetry is normal, but inspection is still recommended.").apply {
+                setTextColor(Color.rgb(154, 52, 18))
+            })
+            addView(text("Incident: ${AlertLifecyclePresentation.readableParameter(alert.type)}"))
+            addView(text("Occurrences: ${alert.occurrenceCount}", small = true))
+            addView(text("Last triggered: ${AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)}", small = true))
+            addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)}", small = true))
+        })
+    }
+
+    private fun LinearLayout.addAlertIncidentSection(
+        vehicleId: String,
+        title: String,
+        description: String,
+        alerts: List<Alert>,
+        emptyMessage: String,
+        section: AlertIncidentSection,
+    ) {
+        addView(card {
+            addView(subtitle(title))
+            addView(info(description))
+
+            if (alerts.isEmpty()) {
+                addView(emptyState(emptyMessage))
+            } else {
+                alerts.forEach { alert ->
+                    addIncidentBlock(vehicleId, alert, section)
+                }
+            }
+        })
+    }
+
+    private fun LinearLayout.addIncidentBlock(
+        vehicleId: String,
+        alert: Alert,
+        section: AlertIncidentSection,
+    ) {
+        val block = verticalLayout().apply {
+            setBackgroundColor(Color.rgb(248, 251, 255))
+            val margin = 6.dp()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                setMargins(0, margin, 0, margin)
+            }
+            setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
+
+            addView(subtitle(AlertLifecyclePresentation.readableParameter(alert.type)))
+            addView(text("Status: ${alert.status.replace('_', ' ').uppercase()}"))
+            addView(text("Maximum severity: ${alert.severity.uppercase()}"))
+            if (section == AlertIncidentSection.ACTIVE) {
+                addView(text("Current severity: ${(alert.currentSeverity ?: "n/a").uppercase()}"))
+            }
+            addView(text("Occurrence count: ${alert.occurrenceCount}"))
+            addView(text(alert.message))
+            alert.recommendation?.let { addView(info("Recommendation: $it")) }
+            addView(text("Created: ${AlertLifecyclePresentation.displayTimestamp(alert.createdAt)}", small = true))
+            addView(text("Last triggered: ${AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)}", small = true))
+
+            if (section == AlertIncidentSection.CLEARED || section == AlertIncidentSection.RESOLVED) {
+                addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)}", small = true))
+            }
+            if (section == AlertIncidentSection.RESOLVED) {
+                addView(text("Resolved: ${AlertLifecyclePresentation.displayTimestamp(alert.resolvedAt)}", small = true))
+            }
+            if (section == AlertIncidentSection.OTHER) {
+                alert.clearedAt?.let {
+                    addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(it)}", small = true))
+                }
+                alert.resolvedAt?.let {
+                    addView(text("Resolved: ${AlertLifecyclePresentation.displayTimestamp(it)}", small = true))
+                }
+            }
+
+            if (alert.recoveryStreak > 0) {
+                addView(info("Stabilization progress: ${alert.recoveryStreak} recovery sample${if (alert.recoveryStreak == 1) "" else "s"} in a row."))
+            }
+
+            if (section == AlertIncidentSection.CLEARED) {
+                addView(info("Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Technical inspection is still recommended."))
+            }
+
+            if (section == AlertIncidentSection.ACTIVE || section == AlertIncidentSection.CLEARED) {
+                if (alert.isServiceRequestEligible()) {
+                    addView(button("Create service request").apply {
+                        setOnClickListener {
+                            showServiceRequestForm(
+                                vehicleId,
+                                ServiceRequestDefaults.fromAlert(alert),
+                            )
+                        }
+                    })
+                }
+            }
+
+            if (section == AlertIncidentSection.CLEARED) {
+                addView(button("Confirm resolved").apply {
+                    setOnClickListener { resolveAlert(vehicleId, alert.id) }
+                })
+            }
+        }
+
+        addView(block)
     }
 
     private fun showLoading(message: String) {
@@ -1178,8 +1322,7 @@ class MainActivity : Activity() {
     }
 
     private fun Alert.isServiceRequestEligible(): Boolean {
-        return severity.equals("warning", ignoreCase = true) ||
-            severity.equals("critical", ignoreCase = true)
+        return AlertLifecyclePresentation.isWarningOrCritical(this)
     }
 
     private fun LinearLayout.addServiceRequestTimestamps(request: ServiceRequest) {

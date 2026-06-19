@@ -12,9 +12,16 @@ class ServiceRequestDefaultsTest {
                 id = "alert-1",
                 type = "engine_temperature",
                 severity = "critical",
+                currentSeverity = "critical",
+                status = "active",
+                occurrenceCount = 1,
+                recoveryStreak = 0,
+                lastTriggeredAt = "2026-06-18T10:00:00Z",
                 message = "Engine temperature is 118 C.",
                 recommendation = "Stop the vehicle safely.",
                 createdAt = "2026-06-18T10:00:00Z",
+                clearedAt = null,
+                resolvedAt = null,
             ),
         )
 
@@ -32,9 +39,16 @@ class ServiceRequestDefaultsTest {
                 id = "alert-2",
                 type = "battery_voltage",
                 severity = "warning",
+                currentSeverity = "warning",
+                status = "active",
+                occurrenceCount = 1,
+                recoveryStreak = 0,
+                lastTriggeredAt = "2026-06-18T10:00:00Z",
                 message = "Battery voltage is low.",
                 recommendation = null,
                 createdAt = "2026-06-18T10:00:00Z",
+                clearedAt = null,
+                resolvedAt = null,
             ),
         )
 

@@ -42,9 +42,16 @@ data class Alert(
     val id: String,
     val type: String,
     val severity: String,
+    val currentSeverity: String?,
+    val status: String,
+    val occurrenceCount: Int,
+    val recoveryStreak: Int,
+    val lastTriggeredAt: String?,
     val message: String,
     val recommendation: String?,
     val createdAt: String,
+    val clearedAt: String?,
+    val resolvedAt: String?,
 )
 
 data class ThresholdRule(

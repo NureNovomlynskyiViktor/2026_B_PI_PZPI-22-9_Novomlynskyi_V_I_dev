@@ -1,0 +1,73 @@
+package ua.autonexis.mobile
+
+data class AlertLifecycleGroups(
+    val active: List<Alert>,
+    val cleared: List<Alert>,
+    val resolved: List<Alert>,
+    val historicalOther: List<Alert>,
+)
+
+object AlertLifecyclePresentation {
+    fun group(alerts: List<Alert>): AlertLifecycleGroups {
+        return AlertLifecycleGroups(
+            active = alerts.filter { it.status.equals("active", ignoreCase = true) },
+            cleared = alerts.filter { it.status.equals("cleared", ignoreCase = true) },
+            resolved = alerts.filter { it.status.equals("resolved", ignoreCase = true) },
+            historicalOther = alerts.filterNot { alert ->
+                alert.status.equals("active", ignoreCase = true) ||
+                    alert.status.equals("cleared", ignoreCase = true) ||
+                    alert.status.equals("resolved", ignoreCase = true)
+            },
+        )
+    }
+
+    fun readableParameter(type: String): String {
+        return when (type) {
+            "engine_temperature" -> "Engine temperature"
+            "battery_voltage" -> "Battery voltage"
+            "vibration_level" -> "Vibration level"
+            "rpm" -> "RPM"
+            "speed" -> "Speed"
+            "fuel_level" -> "Fuel level"
+            else -> type
+                .replace('_', ' ')
+                .trim()
+                .replaceFirstChar { char ->
+                    if (char.isLowerCase()) char.titlecase() else char.toString()
+                }
+                .ifBlank { "Vehicle condition" }
+        }
+    }
+
+    fun displayTimestamp(value: String?): String {
+        if (value.isNullOrBlank()) {
+            return "n/a"
+        }
+
+        return value
+            .replace('T', ' ')
+            .removeSuffix("Z")
+            .substringBeforeLast('.', value.replace('T', ' ').removeSuffix("Z"))
+    }
+
+    fun isWarningOrCritical(alert: Alert): Boolean {
+        return alert.severity.equals("warning", ignoreCase = true) ||
+            alert.severity.equals("critical", ignoreCase = true) ||
+            alert.currentSeverity.equals("warning", ignoreCase = true) ||
+            alert.currentSeverity.equals("critical", ignoreCase = true)
+    }
+
+    fun latestClearedCriticalWhenInspectionRecommended(
+        overallStatus: String,
+        alerts: List<Alert>,
+    ): Alert? {
+        val groups = group(alerts)
+        if (!overallStatus.equals("normal", ignoreCase = true) || groups.active.isNotEmpty()) {
+            return null
+        }
+
+        return groups.cleared
+            .filter { it.severity.equals("critical", ignoreCase = true) }
+            .maxByOrNull { it.clearedAt ?: it.lastTriggeredAt ?: it.createdAt }
+    }
+}
