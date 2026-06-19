@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/identifier"
 )
@@ -19,11 +21,13 @@ const (
 )
 
 var (
-	ErrInvalidVehicleID  = errors.New("invalid vehicle ID")
-	ErrInvalidAlertID    = errors.New("invalid alert ID")
-	ErrInvalidLimit      = errors.New("invalid alert limit")
-	ErrInvalidStatus     = errors.New("invalid alert status")
-	ErrActiveNotResolved = errors.New("active alert cannot be manually resolved")
+	ErrInvalidVehicleID                = errors.New("invalid vehicle ID")
+	ErrInvalidAlertID                  = errors.New("invalid alert ID")
+	ErrInvalidLimit                    = errors.New("invalid alert limit")
+	ErrInvalidStatus                   = errors.New("invalid alert status")
+	ErrActiveNotResolved               = errors.New("active alert cannot be manually resolved")
+	ErrInvalidResolutionNote           = errors.New("invalid alert resolution note")
+	ErrInvalidResolutionServiceRequest = errors.New("invalid alert resolution service request")
 )
 
 type Service interface {
@@ -32,6 +36,7 @@ type Service interface {
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
 	ResolveByID(ctx context.Context, id string) (Alert, error)
+	ResolveBySpecialist(ctx context.Context, request SpecialistResolution) (Alert, error)
 }
 
 type service struct {
@@ -106,6 +111,28 @@ func (s *service) ResolveByID(ctx context.Context, id string) (Alert, error) {
 	return s.repository.ResolveByID(ctx, id)
 }
 
+func (s *service) ResolveBySpecialist(
+	ctx context.Context,
+	request SpecialistResolution,
+) (Alert, error) {
+	request.AlertID = strings.TrimSpace(request.AlertID)
+	request.SpecialistID = strings.TrimSpace(request.SpecialistID)
+	request.ResolutionNote = strings.TrimSpace(request.ResolutionNote)
+	request.ServiceRequestID = normalizeOptionalUUID(request.ServiceRequestID)
+
+	if !identifier.IsUUID(request.AlertID) || !identifier.IsUUID(request.SpecialistID) {
+		return Alert{}, ErrInvalidAlertID
+	}
+	if runeCount := utf8.RuneCountInString(request.ResolutionNote); runeCount < 10 || runeCount > 2000 {
+		return Alert{}, ErrInvalidResolutionNote
+	}
+	if request.ServiceRequestID != nil && !identifier.IsUUID(*request.ServiceRequestID) {
+		return Alert{}, ErrInvalidResolutionServiceRequest
+	}
+
+	return s.repository.ResolveBySpecialist(ctx, request)
+}
+
 func ParseLimit(raw string) (int, error) {
 	if raw == "" {
 		return DefaultLimit, nil
@@ -137,4 +164,16 @@ func IsValidStatusFilter(status string) bool {
 	default:
 		return false
 	}
+}
+
+func normalizeOptionalUUID(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return nil
+	}
+
+	return &trimmed
 }

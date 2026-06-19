@@ -29,6 +29,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownerthreshold"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/ownervehicle"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/servicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistalert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistassignment"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistcompetency"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/specialistmaintenance"
@@ -170,6 +171,13 @@ func (alertService) GetByID(context.Context, string) (alert.Alert, error) {
 }
 
 func (alertService) ResolveByID(context.Context, string) (alert.Alert, error) {
+	return alert.Alert{ID: testID, Status: "resolved"}, nil
+}
+
+func (alertService) ResolveBySpecialist(
+	context.Context,
+	alert.SpecialistResolution,
+) (alert.Alert, error) {
 	return alert.Alert{ID: testID, Status: "resolved"}, nil
 }
 
@@ -635,6 +643,10 @@ func TestRegisterRoutes(t *testing.T) {
 		vehicleService{},
 		logger,
 	)
+	specialistAlertHandler := specialistalert.NewHandler(
+		alertService{},
+		logger,
+	)
 	specialistMaintenanceHandler := specialistmaintenance.NewHandler(
 		maintenanceService{},
 		specialistAssignmentService{},
@@ -688,6 +700,7 @@ func TestRegisterRoutes(t *testing.T) {
 		ownerNotificationHandler,
 		ownerServiceRequestHandler,
 		ownerSpecialistHandler,
+		specialistAlertHandler,
 		specialistMaintenanceHandler,
 		specialistServiceRequestHandler,
 		specialistVehicleHandler,
@@ -848,6 +861,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/specialist/vehicles/" + testID + "/alerts",
+		},
+		{
+			method: http.MethodPatch,
+			path:   "/api/v1/specialist/alerts/" + testID + "/resolve",
 		},
 		{
 			method: http.MethodPost,
@@ -1021,6 +1038,13 @@ func TestRegisterRoutes(t *testing.T) {
 				strings.HasSuffix(route.path, "/complete") {
 				body = strings.NewReader(`{
 					"result_summary":"Completed diagnostics."
+				}`)
+			}
+			if route.method == http.MethodPatch &&
+				strings.HasPrefix(route.path, "/api/v1/specialist/alerts/") &&
+				strings.HasSuffix(route.path, "/resolve") {
+				body = strings.NewReader(`{
+					"resolution_note":"Cooling system repaired and verified."
 				}`)
 			}
 			if route.method == http.MethodPost &&

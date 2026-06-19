@@ -696,9 +696,21 @@ Invoke-RestMethod `
   -Method Get `
   -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/alerts?status=all&limit=50" `
   -Headers @{ Authorization = "Bearer $specialistToken" }
+
+$body = @{
+  resolution_note = "Cooling system repaired and verified during inspection."
+  service_request_id = "66666666-6666-6666-6666-666666666666"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Patch `
+  -Uri "http://localhost:8080/api/v1/specialist/alerts/$clearedAlertId/resolve" `
+  -Headers @{ Authorization = "Bearer $specialistToken" } `
+  -ContentType "application/json" `
+  -Body $body
 ```
 
-Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds, telemetry history, and active/resolved alert history are read-only in this step; specialist-managed threshold editing is planned later.
+Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds, telemetry history, and alert history are read-only. A technical specialist may confirm resolution only for a `cleared` alert on a directly assigned vehicle. The `resolution_note` is required and must be 10 to 2000 characters. If `service_request_id` is provided, it must be a completed service request for the same vehicle, linked to the same alert, and assigned to the requesting specialist.
 
 ### Administrator user lifecycle
 
@@ -722,6 +734,8 @@ Administrators can inspect audit history with `GET /api/v1/admin/audit-logs`. Th
 Administrative service-request assignment, reassignment, and cancellation are also recorded as `service_request.assigned`, `service_request.reassigned`, and `service_request.cancelled` audit actions. These records use `entity_type = service_request` and include non-sensitive request context such as vehicle, owner, title, priority, status transition, and previous/new specialist identifiers.
 
 Administrator vehicle onboarding writes `vehicle.activation_created` with `entity_type = vehicle`. Metadata includes vehicle and device identifiers, VIN, brand, model, year, license plate, activation record ID, activation expiration, and default threshold count; it never includes the plaintext activation code or activation-code hash.
+
+Specialist-confirmed alert resolution writes `alert.resolution_confirmed` with `entity_type = alert`. Metadata includes alert, vehicle, severity, status transition, occurrence count, cleared/resolved timestamps, the confirming specialist, optional linked service request, and resolution-note length.
 
 Hard deletion of users is intentionally unsupported. A later privacy-oriented anonymization workflow may be added separately for cases where personal data must be minimized while preserving required operational history.
 
@@ -1123,7 +1137,7 @@ Threshold rows also define `recovery_margin` and `recovery_samples`. Higher-is-w
 
 Alerts are now tracked as incidents. A warning or critical violation creates one active incident for the vehicle and telemetry parameter when no non-resolved incident exists. Repeated violation samples update that same incident without duplicate alerts or notifications. `current_severity` may move from critical back to warning, but `severity` remains the maximum severity reached. Recovery samples increment `recovery_streak`; when the configured sample count is reached, the incident becomes `cleared`, `current_severity` is set to `null`, and `cleared_at` is recorded. If a cleared incident violates again, the same alert ID is reopened, `occurrence_count` increments, and maximum severity is preserved. A manually `resolved` incident is terminal, so a later violation creates a new alert. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
 
-Owner manual alert resolution is temporarily retained, but it can only resolve `cleared` incidents. Attempting to resolve an active alert returns `409` so an ongoing condition cannot be hidden. Alert listing filters accept `status=active`, `status=cleared`, `status=resolved`, or `status=all`.
+Owner manual alert resolution is temporarily retained for client compatibility, but it can only resolve `cleared` incidents. Attempting to resolve an active alert returns `409` so an ongoing condition cannot be hidden. Technical specialists can also confirm resolution through `PATCH /api/v1/specialist/alerts/{alert_id}/resolve`; this stores `resolved_by_user_id`, `resolution_note`, and optional `resolution_service_request_id`. Already resolved alerts are returned unchanged. Alert listing filters accept `status=active`, `status=cleared`, `status=resolved`, or `status=all`.
 
 ### Telemetry ingestion
 
@@ -1222,7 +1236,7 @@ Vehicle and device list endpoints return an empty JSON array when the correspond
 
 ## In-app notifications and future push delivery
 
-The `notifications` table is the authoritative domain record for owner-facing in-app notifications. Alert evaluation creates `vehicle_alert` notifications when an incident is created, escalated, reopened, or cleared; repeated unchanged samples do not create duplicate notifications. Service-request lifecycle transitions create provider-neutral notification records for assignment, work start, and completion.
+The `notifications` table is the authoritative domain record for owner-facing in-app notifications. Alert evaluation creates `vehicle_alert` notifications when an incident is created, escalated, reopened, or cleared; repeated unchanged samples do not create duplicate notifications. Specialist-confirmed alert resolution also creates a `vehicle_alert` notification for the vehicle owner. Service-request lifecycle transitions create provider-neutral notification records for assignment, work start, and completion.
 
 Service-request lifecycle code writes these notification records through a small notification writer abstraction inside the same PostgreSQL transaction as the lifecycle update. If notification insertion fails, the lifecycle change is rolled back too. The lifecycle code does not call Firebase, email, WebSocket, or any other external delivery provider.
 

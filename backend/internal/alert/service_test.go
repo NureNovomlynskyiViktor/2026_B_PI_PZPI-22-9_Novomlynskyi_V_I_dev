@@ -8,6 +8,7 @@ import (
 type stubRepository struct {
 	alerts       []Alert
 	alert        Alert
+	resolution   SpecialistResolution
 	status       string
 	statusLimit  int
 	statusCalled bool
@@ -46,6 +47,14 @@ func (s *stubRepository) GetByID(context.Context, string) (Alert, error) {
 }
 
 func (s *stubRepository) ResolveByID(context.Context, string) (Alert, error) {
+	return s.alert, s.err
+}
+
+func (s *stubRepository) ResolveBySpecialist(
+	_ context.Context,
+	request SpecialistResolution,
+) (Alert, error) {
+	s.resolution = request
 	return s.alert, s.err
 }
 
@@ -124,6 +133,13 @@ func TestServiceRejectsInvalidIDs(t *testing.T) {
 	if _, err := service.ResolveByID(context.Background(), "123"); err != ErrInvalidAlertID {
 		t.Fatalf("expected ErrInvalidAlertID, got %v", err)
 	}
+	if _, err := service.ResolveBySpecialist(context.Background(), SpecialistResolution{
+		AlertID:        "123",
+		SpecialistID:   testVehicleID,
+		ResolutionNote: "Confirmed after inspection.",
+	}); err != ErrInvalidAlertID {
+		t.Fatalf("expected ErrInvalidAlertID, got %v", err)
+	}
 }
 
 func TestServiceListByVehicleStatusValidation(t *testing.T) {
@@ -149,5 +165,52 @@ func TestServiceListByVehicleStatusUsesStatusFilter(t *testing.T) {
 	}
 	if repository.status != StatusResolved || repository.statusLimit != 25 {
 		t.Fatalf("unexpected status query values: status=%q limit=%d", repository.status, repository.statusLimit)
+	}
+}
+
+func TestServiceResolveBySpecialistValidation(t *testing.T) {
+	service := NewService(&stubRepository{})
+
+	if _, err := service.ResolveBySpecialist(context.Background(), SpecialistResolution{
+		AlertID:        testAlertID,
+		SpecialistID:   testVehicleID,
+		ResolutionNote: "short",
+	}); err != ErrInvalidResolutionNote {
+		t.Fatalf("expected ErrInvalidResolutionNote, got %v", err)
+	}
+
+	invalidServiceRequestID := "not-a-uuid"
+	if _, err := service.ResolveBySpecialist(context.Background(), SpecialistResolution{
+		AlertID:          testAlertID,
+		SpecialistID:     testVehicleID,
+		ResolutionNote:   "Confirmed after inspection.",
+		ServiceRequestID: &invalidServiceRequestID,
+	}); err != ErrInvalidResolutionServiceRequest {
+		t.Fatalf("expected ErrInvalidResolutionServiceRequest, got %v", err)
+	}
+}
+
+func TestServiceResolveBySpecialistTrimsInput(t *testing.T) {
+	repository := &stubRepository{}
+	service := NewService(repository)
+	serviceRequestID := "55555555-5555-5555-5555-555555555555"
+
+	if _, err := service.ResolveBySpecialist(context.Background(), SpecialistResolution{
+		AlertID:          " " + testAlertID + " ",
+		SpecialistID:     " " + testVehicleID + " ",
+		ResolutionNote:   "  Confirmed after inspection.  ",
+		ServiceRequestID: &serviceRequestID,
+	}); err != nil {
+		t.Fatalf("ResolveBySpecialist returned error: %v", err)
+	}
+
+	if repository.resolution.AlertID != testAlertID ||
+		repository.resolution.SpecialistID != testVehicleID ||
+		repository.resolution.ResolutionNote != "Confirmed after inspection." {
+		t.Fatalf("request was not normalized: %#v", repository.resolution)
+	}
+	if repository.resolution.ServiceRequestID == nil ||
+		*repository.resolution.ServiceRequestID != serviceRequestID {
+		t.Fatalf("service request ID was not preserved: %#v", repository.resolution.ServiceRequestID)
 	}
 }

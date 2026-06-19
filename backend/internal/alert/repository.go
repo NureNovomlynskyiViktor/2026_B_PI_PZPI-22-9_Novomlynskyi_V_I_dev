@@ -5,9 +5,18 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
+
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/auditlog"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/notification"
 )
 
 var ErrNotFound = errors.New("alert not found")
+
+const (
+	ActionAlertResolutionConfirmed = "alert.resolution_confirmed"
+	EntityTypeAlert                = "alert"
+)
 
 type LifecycleAction string
 
@@ -26,10 +35,13 @@ type Repository interface {
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
 	ResolveByID(ctx context.Context, id string) (Alert, error)
+	ResolveBySpecialist(ctx context.Context, request SpecialistResolution) (Alert, error)
 }
 
 type PostgresRepository struct {
-	db *sql.DB
+	db            *sql.DB
+	notifications notification.Writer
+	audits        auditlog.Writer
 }
 
 type NewAlert struct {
@@ -64,11 +76,18 @@ const alertColumns = `
 	created_at,
 	last_triggered_at,
 	cleared_at,
-	resolved_at
+	resolved_at,
+	resolved_by_user_id,
+	resolution_note,
+	resolution_service_request_id
 `
 
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
-	return &PostgresRepository{db: db}
+	return &PostgresRepository{
+		db:            db,
+		notifications: notification.NewPostgresWriter(),
+		audits:        auditlog.NewPostgresWriter(),
+	}
 }
 
 func (r *PostgresRepository) ListByVehicle(
@@ -168,6 +187,64 @@ func (r *PostgresRepository) ResolveByID(
 	}
 	if err != nil {
 		return Alert{}, fmt.Errorf("resolve cleared alert by ID: %w", err)
+	}
+
+	return item, nil
+}
+
+func (r *PostgresRepository) ResolveBySpecialist(
+	ctx context.Context,
+	request SpecialistResolution,
+) (Alert, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Alert{}, fmt.Errorf("begin specialist alert resolution transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	current, ownerID, err := alertForUpdate(ctx, tx, request.AlertID)
+	if err != nil {
+		return Alert{}, err
+	}
+
+	assigned, err := isSpecialistAssignedToVehicle(ctx, tx, request.SpecialistID, current.VehicleID)
+	if err != nil {
+		return Alert{}, err
+	}
+	if !assigned {
+		return Alert{}, ErrNotFound
+	}
+
+	if current.Status == StatusActive {
+		return Alert{}, ErrActiveNotResolved
+	}
+	if current.Status == StatusResolved {
+		return current, nil
+	}
+	if current.Status != StatusCleared {
+		return Alert{}, ErrActiveNotResolved
+	}
+
+	if request.ServiceRequestID != nil {
+		if err := validateResolutionServiceRequest(ctx, tx, request, current); err != nil {
+			return Alert{}, err
+		}
+	}
+
+	item, err := updateSpecialistResolution(ctx, tx, request)
+	if err != nil {
+		return Alert{}, err
+	}
+	if err := r.writeResolutionAudit(ctx, tx, request, current, item); err != nil {
+		return Alert{}, err
+	}
+	if err := r.createResolutionNotification(ctx, tx, ownerID, item, request.ResolutionNote); err != nil {
+		return Alert{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Alert{}, fmt.Errorf("commit specialist alert resolution transaction: %w", err)
 	}
 
 	return item, nil
@@ -314,6 +391,240 @@ func (r *PostgresRepository) CreateOrGetActive(
 ) (Alert, bool, error) {
 	item, action, err := r.ApplyEvaluation(ctx, input)
 	return item, action == LifecycleCreated, err
+}
+
+func alertForUpdate(
+	ctx context.Context,
+	tx txExecutor,
+	alertID string,
+) (Alert, string, error) {
+	query := `
+		SELECT ` + alertColumns + `
+		FROM alerts
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	item, err := scanAlert(tx.QueryRowContext(ctx, query, alertID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Alert{}, "", ErrNotFound
+	}
+	if err != nil {
+		return Alert{}, "", fmt.Errorf("query alert for specialist resolution: %w", err)
+	}
+	var ownerID sql.NullString
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT owner_id FROM vehicles WHERE id = $1`,
+		item.VehicleID,
+	).Scan(&ownerID); errors.Is(err, sql.ErrNoRows) {
+		return Alert{}, "", ErrNotFound
+	} else if err != nil {
+		return Alert{}, "", fmt.Errorf("query alert vehicle owner: %w", err)
+	}
+	if !ownerID.Valid {
+		return Alert{}, "", fmt.Errorf("alert vehicle has no owner")
+	}
+
+	return item, ownerID.String, nil
+}
+
+func isSpecialistAssignedToVehicle(
+	ctx context.Context,
+	tx txExecutor,
+	specialistID string,
+	vehicleID string,
+) (bool, error) {
+	var exists bool
+	if err := tx.QueryRowContext(
+		ctx,
+		`
+			SELECT EXISTS (
+				SELECT 1
+				FROM vehicle_specialist_assignments
+				WHERE specialist_id = $1
+				  AND vehicle_id = $2
+			)
+		`,
+		specialistID,
+		vehicleID,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("verify specialist alert assignment: %w", err)
+	}
+
+	return exists, nil
+}
+
+func validateResolutionServiceRequest(
+	ctx context.Context,
+	tx txExecutor,
+	request SpecialistResolution,
+	item Alert,
+) error {
+	var snapshot resolutionServiceRequestSnapshot
+	if err := tx.QueryRowContext(
+		ctx,
+		`
+			SELECT
+				vehicle_id,
+				source_alert_id,
+				assigned_specialist_id,
+				status
+			FROM vehicle_service_requests
+			WHERE id = $1
+		`,
+		*request.ServiceRequestID,
+	).Scan(
+		&snapshot.VehicleID,
+		&snapshot.SourceAlertID,
+		&snapshot.AssignedSpecialistID,
+		&snapshot.Status,
+	); errors.Is(err, sql.ErrNoRows) {
+		return ErrInvalidResolutionServiceRequest
+	} else if err != nil {
+		return fmt.Errorf("query resolution service request: %w", err)
+	}
+
+	if !isValidResolutionServiceRequest(request, item, snapshot) {
+		return ErrInvalidResolutionServiceRequest
+	}
+
+	return nil
+}
+
+type resolutionServiceRequestSnapshot struct {
+	VehicleID            string
+	SourceAlertID        sql.NullString
+	AssignedSpecialistID sql.NullString
+	Status               string
+}
+
+func isValidResolutionServiceRequest(
+	request SpecialistResolution,
+	item Alert,
+	snapshot resolutionServiceRequestSnapshot,
+) bool {
+	return snapshot.VehicleID == item.VehicleID &&
+		snapshot.SourceAlertID.Valid &&
+		snapshot.SourceAlertID.String == item.ID &&
+		snapshot.AssignedSpecialistID.Valid &&
+		snapshot.AssignedSpecialistID.String == request.SpecialistID &&
+		snapshot.Status == "completed"
+}
+
+func updateSpecialistResolution(
+	ctx context.Context,
+	tx txExecutor,
+	request SpecialistResolution,
+) (Alert, error) {
+	query := `
+		UPDATE alerts
+		SET
+			status = 'resolved',
+			resolved_at = NOW(),
+			resolved_by_user_id = $2,
+			resolution_note = $3,
+			resolution_service_request_id = $4
+		WHERE id = $1
+		  AND status = 'cleared'
+		RETURNING ` + alertColumns
+
+	item, err := scanAlert(tx.QueryRowContext(
+		ctx,
+		query,
+		request.AlertID,
+		request.SpecialistID,
+		request.ResolutionNote,
+		request.ServiceRequestID,
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Alert{}, ErrNotFound
+	}
+	if err != nil {
+		return Alert{}, fmt.Errorf("resolve alert by specialist: %w", err)
+	}
+
+	return item, nil
+}
+
+func (r *PostgresRepository) writeResolutionAudit(
+	ctx context.Context,
+	tx auditlog.Executor,
+	request SpecialistResolution,
+	previous Alert,
+	next Alert,
+) error {
+	if r.audits == nil {
+		return nil
+	}
+
+	err := r.audits.Write(ctx, tx, auditlog.Entry{
+		ActorID:    request.SpecialistID,
+		Action:     ActionAlertResolutionConfirmed,
+		EntityType: EntityTypeAlert,
+		EntityID:   next.ID,
+		Metadata: map[string]any{
+			"alert_id":                      next.ID,
+			"vehicle_id":                    next.VehicleID,
+			"type":                          next.Type,
+			"severity":                      next.Severity,
+			"previous_status":               previous.Status,
+			"new_status":                    next.Status,
+			"occurrence_count":              next.OccurrenceCount,
+			"cleared_at":                    next.ClearedAt,
+			"resolved_at":                   next.ResolvedAt,
+			"specialist_id":                 request.SpecialistID,
+			"resolution_service_request_id": request.ServiceRequestID,
+			"resolution_note_length":        len([]rune(request.ResolutionNote)),
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("write alert resolution audit: %w", err)
+	}
+
+	return nil
+}
+
+func (r *PostgresRepository) createResolutionNotification(
+	ctx context.Context,
+	tx notification.Executor,
+	ownerID string,
+	item Alert,
+	note string,
+) error {
+	if r.notifications == nil {
+		return nil
+	}
+
+	_, err := r.notifications.Create(
+		ctx,
+		tx,
+		notification.NewNotification{
+			UserID:           ownerID,
+			AlertID:          &item.ID,
+			NotificationType: notification.TypeVehicleAlert,
+			Title:            "Alert resolution confirmed",
+			Message: fmt.Sprintf(
+				"A technical specialist confirmed resolution for %s. Note: %s",
+				readableAlertType(item.Type),
+				note,
+			),
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("create alert resolution notification: %w", err)
+	}
+
+	return nil
+}
+
+func readableAlertType(alertType string) string {
+	readable := strings.TrimSpace(strings.ReplaceAll(alertType, "_", " "))
+	if readable == "" {
+		return "vehicle condition"
+	}
+
+	return readable
 }
 
 type txExecutor interface {
@@ -616,12 +927,15 @@ type scanner interface {
 
 func scanAlert(row scanner) (Alert, error) {
 	var (
-		item            Alert
-		currentSeverity sql.NullString
-		recommendation  sql.NullString
-		lastTriggeredAt sql.NullTime
-		clearedAt       sql.NullTime
-		resolvedAt      sql.NullTime
+		item                       Alert
+		currentSeverity            sql.NullString
+		recommendation             sql.NullString
+		lastTriggeredAt            sql.NullTime
+		clearedAt                  sql.NullTime
+		resolvedAt                 sql.NullTime
+		resolvedByUserID           sql.NullString
+		resolutionNote             sql.NullString
+		resolutionServiceRequestID sql.NullString
 	)
 
 	if err := row.Scan(
@@ -640,6 +954,9 @@ func scanAlert(row scanner) (Alert, error) {
 		&lastTriggeredAt,
 		&clearedAt,
 		&resolvedAt,
+		&resolvedByUserID,
+		&resolutionNote,
+		&resolutionServiceRequestID,
 	); err != nil {
 		return Alert{}, err
 	}
@@ -662,6 +979,111 @@ func scanAlert(row scanner) (Alert, error) {
 		value := resolvedAt.Time
 		item.ResolvedAt = &value
 	}
+	if resolvedByUserID.Valid {
+		item.ResolvedByUserID = &resolvedByUserID.String
+	}
+	if resolutionNote.Valid {
+		item.ResolutionNote = &resolutionNote.String
+	}
+	if resolutionServiceRequestID.Valid {
+		item.ResolutionServiceRequestID = &resolutionServiceRequestID.String
+	}
 
 	return item, nil
+}
+
+func scanAlertWithOwner(row scanner) (Alert, string, error) {
+	var (
+		item                       Alert
+		currentSeverity            sql.NullString
+		recommendation             sql.NullString
+		lastTriggeredAt            sql.NullTime
+		clearedAt                  sql.NullTime
+		resolvedAt                 sql.NullTime
+		resolvedByUserID           sql.NullString
+		resolutionNote             sql.NullString
+		resolutionServiceRequestID sql.NullString
+		ownerID                    sql.NullString
+	)
+
+	if err := row.Scan(
+		&item.ID,
+		&item.VehicleID,
+		&item.TelemetryRecordID,
+		&item.Type,
+		&item.Severity,
+		&currentSeverity,
+		&item.Status,
+		&item.Message,
+		&recommendation,
+		&item.OccurrenceCount,
+		&item.RecoveryStreak,
+		&item.CreatedAt,
+		&lastTriggeredAt,
+		&clearedAt,
+		&resolvedAt,
+		&resolvedByUserID,
+		&resolutionNote,
+		&resolutionServiceRequestID,
+		&ownerID,
+	); err != nil {
+		return Alert{}, "", err
+	}
+
+	applyNullableAlertFields(
+		&item,
+		currentSeverity,
+		recommendation,
+		lastTriggeredAt,
+		clearedAt,
+		resolvedAt,
+		resolvedByUserID,
+		resolutionNote,
+		resolutionServiceRequestID,
+	)
+	if !ownerID.Valid {
+		return item, "", nil
+	}
+
+	return item, ownerID.String, nil
+}
+
+func applyNullableAlertFields(
+	item *Alert,
+	currentSeverity sql.NullString,
+	recommendation sql.NullString,
+	lastTriggeredAt sql.NullTime,
+	clearedAt sql.NullTime,
+	resolvedAt sql.NullTime,
+	resolvedByUserID sql.NullString,
+	resolutionNote sql.NullString,
+	resolutionServiceRequestID sql.NullString,
+) {
+	if currentSeverity.Valid {
+		item.CurrentSeverity = &currentSeverity.String
+	}
+	if recommendation.Valid {
+		item.Recommendation = &recommendation.String
+	}
+	if lastTriggeredAt.Valid {
+		value := lastTriggeredAt.Time
+		item.LastTriggeredAt = &value
+	}
+	if clearedAt.Valid {
+		value := clearedAt.Time
+		item.ClearedAt = &value
+	}
+	if resolvedAt.Valid {
+		value := resolvedAt.Time
+		item.ResolvedAt = &value
+	}
+	if resolvedByUserID.Valid {
+		item.ResolvedByUserID = &resolvedByUserID.String
+	}
+	if resolutionNote.Valid {
+		item.ResolutionNote = &resolutionNote.String
+	}
+	if resolutionServiceRequestID.Valid {
+		item.ResolutionServiceRequestID = &resolutionServiceRequestID.String
+	}
 }
