@@ -14,14 +14,16 @@ const (
 
 	StatusAll      = "all"
 	StatusActive   = "active"
+	StatusCleared  = "cleared"
 	StatusResolved = "resolved"
 )
 
 var (
-	ErrInvalidVehicleID = errors.New("invalid vehicle ID")
-	ErrInvalidAlertID   = errors.New("invalid alert ID")
-	ErrInvalidLimit     = errors.New("invalid alert limit")
-	ErrInvalidStatus    = errors.New("invalid alert status")
+	ErrInvalidVehicleID  = errors.New("invalid vehicle ID")
+	ErrInvalidAlertID    = errors.New("invalid alert ID")
+	ErrInvalidLimit      = errors.New("invalid alert limit")
+	ErrInvalidStatus     = errors.New("invalid alert status")
+	ErrActiveNotResolved = errors.New("active alert cannot be manually resolved")
 )
 
 type Service interface {
@@ -130,7 +132,7 @@ func ParseStatus(raw string) (string, error) {
 
 func IsValidStatusFilter(status string) bool {
 	switch status {
-	case StatusAll, StatusActive, StatusResolved:
+	case StatusAll, StatusActive, StatusCleared, StatusResolved:
 		return true
 	default:
 		return false

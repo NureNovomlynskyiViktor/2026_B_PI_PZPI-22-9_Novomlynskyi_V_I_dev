@@ -48,9 +48,11 @@ type CreateInput struct {
 }
 
 type DefaultThreshold struct {
-	Parameter     string
-	WarningValue  float64
-	CriticalValue float64
+	Parameter       string
+	WarningValue    float64
+	CriticalValue   float64
+	RecoveryMargin  float64
+	RecoverySamples int
 }
 
 type CreateResult struct {

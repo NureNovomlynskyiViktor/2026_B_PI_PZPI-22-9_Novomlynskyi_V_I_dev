@@ -167,6 +167,10 @@ func (h *Handler) Resolve(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "alert not found")
 		return
 	}
+	if errors.Is(err, alert.ErrActiveNotResolved) {
+		response.Error(w, http.StatusConflict, "active alert cannot be resolved manually")
+		return
+	}
 	if err != nil {
 		h.logger.Error(
 			"failed to resolve owner alert",

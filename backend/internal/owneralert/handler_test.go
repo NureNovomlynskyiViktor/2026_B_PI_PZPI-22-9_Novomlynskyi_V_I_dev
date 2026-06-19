@@ -158,18 +158,45 @@ func TestListActiveForAnotherUsersVehicleReturnsNotFound(t *testing.T) {
 	}
 }
 
-func TestResolveOwnActiveAlert(t *testing.T) {
+func TestResolveOwnActiveAlertReturnsConflict(t *testing.T) {
+	alertService := &stubAlertService{
+		alert: alert.Alert{
+			ID:        testAlertID,
+			VehicleID: testVehicleID,
+			Status:    alert.StatusActive,
+		},
+		resolveErr: alert.ErrActiveNotResolved,
+	}
+	handler := NewHandler(alertService, &stubVehicleService{}, testLogger())
+	request := authenticatedRequest(
+		http.MethodPatch,
+		"/api/v1/me/alerts/"+testAlertID+"/resolve",
+	)
+	request.SetPathValue("alert_id", testAlertID)
+	recorder := httptest.NewRecorder()
+
+	handler.Resolve(recorder, request)
+
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("expected status %d, got %d", http.StatusConflict, recorder.Code)
+	}
+	if alertService.resolveCalls != 1 {
+		t.Fatalf("expected one resolve call, got %d", alertService.resolveCalls)
+	}
+}
+
+func TestResolveOwnClearedAlert(t *testing.T) {
 	resolvedAt := time.Date(2026, 6, 16, 12, 0, 0, 0, time.UTC)
 	alertService := &stubAlertService{
 		alert: alert.Alert{
 			ID:        testAlertID,
 			VehicleID: testVehicleID,
-			Status:    "active",
+			Status:    alert.StatusCleared,
 		},
 		resolved: alert.Alert{
 			ID:         testAlertID,
 			VehicleID:  testVehicleID,
-			Status:     "resolved",
+			Status:     alert.StatusResolved,
 			ResolvedAt: &resolvedAt,
 		},
 	}
@@ -208,13 +235,13 @@ func TestResolveAlreadyResolvedAlertIsSafe(t *testing.T) {
 		alert: alert.Alert{
 			ID:         testAlertID,
 			VehicleID:  testVehicleID,
-			Status:     "resolved",
+			Status:     alert.StatusResolved,
 			ResolvedAt: &resolvedAt,
 		},
 		resolved: alert.Alert{
 			ID:         testAlertID,
 			VehicleID:  testVehicleID,
-			Status:     "resolved",
+			Status:     alert.StatusResolved,
 			ResolvedAt: &resolvedAt,
 		},
 	}
@@ -241,7 +268,7 @@ func TestResolveAnotherUsersAlertReturnsNotFound(t *testing.T) {
 		alert: alert.Alert{
 			ID:        testAlertID,
 			VehicleID: testVehicleID,
-			Status:    "active",
+			Status:    alert.StatusActive,
 		},
 	}
 	handler := NewHandler(

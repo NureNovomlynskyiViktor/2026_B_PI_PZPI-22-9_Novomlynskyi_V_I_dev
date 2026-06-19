@@ -273,9 +273,11 @@ func insertDefaultThresholds(
 			vehicle_id,
 			parameter,
 			warning_value,
-			critical_value
+			critical_value,
+			recovery_margin,
+			recovery_samples
 		)
-		VALUES ($1, $2, $3, $4)
+		VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
 	for _, rule := range rules {
@@ -286,6 +288,8 @@ func insertDefaultThresholds(
 			rule.Parameter,
 			rule.WarningValue,
 			rule.CriticalValue,
+			rule.RecoveryMargin,
+			rule.RecoverySamples,
 		); err != nil {
 			return fmt.Errorf("insert default threshold %s: %w", rule.Parameter, err)
 		}

@@ -111,7 +111,11 @@ func calculateOverallStatus(alerts []alert.Alert) string {
 	overallStatus := "normal"
 
 	for _, item := range alerts {
-		switch item.Severity {
+		severity := item.Severity
+		if item.CurrentSeverity != nil {
+			severity = *item.CurrentSeverity
+		}
+		switch severity {
 		case "critical":
 			return "critical"
 		case "warning":

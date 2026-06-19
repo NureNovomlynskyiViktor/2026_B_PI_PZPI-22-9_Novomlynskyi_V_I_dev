@@ -37,11 +37,10 @@ type AlertWriter interface {
 		ctx context.Context,
 		input alert.NewAlert,
 	) (alert.Alert, alert.LifecycleAction, error)
-	ResolveActiveByVehicleAndType(
+	ApplyRecovery(
 		ctx context.Context,
-		vehicleID string,
-		alertType string,
-	) (alert.Alert, bool, error)
+		input alert.RecoveryInput,
+	) (alert.Alert, alert.LifecycleAction, error)
 }
 
 type NotificationWriter interface {
@@ -155,16 +154,30 @@ func (s *service) evaluateRecord(
 
 		value, severity, exceeded := evaluate(record, setting)
 		if !exceeded {
-			item, resolved, err := s.alerts.ResolveActiveByVehicleAndType(
+			item, action, err := s.alerts.ApplyRecovery(
 				ctx,
-				record.VehicleID,
-				setting.Parameter,
+				alert.RecoveryInput{
+					VehicleID:         record.VehicleID,
+					TelemetryRecordID: record.ID,
+					Type:              setting.Parameter,
+					Recovered:         isRecovered(record, setting),
+					RequiredSamples:   recoverySamples(setting),
+				},
 			)
 			if err != nil {
 				return Result{}, err
 			}
-			if resolved {
+			if action == alert.LifecycleCleared {
+				if err := s.createNotification(ctx, vehicleItem, item, action); err != nil {
+					return Result{}, err
+				}
 				result.ResolvedAlerts = append(result.ResolvedAlerts, item)
+			} else if item.ID != "" && item.Status == alert.StatusActive {
+				result.ExistingAlerts = append(result.ExistingAlerts, item)
+				result.OverallResult = higherSeverity(
+					result.OverallResult,
+					effectiveCurrentSeverity(item),
+				)
 			}
 			continue
 		}
@@ -195,12 +208,20 @@ func (s *service) evaluateRecord(
 				return Result{}, err
 			}
 			result.UpdatedAlerts = append(result.UpdatedAlerts, item)
+		case alert.LifecycleReopened:
+			if err := s.createNotification(ctx, vehicleItem, item, action); err != nil {
+				return Result{}, err
+			}
+			result.UpdatedAlerts = append(result.UpdatedAlerts, item)
 		case alert.LifecycleUpdated:
 			result.UpdatedAlerts = append(result.UpdatedAlerts, item)
 		default:
 			result.ExistingAlerts = append(result.ExistingAlerts, item)
 		}
-		result.OverallResult = higherSeverity(result.OverallResult, severity)
+		result.OverallResult = higherSeverity(
+			result.OverallResult,
+			effectiveCurrentSeverity(item),
+		)
 	}
 
 	return result, nil
@@ -216,19 +237,23 @@ func (s *service) createNotification(
 		return nil
 	}
 
-	title := fmt.Sprintf(
-		"%s alert: %s",
-		strings.ToUpper(item.Severity),
-		item.Type,
-	)
-	messagePrefix := strings.ToUpper(item.Severity)
-	if action == alert.LifecycleEscalated {
+	severity := effectiveCurrentSeverity(item)
+	title := fmt.Sprintf("%s alert: %s", strings.ToUpper(severity), item.Type)
+	messagePrefix := strings.ToUpper(severity)
+	switch action {
+	case alert.LifecycleEscalated:
 		title = fmt.Sprintf(
 			"%s escalation: %s",
 			strings.ToUpper(item.Severity),
 			item.Type,
 		)
 		messagePrefix = "Escalated to " + strings.ToUpper(item.Severity)
+	case alert.LifecycleReopened:
+		title = fmt.Sprintf("Reopened alert: %s", item.Type)
+		messagePrefix = "Reopened " + strings.ToUpper(severity)
+	case alert.LifecycleCleared:
+		title = fmt.Sprintf("Alert cleared: %s", item.Type)
+		messagePrefix = "Cleared"
 	}
 
 	_, err := s.notifications.Create(
@@ -276,6 +301,29 @@ func evaluate(
 	}
 
 	return value, "", false
+}
+
+func isRecovered(record telemetry.Record, setting threshold.Setting) bool {
+	value, lowerIsWorse, ok := telemetryValue(record, setting.Parameter)
+	if !ok {
+		return false
+	}
+
+	if lowerIsWorse {
+		return value >= setting.WarningValue+setting.RecoveryMargin
+	}
+
+	return value <= setting.WarningValue-setting.RecoveryMargin
+}
+
+func recoverySamples(setting threshold.Setting) int {
+	if setting.RecoverySamples < 1 {
+		return 3
+	}
+	if setting.RecoverySamples > 10 {
+		return 10
+	}
+	return setting.RecoverySamples
 }
 
 func telemetryValue(record telemetry.Record, parameter string) (float64, bool, bool) {
@@ -334,4 +382,14 @@ func higherSeverity(current, candidate string) string {
 		return "warning"
 	}
 	return current
+}
+
+func effectiveCurrentSeverity(item alert.Alert) string {
+	if item.CurrentSeverity != nil {
+		return *item.CurrentSeverity
+	}
+	if item.Status == alert.StatusActive {
+		return item.Severity
+	}
+	return ""
 }

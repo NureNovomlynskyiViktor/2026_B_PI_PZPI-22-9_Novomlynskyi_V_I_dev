@@ -20,10 +20,10 @@ const (
 )
 
 var defaultThresholds = []DefaultThreshold{
-	{Parameter: "engine_temperature", WarningValue: 90, CriticalValue: 105},
-	{Parameter: "battery_voltage", WarningValue: 12.2, CriticalValue: 11.5},
-	{Parameter: "vibration_level", WarningValue: 1.5, CriticalValue: 1.8},
-	{Parameter: "rpm", WarningValue: 2200, CriticalValue: 3500},
+	{Parameter: "engine_temperature", WarningValue: 90, CriticalValue: 105, RecoveryMargin: 3, RecoverySamples: 3},
+	{Parameter: "battery_voltage", WarningValue: 12.2, CriticalValue: 11.5, RecoveryMargin: 0.2, RecoverySamples: 3},
+	{Parameter: "vibration_level", WarningValue: 1.5, CriticalValue: 1.8, RecoveryMargin: 0.2, RecoverySamples: 3},
+	{Parameter: "rpm", WarningValue: 2200, CriticalValue: 3500, RecoveryMargin: 200, RecoverySamples: 3},
 }
 
 var (

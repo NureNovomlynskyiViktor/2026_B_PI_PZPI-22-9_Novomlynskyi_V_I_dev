@@ -29,6 +29,8 @@ func (r *PostgresRepository) ListByVehicle(
 			parameter,
 			warning_value,
 			critical_value,
+			recovery_margin,
+			recovery_samples,
 			created_at,
 			updated_at
 		FROM threshold_settings
@@ -51,6 +53,8 @@ func (r *PostgresRepository) ListByVehicle(
 			&setting.Parameter,
 			&setting.WarningValue,
 			&setting.CriticalValue,
+			&setting.RecoveryMargin,
+			&setting.RecoverySamples,
 			&setting.CreatedAt,
 			&setting.UpdatedAt,
 		); err != nil {

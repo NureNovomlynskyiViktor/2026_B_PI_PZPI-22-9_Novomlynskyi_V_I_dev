@@ -73,6 +73,7 @@ func TestServiceVehicleWithoutTelemetryReturnsUnknown(t *testing.T) {
 }
 
 func TestServiceOverallStatusWithTelemetry(t *testing.T) {
+	warning := "warning"
 	tests := []struct {
 		name       string
 		alerts     []alert.Alert
@@ -91,6 +92,13 @@ func TestServiceOverallStatusWithTelemetry(t *testing.T) {
 				{Severity: "critical"},
 			},
 			wantStatus: "critical",
+		},
+		{
+			name: "current severity overrides incident maximum",
+			alerts: []alert.Alert{
+				{Severity: "critical", CurrentSeverity: &warning},
+			},
+			wantStatus: "warning",
 		},
 	}
 

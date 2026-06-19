@@ -56,10 +56,10 @@ func (s thresholdService) ListByVehicle(
 }
 
 type alertWriter struct {
-	active   map[string]alert.Alert
-	inputs   []alert.NewAlert
-	resolved []string
-	err      error
+	incidents  map[string]alert.Alert
+	inputs     []alert.NewAlert
+	recoveries []alert.RecoveryInput
+	err        error
 }
 
 func (w *alertWriter) ApplyEvaluation(
@@ -71,65 +71,100 @@ func (w *alertWriter) ApplyEvaluation(
 		return alert.Alert{}, "", w.err
 	}
 
-	if w.active == nil {
-		w.active = make(map[string]alert.Alert)
+	if w.incidents == nil {
+		w.incidents = make(map[string]alert.Alert)
 	}
 
-	if existing, ok := w.active[input.Type]; ok {
+	if existing, ok := w.incidents[input.Type]; ok && existing.Status != alert.StatusResolved {
+		if existing.Status == alert.StatusCleared {
+			current := input.Severity
+			existing.TelemetryRecordID = input.TelemetryRecordID
+			if severityRank(input.Severity) > severityRank(existing.Severity) {
+				existing.Severity = input.Severity
+			}
+			existing.CurrentSeverity = &current
+			existing.Status = alert.StatusActive
+			existing.Message = input.Message
+			existing.Recommendation = &input.Recommendation
+			existing.OccurrenceCount++
+			existing.RecoveryStreak = 0
+			existing.ClearedAt = nil
+			w.incidents[input.Type] = existing
+			return existing, alert.LifecycleReopened, nil
+		}
+		current := input.Severity
 		if severityRank(input.Severity) > severityRank(existing.Severity) {
 			existing.TelemetryRecordID = input.TelemetryRecordID
 			existing.Severity = input.Severity
+			existing.CurrentSeverity = &current
 			existing.Message = input.Message
 			existing.Recommendation = &input.Recommendation
-			w.active[input.Type] = existing
+			existing.RecoveryStreak = 0
+			w.incidents[input.Type] = existing
 			return existing, alert.LifecycleEscalated, nil
 		}
-		if severityRank(input.Severity) < severityRank(existing.Severity) {
+		if existing.CurrentSeverity == nil || *existing.CurrentSeverity != input.Severity {
 			existing.TelemetryRecordID = input.TelemetryRecordID
-			existing.Severity = input.Severity
+			existing.CurrentSeverity = &current
 			existing.Message = input.Message
 			existing.Recommendation = &input.Recommendation
-			w.active[input.Type] = existing
+			existing.RecoveryStreak = 0
+			w.incidents[input.Type] = existing
 			return existing, alert.LifecycleUpdated, nil
 		}
 		return existing, alert.LifecycleExisting, nil
 	}
 
+	current := input.Severity
 	created := alert.Alert{
 		ID:                "created-" + key(input),
 		VehicleID:         input.VehicleID,
 		TelemetryRecordID: input.TelemetryRecordID,
 		Type:              input.Type,
 		Severity:          input.Severity,
-		Status:            "active",
+		CurrentSeverity:   &current,
+		Status:            alert.StatusActive,
 		Message:           input.Message,
+		OccurrenceCount:   1,
 	}
-	w.active[input.Type] = created
+	w.incidents[input.Type] = created
 
 	return created, alert.LifecycleCreated, nil
 }
 
-func (w *alertWriter) ResolveActiveByVehicleAndType(
+func (w *alertWriter) ApplyRecovery(
 	_ context.Context,
-	_ string,
-	alertType string,
-) (alert.Alert, bool, error) {
+	input alert.RecoveryInput,
+) (alert.Alert, alert.LifecycleAction, error) {
+	w.recoveries = append(w.recoveries, input)
 	if w.err != nil {
-		return alert.Alert{}, false, w.err
+		return alert.Alert{}, "", w.err
 	}
-	if w.active == nil {
-		return alert.Alert{}, false, nil
-	}
-
-	existing, ok := w.active[alertType]
-	if !ok {
-		return alert.Alert{}, false, nil
+	if w.incidents == nil {
+		return alert.Alert{}, alert.LifecycleExisting, nil
 	}
 
-	existing.Status = "resolved"
-	w.resolved = append(w.resolved, alertType)
-	delete(w.active, alertType)
-	return existing, true, nil
+	existing, ok := w.incidents[input.Type]
+	if !ok || existing.Status != alert.StatusActive {
+		return alert.Alert{}, alert.LifecycleExisting, nil
+	}
+
+	if input.Recovered {
+		existing.RecoveryStreak++
+		if existing.RecoveryStreak >= input.RequiredSamples {
+			existing.TelemetryRecordID = input.TelemetryRecordID
+			existing.Status = alert.StatusCleared
+			existing.CurrentSeverity = nil
+			existing.RecoveryStreak = 0
+			w.incidents[input.Type] = existing
+			return existing, alert.LifecycleCleared, nil
+		}
+	} else {
+		existing.RecoveryStreak = 0
+	}
+	existing.TelemetryRecordID = input.TelemetryRecordID
+	w.incidents[input.Type] = existing
+	return existing, alert.LifecycleExisting, nil
 }
 
 func key(input alert.NewAlert) string {
@@ -187,16 +222,20 @@ func TestServiceEvaluate(t *testing.T) {
 		{Parameter: "rpm", WarningValue: 2200, CriticalValue: 3500},
 	}
 	writer := &alertWriter{
-		active: map[string]alert.Alert{
+		incidents: map[string]alert.Alert{
 			"engine_temperature": {
-				ID:       "existing-warning",
-				Type:     "engine_temperature",
-				Severity: "warning",
+				ID:              "existing-warning",
+				Type:            "engine_temperature",
+				Severity:        "warning",
+				CurrentSeverity: stringPtr("warning"),
+				Status:          alert.StatusActive,
 			},
 			"vibration_level": {
-				ID:       "existing-critical",
-				Type:     "vibration_level",
-				Severity: "critical",
+				ID:              "existing-critical",
+				Type:            "vibration_level",
+				Severity:        "critical",
+				CurrentSeverity: stringPtr("critical"),
+				Status:          alert.StatusActive,
 			},
 		},
 	}
@@ -323,11 +362,13 @@ func TestEvaluateRecordSkipsNotificationForExistingAlert(t *testing.T) {
 			{Parameter: "rpm", WarningValue: 2200, CriticalValue: 3500},
 		}},
 		&alertWriter{
-			active: map[string]alert.Alert{
+			incidents: map[string]alert.Alert{
 				"rpm": {
-					ID:       "existing-rpm-warning",
-					Type:     "rpm",
-					Severity: "warning",
+					ID:              "existing-rpm-warning",
+					Type:            "rpm",
+					Severity:        "warning",
+					CurrentSeverity: stringPtr("warning"),
+					Status:          alert.StatusActive,
 				},
 			},
 		},
@@ -360,7 +401,13 @@ func TestEvaluateRecordFollowsAlertLifecycleTransitions(t *testing.T) {
 		vehicleService{},
 		telemetryService{},
 		thresholdService{settings: []threshold.Setting{
-			{Parameter: "engine_temperature", WarningValue: 90, CriticalValue: 105},
+			{
+				Parameter:       "engine_temperature",
+				WarningValue:    90,
+				CriticalValue:   105,
+				RecoveryMargin:  3,
+				RecoverySamples: 3,
+			},
 		}},
 		writer,
 		notifications,
@@ -424,20 +471,25 @@ func TestEvaluateRecordFollowsAlertLifecycleTransitions(t *testing.T) {
 	result = evaluateTemperature(15, 96)
 	if len(result.UpdatedAlerts) != 1 ||
 		result.UpdatedAlerts[0].ID != criticalID ||
-		result.UpdatedAlerts[0].Status != "active" ||
-		result.UpdatedAlerts[0].Severity != "warning" ||
+		result.UpdatedAlerts[0].Status != alert.StatusActive ||
+		result.UpdatedAlerts[0].Severity != "critical" ||
+		result.UpdatedAlerts[0].CurrentSeverity == nil ||
+		*result.UpdatedAlerts[0].CurrentSeverity != "warning" ||
 		len(notifications.inputs) != 2 {
 		t.Fatalf("expected critical -> warning to update active alert without notification, got %#v notifications=%#v", result, notifications.inputs)
 	}
-	active := writer.active["engine_temperature"]
+	active := writer.incidents["engine_temperature"]
 	if active.ID != criticalID {
 		t.Fatalf("expected same active alert ID %q after downgrade, got %q", criticalID, active.ID)
 	}
-	if active.Status != "active" {
+	if active.Status != alert.StatusActive {
 		t.Fatalf("expected downgraded alert to remain active, got %q", active.Status)
 	}
-	if active.Severity != "warning" {
-		t.Fatalf("expected persisted active alert severity warning, got %q", active.Severity)
+	if active.Severity != "critical" {
+		t.Fatalf("expected maximum severity to remain critical, got %q", active.Severity)
+	}
+	if active.CurrentSeverity == nil || *active.CurrentSeverity != "warning" {
+		t.Fatalf("expected current severity warning, got %#v", active.CurrentSeverity)
 	}
 	if active.TelemetryRecordID != 15 {
 		t.Fatalf("expected latest telemetry record 15, got %d", active.TelemetryRecordID)
@@ -448,22 +500,189 @@ func TestEvaluateRecordFollowsAlertLifecycleTransitions(t *testing.T) {
 	if active.Recommendation == nil || !strings.Contains(*active.Recommendation, "schedule an inspection") {
 		t.Fatalf("expected warning recommendation to be stored, got %#v", active.Recommendation)
 	}
-	if len(writer.active) != 1 {
-		t.Fatalf("expected one active alert for vehicle and parameter, got %d", len(writer.active))
+	if len(writer.incidents) != 1 {
+		t.Fatalf("expected one incident for vehicle and parameter, got %d", len(writer.incidents))
 	}
 
 	result = evaluateTemperature(16, 80)
-	if len(result.ResolvedAlerts) != 1 ||
-		result.ResolvedAlerts[0].Status != "resolved" ||
+	if len(result.ExistingAlerts) != 1 ||
+		result.ExistingAlerts[0].RecoveryStreak != 1 ||
 		len(notifications.inputs) != 2 {
-		t.Fatalf("expected critical -> normal to resolve active alert, got %#v notifications=%#v", result, notifications.inputs)
+		t.Fatalf("expected first recovery sample to keep alert active, got %#v notifications=%#v", result, notifications.inputs)
 	}
 
-	result = evaluateTemperature(17, 95)
+	result = evaluateTemperature(17, 80)
+	if len(result.ExistingAlerts) != 1 ||
+		result.ExistingAlerts[0].RecoveryStreak != 2 ||
+		len(notifications.inputs) != 2 {
+		t.Fatalf("expected second recovery sample to keep alert active, got %#v notifications=%#v", result, notifications.inputs)
+	}
+
+	result = evaluateTemperature(18, 80)
+	if len(result.ResolvedAlerts) != 1 ||
+		result.ResolvedAlerts[0].Status != alert.StatusCleared ||
+		len(notifications.inputs) != 3 ||
+		notifications.inputs[2].Title != "Alert cleared: engine_temperature" {
+		t.Fatalf("expected third recovery sample to clear active alert and notify, got %#v notifications=%#v", result, notifications.inputs)
+	}
+
+	result = evaluateTemperature(19, 95)
+	if len(result.UpdatedAlerts) != 1 ||
+		result.UpdatedAlerts[0].ID != criticalID ||
+		result.UpdatedAlerts[0].OccurrenceCount != 2 ||
+		result.UpdatedAlerts[0].Severity != "critical" ||
+		len(notifications.inputs) != 4 ||
+		notifications.inputs[3].Title != "Reopened alert: engine_temperature" {
+		t.Fatalf("expected cleared -> warning recurrence to reopen same alert and notify, got %#v notifications=%#v", result, notifications.inputs)
+	}
+}
+
+func TestEvaluateRecordHysteresisHoldZoneKeepsAlertActive(t *testing.T) {
+	writer := &alertWriter{}
+	notifications := &notificationWriter{}
+	service := NewService(
+		vehicleService{},
+		telemetryService{},
+		thresholdService{settings: []threshold.Setting{
+			{
+				Parameter:       "engine_temperature",
+				WarningValue:    90,
+				CriticalValue:   105,
+				RecoveryMargin:  3,
+				RecoverySamples: 2,
+			},
+		}},
+		writer,
+		notifications,
+	)
+
+	evaluateTemperature := func(id int64, temperature float64) Result {
+		t.Helper()
+		result, err := service.EvaluateRecord(
+			context.Background(),
+			telemetry.Record{
+				ID:                id,
+				VehicleID:         evaluationVehicleID,
+				EngineTemperature: temperature,
+			},
+		)
+		if err != nil {
+			t.Fatalf("EvaluateRecord() returned an error: %v", err)
+		}
+		return result
+	}
+
+	evaluateTemperature(30, 95)
+	result := evaluateTemperature(31, 88)
+	if len(result.ExistingAlerts) != 1 ||
+		result.ExistingAlerts[0].Status != alert.StatusActive ||
+		result.ExistingAlerts[0].RecoveryStreak != 0 ||
+		result.OverallResult != "warning" {
+		t.Fatalf("expected hold-zone sample to keep active alert without recovery streak, got %#v", result)
+	}
+
+	result = evaluateTemperature(32, 86)
+	if len(result.ExistingAlerts) != 1 ||
+		result.ExistingAlerts[0].RecoveryStreak != 1 {
+		t.Fatalf("expected first recovery-zone sample to increment streak, got %#v", result)
+	}
+
+	result = evaluateTemperature(33, 86)
+	if len(result.ResolvedAlerts) != 1 ||
+		result.ResolvedAlerts[0].Status != alert.StatusCleared {
+		t.Fatalf("expected second recovery-zone sample to clear alert, got %#v", result)
+	}
+}
+
+func TestEvaluateRecordLowerIsWorseBatteryRecovery(t *testing.T) {
+	writer := &alertWriter{}
+	service := NewService(
+		vehicleService{},
+		telemetryService{},
+		thresholdService{settings: []threshold.Setting{
+			{
+				Parameter:       "battery_voltage",
+				WarningValue:    12.2,
+				CriticalValue:   11.5,
+				RecoveryMargin:  0.2,
+				RecoverySamples: 1,
+			},
+		}},
+		writer,
+		&notificationWriter{},
+	)
+
+	evaluateBattery := func(id int64, voltage float64) Result {
+		t.Helper()
+		result, err := service.EvaluateRecord(
+			context.Background(),
+			telemetry.Record{
+				ID:             id,
+				VehicleID:      evaluationVehicleID,
+				BatteryVoltage: voltage,
+			},
+		)
+		if err != nil {
+			t.Fatalf("EvaluateRecord() returned an error: %v", err)
+		}
+		return result
+	}
+
+	result := evaluateBattery(40, 12.0)
 	if len(result.CreatedAlerts) != 1 ||
-		result.CreatedAlerts[0].Severity != "warning" ||
-		len(notifications.inputs) != 3 {
-		t.Fatalf("expected normal -> new warning to create new alert and notification, got %#v notifications=%#v", result, notifications.inputs)
+		result.CreatedAlerts[0].CurrentSeverity == nil ||
+		*result.CreatedAlerts[0].CurrentSeverity != "warning" {
+		t.Fatalf("expected low battery warning, got %#v", result)
+	}
+
+	result = evaluateBattery(41, 12.3)
+	if len(result.ExistingAlerts) != 1 ||
+		result.ExistingAlerts[0].Status != alert.StatusActive {
+		t.Fatalf("expected battery hysteresis hold zone to remain active, got %#v", result)
+	}
+
+	result = evaluateBattery(42, 12.4)
+	if len(result.ResolvedAlerts) != 1 ||
+		result.ResolvedAlerts[0].Status != alert.StatusCleared {
+		t.Fatalf("expected battery to clear at warning plus margin, got %#v", result)
+	}
+}
+
+func TestEvaluateRecordResolvedIncidentCreatesNewAlert(t *testing.T) {
+	writer := &alertWriter{
+		incidents: map[string]alert.Alert{
+			"engine_temperature": {
+				ID:       "resolved-incident",
+				Type:     "engine_temperature",
+				Severity: "warning",
+				Status:   alert.StatusResolved,
+			},
+		},
+	}
+	service := NewService(
+		vehicleService{},
+		telemetryService{},
+		thresholdService{settings: []threshold.Setting{
+			{Parameter: "engine_temperature", WarningValue: 90, CriticalValue: 105},
+		}},
+		writer,
+		&notificationWriter{},
+	)
+
+	result, err := service.EvaluateRecord(
+		context.Background(),
+		telemetry.Record{
+			ID:                50,
+			VehicleID:         evaluationVehicleID,
+			EngineTemperature: 95,
+		},
+	)
+	if err != nil {
+		t.Fatalf("EvaluateRecord() returned an error: %v", err)
+	}
+	if len(result.CreatedAlerts) != 1 ||
+		result.CreatedAlerts[0].ID == "resolved-incident" {
+		t.Fatalf("expected terminal resolved incident to create a new alert, got %#v", result)
 	}
 }
 
@@ -539,4 +758,8 @@ func TestServiceValidationAndNotFoundErrors(t *testing.T) {
 	if _, err := service.Evaluate(context.Background(), evaluationVehicleID); !errors.Is(err, ErrTelemetryNotFound) {
 		t.Fatalf("expected ErrTelemetryNotFound, got %v", err)
 	}
+}
+
+func stringPtr(value string) *string {
+	return &value
 }

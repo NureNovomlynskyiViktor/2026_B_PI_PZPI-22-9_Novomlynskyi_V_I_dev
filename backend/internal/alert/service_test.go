@@ -88,6 +88,7 @@ func TestParseStatus(t *testing.T) {
 		{name: "default", raw: "", want: StatusAll},
 		{name: "all", raw: StatusAll, want: StatusAll},
 		{name: "active", raw: StatusActive, want: StatusActive},
+		{name: "cleared", raw: StatusCleared, want: StatusCleared},
 		{name: "resolved", raw: StatusResolved, want: StatusResolved},
 		{name: "invalid", raw: "open", wantErr: true},
 	}

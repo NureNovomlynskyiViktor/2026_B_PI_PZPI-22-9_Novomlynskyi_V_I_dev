@@ -16,6 +16,8 @@ const (
 	LifecycleExisting  LifecycleAction = "existing"
 	LifecycleEscalated LifecycleAction = "escalated"
 	LifecycleUpdated   LifecycleAction = "updated"
+	LifecycleCleared   LifecycleAction = "cleared"
+	LifecycleReopened  LifecycleAction = "reopened"
 )
 
 type Repository interface {
@@ -39,6 +41,32 @@ type NewAlert struct {
 	Recommendation    string
 }
 
+type RecoveryInput struct {
+	VehicleID         string
+	TelemetryRecordID int64
+	Type              string
+	Recovered         bool
+	RequiredSamples   int
+}
+
+const alertColumns = `
+	id,
+	vehicle_id,
+	telemetry_record_id,
+	type,
+	severity,
+	current_severity,
+	status,
+	message,
+	recommendation,
+	occurrence_count,
+	recovery_streak,
+	created_at,
+	last_triggered_at,
+	cleared_at,
+	resolved_at
+`
+
 func NewPostgresRepository(db *sql.DB) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
@@ -48,21 +76,11 @@ func (r *PostgresRepository) ListByVehicle(
 	vehicleID string,
 	limit int,
 ) ([]Alert, error) {
-	const query = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
+	query := `
+		SELECT ` + alertColumns + `
 		FROM alerts
 		WHERE vehicle_id = $1
-		ORDER BY created_at DESC, id
+		ORDER BY created_at DESC, id DESC
 		LIMIT $2
 	`
 
@@ -75,22 +93,12 @@ func (r *PostgresRepository) ListByVehicleStatus(
 	status string,
 	limit int,
 ) ([]Alert, error) {
-	const query = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
+	query := `
+		SELECT ` + alertColumns + `
 		FROM alerts
 		WHERE vehicle_id = $1
 		  AND status = $2
-		ORDER BY created_at DESC, id
+		ORDER BY created_at DESC, id DESC
 		LIMIT $3
 	`
 
@@ -101,40 +109,20 @@ func (r *PostgresRepository) ListActiveByVehicle(
 	ctx context.Context,
 	vehicleID string,
 ) ([]Alert, error) {
-	const query = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
+	query := `
+		SELECT ` + alertColumns + `
 		FROM alerts
 		WHERE vehicle_id = $1
 		  AND status = 'active'
-		ORDER BY created_at DESC, id
+		ORDER BY created_at DESC, id DESC
 	`
 
 	return queryAlerts(ctx, r.db, query, vehicleID)
 }
 
 func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Alert, error) {
-	const query = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
+	query := `
+		SELECT ` + alertColumns + `
 		FROM alerts
 		WHERE id = $1
 	`
@@ -154,31 +142,32 @@ func (r *PostgresRepository) ResolveByID(
 	ctx context.Context,
 	id string,
 ) (Alert, error) {
-	const query = `
+	current, err := r.GetByID(ctx, id)
+	if err != nil {
+		return Alert{}, err
+	}
+	if current.Status == StatusActive {
+		return Alert{}, ErrActiveNotResolved
+	}
+	if current.Status == StatusResolved {
+		return current, nil
+	}
+
+	query := `
 		UPDATE alerts
 		SET
 			status = 'resolved',
 			resolved_at = COALESCE(resolved_at, NOW())
 		WHERE id = $1
-		RETURNING
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
-	`
+		  AND status = 'cleared'
+		RETURNING ` + alertColumns
 
 	item, err := scanAlert(r.db.QueryRowContext(ctx, query, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Alert{}, ErrNotFound
 	}
 	if err != nil {
-		return Alert{}, fmt.Errorf("resolve alert by ID: %w", err)
+		return Alert{}, fmt.Errorf("resolve cleared alert by ID: %w", err)
 	}
 
 	return item, nil
@@ -200,36 +189,35 @@ func (r *PostgresRepository) ApplyEvaluation(
 		return Alert{}, "", err
 	}
 
-	existing, err := activeByVehicleAndType(ctx, tx, input.VehicleID, input.Type)
+	existing, err := nonResolvedByVehicleAndType(ctx, tx, input.VehicleID, input.Type)
 	if err == nil {
-		if shouldEscalate(existing.Severity, input.Severity) {
-			escalated, err := updateActiveAlert(ctx, tx, existing.ID, input)
-			if err != nil {
-				return Alert{}, "", err
-			}
-			if err := tx.Commit(); err != nil {
-				return Alert{}, "", fmt.Errorf("commit alert escalation: %w", err)
-			}
-			return escalated, LifecycleEscalated, nil
+		var (
+			item   Alert
+			action LifecycleAction
+		)
+		if existing.Status == StatusCleared {
+			item, err = reopenAlert(ctx, tx, existing.ID, input)
+			action = LifecycleReopened
+		} else if shouldEscalate(existing.Severity, input.Severity) {
+			item, err = updateActiveAlert(ctx, tx, existing.ID, input, true)
+			action = LifecycleEscalated
+		} else if currentSeverity(existing) != input.Severity {
+			item, err = updateActiveAlert(ctx, tx, existing.ID, input, false)
+			action = LifecycleUpdated
+		} else {
+			item, err = updateActiveAlert(ctx, tx, existing.ID, input, false)
+			action = LifecycleExisting
 		}
-		if shouldDowngrade(existing.Severity, input.Severity) {
-			updated, err := updateActiveAlert(ctx, tx, existing.ID, input)
-			if err != nil {
-				return Alert{}, "", err
-			}
-			if err := tx.Commit(); err != nil {
-				return Alert{}, "", fmt.Errorf("commit alert downgrade: %w", err)
-			}
-			return updated, LifecycleUpdated, nil
+		if err != nil {
+			return Alert{}, "", err
 		}
-
 		if err := tx.Commit(); err != nil {
-			return Alert{}, "", fmt.Errorf("commit existing alert lifecycle: %w", err)
+			return Alert{}, "", fmt.Errorf("commit alert lifecycle update: %w", err)
 		}
-		return existing, LifecycleExisting, nil
+		return item, action, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return Alert{}, "", fmt.Errorf("query active alert by type: %w", err)
+		return Alert{}, "", fmt.Errorf("query non-resolved alert by type: %w", err)
 	}
 
 	created, err := insertAlert(ctx, tx, input)
@@ -243,151 +231,89 @@ func (r *PostgresRepository) ApplyEvaluation(
 	return created, LifecycleCreated, nil
 }
 
-func (r *PostgresRepository) ResolveActiveByVehicleAndType(
+func (r *PostgresRepository) ApplyRecovery(
 	ctx context.Context,
-	vehicleID string,
-	alertType string,
-) (Alert, bool, error) {
+	input RecoveryInput,
+) (Alert, LifecycleAction, error) {
+	requiredSamples := input.RequiredSamples
+	if requiredSamples < 1 {
+		requiredSamples = 1
+	}
+
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return Alert{}, false, fmt.Errorf("begin alert resolve transaction: %w", err)
+		return Alert{}, "", fmt.Errorf("begin alert recovery transaction: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback()
 	}()
 
-	if err := lockAlertLifecycle(ctx, tx, vehicleID, alertType); err != nil {
-		return Alert{}, false, err
+	if err := lockAlertLifecycle(ctx, tx, input.VehicleID, input.Type); err != nil {
+		return Alert{}, "", err
 	}
 
-	existing, err := activeByVehicleAndType(ctx, tx, vehicleID, alertType)
+	existing, err := activeByVehicleAndType(ctx, tx, input.VehicleID, input.Type)
 	if errors.Is(err, sql.ErrNoRows) {
 		if err := tx.Commit(); err != nil {
-			return Alert{}, false, fmt.Errorf("commit empty alert resolve: %w", err)
+			return Alert{}, "", fmt.Errorf("commit empty alert recovery: %w", err)
 		}
-		return Alert{}, false, nil
+		return Alert{}, LifecycleExisting, nil
 	}
 	if err != nil {
-		return Alert{}, false, fmt.Errorf("query active alert before resolve: %w", err)
+		return Alert{}, "", fmt.Errorf("query active alert before recovery: %w", err)
 	}
 
-	resolved, err := resolveAlertInTx(ctx, tx, existing.ID)
+	var item Alert
+	if input.Recovered {
+		nextStreak := existing.RecoveryStreak + 1
+		if nextStreak >= requiredSamples {
+			item, err = clearAlert(ctx, tx, existing.ID, input.TelemetryRecordID)
+			if err != nil {
+				return Alert{}, "", err
+			}
+			if err := tx.Commit(); err != nil {
+				return Alert{}, "", fmt.Errorf("commit alert clear: %w", err)
+			}
+			return item, LifecycleCleared, nil
+		}
+
+		item, err = updateRecoveryStreak(ctx, tx, existing.ID, input.TelemetryRecordID, nextStreak)
+	} else {
+		item, err = updateRecoveryStreak(ctx, tx, existing.ID, input.TelemetryRecordID, 0)
+	}
 	if err != nil {
-		return Alert{}, false, err
+		return Alert{}, "", err
 	}
 	if err := tx.Commit(); err != nil {
-		return Alert{}, false, fmt.Errorf("commit alert auto-resolve: %w", err)
+		return Alert{}, "", fmt.Errorf("commit alert recovery streak: %w", err)
 	}
 
-	return resolved, true, nil
+	return item, LifecycleExisting, nil
+}
+
+func (r *PostgresRepository) ResolveActiveByVehicleAndType(
+	ctx context.Context,
+	vehicleID string,
+	alertType string,
+) (Alert, bool, error) {
+	item, action, err := r.ApplyRecovery(
+		ctx,
+		RecoveryInput{
+			VehicleID:       vehicleID,
+			Type:            alertType,
+			Recovered:       true,
+			RequiredSamples: 1,
+		},
+	)
+	return item, action == LifecycleCleared, err
 }
 
 func (r *PostgresRepository) CreateOrGetActive(
 	ctx context.Context,
 	input NewAlert,
 ) (Alert, bool, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Alert{}, false, fmt.Errorf("begin alert transaction: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback()
-	}()
-
-	lockKey := input.VehicleID + ":" + input.Type + ":" + input.Severity
-	if _, err := tx.ExecContext(
-		ctx,
-		`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
-		lockKey,
-	); err != nil {
-		return Alert{}, false, fmt.Errorf("lock equivalent alert: %w", err)
-	}
-
-	const existingQuery = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
-		FROM alerts
-		WHERE vehicle_id = $1
-		  AND type = $2
-		  AND severity = $3
-		  AND status = 'active'
-		ORDER BY created_at DESC, id
-		LIMIT 1
-	`
-
-	existing, err := scanAlert(
-		tx.QueryRowContext(
-			ctx,
-			existingQuery,
-			input.VehicleID,
-			input.Type,
-			input.Severity,
-		),
-	)
-	if err == nil {
-		if err := tx.Commit(); err != nil {
-			return Alert{}, false, fmt.Errorf("commit existing alert lookup: %w", err)
-		}
-		return existing, false, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return Alert{}, false, fmt.Errorf("query equivalent active alert: %w", err)
-	}
-
-	const insertQuery = `
-		INSERT INTO alerts (
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation
-		)
-		VALUES ($1, $2, $3, $4, 'active', $5, $6)
-		RETURNING
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
-	`
-
-	created, err := scanAlert(
-		tx.QueryRowContext(
-			ctx,
-			insertQuery,
-			input.VehicleID,
-			input.TelemetryRecordID,
-			input.Type,
-			input.Severity,
-			input.Message,
-			input.Recommendation,
-		),
-	)
-	if err != nil {
-		return Alert{}, false, fmt.Errorf("insert alert: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return Alert{}, false, fmt.Errorf("commit alert: %w", err)
-	}
-
-	return created, true, nil
+	item, action, err := r.ApplyEvaluation(ctx, input)
+	return item, action == LifecycleCreated, err
 }
 
 type txExecutor interface {
@@ -418,23 +344,35 @@ func activeByVehicleAndType(
 	vehicleID string,
 	alertType string,
 ) (Alert, error) {
-	const query = `
-		SELECT
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
+	query := `
+		SELECT ` + alertColumns + `
 		FROM alerts
 		WHERE vehicle_id = $1
 		  AND type = $2
 		  AND status = 'active'
-		ORDER BY created_at DESC, id
+		ORDER BY created_at DESC, id DESC
+		LIMIT 1
+	`
+
+	return scanAlert(tx.QueryRowContext(ctx, query, vehicleID, alertType))
+}
+
+func nonResolvedByVehicleAndType(
+	ctx context.Context,
+	tx txExecutor,
+	vehicleID string,
+	alertType string,
+) (Alert, error) {
+	query := `
+		SELECT ` + alertColumns + `
+		FROM alerts
+		WHERE vehicle_id = $1
+		  AND type = $2
+		  AND status IN ('active', 'cleared')
+		ORDER BY
+			CASE status WHEN 'active' THEN 0 ELSE 1 END,
+			created_at DESC,
+			id DESC
 		LIMIT 1
 	`
 
@@ -446,29 +384,22 @@ func insertAlert(
 	tx txExecutor,
 	input NewAlert,
 ) (Alert, error) {
-	const query = `
+	query := `
 		INSERT INTO alerts (
 			vehicle_id,
 			telemetry_record_id,
 			type,
 			severity,
-			status,
-			message,
-			recommendation
-		)
-		VALUES ($1, $2, $3, $4, 'active', $5, $6)
-		RETURNING
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
+			current_severity,
 			status,
 			message,
 			recommendation,
-			created_at,
-			resolved_at
-	`
+			occurrence_count,
+			recovery_streak,
+			last_triggered_at
+		)
+		VALUES ($1, $2, $3, $4, $4, 'active', $5, $6, 1, 0, NOW())
+		RETURNING ` + alertColumns
 
 	created, err := scanAlert(
 		tx.QueryRowContext(
@@ -494,27 +425,27 @@ func updateActiveAlert(
 	tx txExecutor,
 	alertID string,
 	input NewAlert,
+	updateMaximumSeverity bool,
 ) (Alert, error) {
-	const query = `
+	severityExpression := "severity"
+	if updateMaximumSeverity {
+		severityExpression = "$3"
+	}
+
+	query := `
 		UPDATE alerts
 		SET
 			telemetry_record_id = $2,
-			severity = $3,
+			severity = ` + severityExpression + `,
+			current_severity = $3,
+			status = 'active',
 			message = $4,
-			recommendation = $5
+			recommendation = $5,
+			recovery_streak = 0,
+			last_triggered_at = NOW(),
+			cleared_at = NULL
 		WHERE id = $1
-		RETURNING
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
-	`
+		RETURNING ` + alertColumns
 
 	item, err := scanAlert(
 		tx.QueryRowContext(
@@ -534,33 +465,92 @@ func updateActiveAlert(
 	return item, nil
 }
 
-func resolveAlertInTx(
+func reopenAlert(
 	ctx context.Context,
 	tx txExecutor,
 	alertID string,
+	input NewAlert,
 ) (Alert, error) {
-	const query = `
+	query := `
 		UPDATE alerts
 		SET
-			status = 'resolved',
-			resolved_at = COALESCE(resolved_at, NOW())
+			telemetry_record_id = $2,
+			severity = CASE
+				WHEN $3 = 'critical' AND severity <> 'critical' THEN $3
+				ELSE severity
+			END,
+			current_severity = $3,
+			status = 'active',
+			message = $4,
+			recommendation = $5,
+			occurrence_count = occurrence_count + 1,
+			recovery_streak = 0,
+			last_triggered_at = NOW(),
+			cleared_at = NULL
 		WHERE id = $1
-		RETURNING
-			id,
-			vehicle_id,
-			telemetry_record_id,
-			type,
-			severity,
-			status,
-			message,
-			recommendation,
-			created_at,
-			resolved_at
-	`
+		RETURNING ` + alertColumns
 
-	item, err := scanAlert(tx.QueryRowContext(ctx, query, alertID))
+	item, err := scanAlert(
+		tx.QueryRowContext(
+			ctx,
+			query,
+			alertID,
+			input.TelemetryRecordID,
+			input.Severity,
+			input.Message,
+			input.Recommendation,
+		),
+	)
 	if err != nil {
-		return Alert{}, fmt.Errorf("resolve active alert: %w", err)
+		return Alert{}, fmt.Errorf("reopen alert: %w", err)
+	}
+
+	return item, nil
+}
+
+func clearAlert(
+	ctx context.Context,
+	tx txExecutor,
+	alertID string,
+	telemetryRecordID int64,
+) (Alert, error) {
+	query := `
+		UPDATE alerts
+		SET
+			telemetry_record_id = $2,
+			status = 'cleared',
+			current_severity = NULL,
+			cleared_at = NOW(),
+			recovery_streak = 0
+		WHERE id = $1
+		RETURNING ` + alertColumns
+
+	item, err := scanAlert(tx.QueryRowContext(ctx, query, alertID, telemetryRecordID))
+	if err != nil {
+		return Alert{}, fmt.Errorf("clear alert: %w", err)
+	}
+
+	return item, nil
+}
+
+func updateRecoveryStreak(
+	ctx context.Context,
+	tx txExecutor,
+	alertID string,
+	telemetryRecordID int64,
+	streak int,
+) (Alert, error) {
+	query := `
+		UPDATE alerts
+		SET
+			telemetry_record_id = $2,
+			recovery_streak = $3
+		WHERE id = $1
+		RETURNING ` + alertColumns
+
+	item, err := scanAlert(tx.QueryRowContext(ctx, query, alertID, telemetryRecordID, streak))
+	if err != nil {
+		return Alert{}, fmt.Errorf("update alert recovery streak: %w", err)
 	}
 
 	return item, nil
@@ -568,10 +558,6 @@ func resolveAlertInTx(
 
 func shouldEscalate(currentSeverity string, nextSeverity string) bool {
 	return severityRank(nextSeverity) > severityRank(currentSeverity)
-}
-
-func shouldDowngrade(currentSeverity string, nextSeverity string) bool {
-	return severityRank(nextSeverity) < severityRank(currentSeverity)
 }
 
 func severityRank(severity string) int {
@@ -583,6 +569,13 @@ func severityRank(severity string) int {
 	default:
 		return 0
 	}
+}
+
+func currentSeverity(item Alert) string {
+	if item.CurrentSeverity != nil {
+		return *item.CurrentSeverity
+	}
+	return item.Severity
 }
 
 type queryer interface {
@@ -623,9 +616,12 @@ type scanner interface {
 
 func scanAlert(row scanner) (Alert, error) {
 	var (
-		item           Alert
-		recommendation sql.NullString
-		resolvedAt     sql.NullTime
+		item            Alert
+		currentSeverity sql.NullString
+		recommendation  sql.NullString
+		lastTriggeredAt sql.NullTime
+		clearedAt       sql.NullTime
+		resolvedAt      sql.NullTime
 	)
 
 	if err := row.Scan(
@@ -634,17 +630,33 @@ func scanAlert(row scanner) (Alert, error) {
 		&item.TelemetryRecordID,
 		&item.Type,
 		&item.Severity,
+		&currentSeverity,
 		&item.Status,
 		&item.Message,
 		&recommendation,
+		&item.OccurrenceCount,
+		&item.RecoveryStreak,
 		&item.CreatedAt,
+		&lastTriggeredAt,
+		&clearedAt,
 		&resolvedAt,
 	); err != nil {
 		return Alert{}, err
 	}
 
+	if currentSeverity.Valid {
+		item.CurrentSeverity = &currentSeverity.String
+	}
 	if recommendation.Valid {
 		item.Recommendation = &recommendation.String
+	}
+	if lastTriggeredAt.Valid {
+		value := lastTriggeredAt.Time
+		item.LastTriggeredAt = &value
+	}
+	if clearedAt.Valid {
+		value := clearedAt.Time
+		item.ClearedAt = &value
 	}
 	if resolvedAt.Valid {
 		value := resolvedAt.Time

@@ -1024,10 +1024,15 @@ Example response:
       "telemetry_record_id": 4,
       "type": "vibration_level",
       "severity": "critical",
+      "current_severity": "critical",
       "status": "active",
       "message": "Vehicle vibration reached a critical level.",
       "recommendation": "Stop the vehicle safely and inspect the engine and mounting components.",
+      "occurrence_count": 1,
+      "recovery_streak": 0,
       "created_at": "2026-06-15T10:17:00Z",
+      "last_triggered_at": "2026-06-15T10:20:01Z",
+      "cleared_at": null,
       "resolved_at": null
     }
   ],
@@ -1035,7 +1040,7 @@ Example response:
 }
 ```
 
-The overall status is `critical` when any active critical alert exists, otherwise `warning` when any active warning alert exists, and `normal` when neither exists. If the vehicle has no assigned device or telemetry, the corresponding response field is `null`. Invalid vehicle UUIDs return `400`; unknown vehicles return `404`.
+The overall status is `critical` when any active alert has `current_severity = critical`, otherwise `warning` when any active alert has `current_severity = warning`, and `normal` when neither exists. The historical `severity` field stores the maximum severity reached during the incident and does not decrease after a critical-to-warning downgrade. If the vehicle has no assigned device or telemetry, the corresponding response field is `null`. Invalid vehicle UUIDs return `400`; unknown vehicles return `404`.
 
 Evaluate the latest telemetry against the demo vehicle thresholds:
 
@@ -1060,10 +1065,15 @@ Example first-call response:
       "telemetry_record_id": 5,
       "type": "rpm",
       "severity": "warning",
+      "current_severity": "warning",
       "status": "active",
       "message": "rpm reached warning level (measured value: 2400.000).",
       "recommendation": "Reduce vehicle load and monitor rpm; schedule an inspection if the condition persists.",
+      "occurrence_count": 1,
+      "recovery_streak": 0,
       "created_at": "2026-06-15T12:00:00Z",
+      "last_triggered_at": "2026-06-15T12:00:00Z",
+      "cleared_at": null,
       "resolved_at": null
     }
   ],
@@ -1074,10 +1084,15 @@ Example first-call response:
       "telemetry_record_id": 3,
       "type": "engine_temperature",
       "severity": "warning",
+      "current_severity": "warning",
       "status": "active",
       "message": "Engine temperature is above the warning threshold.",
       "recommendation": "Reduce engine load and monitor the temperature.",
+      "occurrence_count": 1,
+      "recovery_streak": 0,
       "created_at": "2026-06-15T10:12:00Z",
+      "last_triggered_at": "2026-06-15T10:12:00Z",
+      "cleared_at": null,
       "resolved_at": null
     },
     {
@@ -1086,10 +1101,15 @@ Example first-call response:
       "telemetry_record_id": 4,
       "type": "vibration_level",
       "severity": "critical",
+      "current_severity": "critical",
       "status": "active",
       "message": "Vehicle vibration reached a critical level.",
       "recommendation": "Stop the vehicle safely and inspect the engine and mounting components.",
+      "occurrence_count": 1,
+      "recovery_streak": 0,
       "created_at": "2026-06-15T10:17:00Z",
+      "last_triggered_at": "2026-06-15T10:17:00Z",
+      "cleared_at": null,
       "resolved_at": null
     }
   ],
@@ -1099,7 +1119,11 @@ Example first-call response:
 
 The current database schema has no `is_active` column in `threshold_settings`, so every threshold row assigned to the vehicle is evaluated. The evaluator checks `critical_value` before `warning_value`. Higher values are worse for engine temperature, vibration, RPM, and speed; lower values are worse for battery voltage and fuel level.
 
-An equivalent active alert is identified by vehicle, telemetry parameter (`type`), and severity. Repeating the request returns that alert in `existing_alerts` instead of creating a duplicate. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
+Threshold rows also define `recovery_margin` and `recovery_samples`. Higher-is-worse parameters recover only after consecutive samples at or below `warning_value - recovery_margin`; lower-is-worse parameters recover only after consecutive samples at or above `warning_value + recovery_margin`. Values between the warning threshold and the recovery threshold remain active because of hysteresis. The default recovery sample count is 3, with allowed values from 1 to 10.
+
+Alerts are now tracked as incidents. A warning or critical violation creates one active incident for the vehicle and telemetry parameter when no non-resolved incident exists. Repeated violation samples update that same incident without duplicate alerts or notifications. `current_severity` may move from critical back to warning, but `severity` remains the maximum severity reached. Recovery samples increment `recovery_streak`; when the configured sample count is reached, the incident becomes `cleared`, `current_severity` is set to `null`, and `cleared_at` is recorded. If a cleared incident violates again, the same alert ID is reopened, `occurrence_count` increments, and maximum severity is preserved. A manually `resolved` incident is terminal, so a later violation creates a new alert. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
+
+Owner manual alert resolution is temporarily retained, but it can only resolve `cleared` incidents. Attempting to resolve an active alert returns `409` so an ongoing condition cannot be hidden. Alert listing filters accept `status=active`, `status=cleared`, `status=resolved`, or `status=all`.
 
 ### Telemetry ingestion
 
@@ -1198,7 +1222,7 @@ Vehicle and device list endpoints return an empty JSON array when the correspond
 
 ## In-app notifications and future push delivery
 
-The `notifications` table is the authoritative domain record for owner-facing in-app notifications. Alert evaluation creates `vehicle_alert` notifications when a new alert is created, and service-request lifecycle transitions create provider-neutral notification records for assignment, work start, and completion.
+The `notifications` table is the authoritative domain record for owner-facing in-app notifications. Alert evaluation creates `vehicle_alert` notifications when an incident is created, escalated, reopened, or cleared; repeated unchanged samples do not create duplicate notifications. Service-request lifecycle transitions create provider-neutral notification records for assignment, work start, and completion.
 
 Service-request lifecycle code writes these notification records through a small notification writer abstraction inside the same PostgreSQL transaction as the lifecycle update. If notification insertion fails, the lifecycle change is rolled back too. The lifecycle code does not call Firebase, email, WebSocket, or any other external delivery provider.
 

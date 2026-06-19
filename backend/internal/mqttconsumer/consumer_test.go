@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/config"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetry"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/telemetryingestion"
@@ -132,6 +133,54 @@ func TestProcessMessageUsesIngestionService(t *testing.T) {
 	}
 	if result.ingestion.Telemetry.ID != 6 {
 		t.Fatalf("unexpected telemetry ID: %d", result.ingestion.Telemetry.ID)
+	}
+}
+
+func TestProcessMessagePreservesLifecycleAlertBuckets(t *testing.T) {
+	service := &ingestionService{
+		result: telemetryingestion.Result{
+			Telemetry: telemetry.Record{ID: 7},
+			CreatedAlerts: []alert.Alert{
+				{ID: "created-alert", Status: alert.StatusActive},
+			},
+			UpdatedAlerts: []alert.Alert{
+				{ID: "reopened-alert", Status: alert.StatusActive},
+			},
+			ResolvedAlerts: []alert.Alert{
+				{ID: "cleared-alert", Status: alert.StatusCleared},
+			},
+			OverallResult: "warning",
+		},
+	}
+	consumer, err := New(
+		config.MQTTConfig{TelemetryTopic: testTopicFilter},
+		service,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	if err != nil {
+		t.Fatalf("New() returned an error: %v", err)
+	}
+
+	result, err := consumer.processMessage(
+		context.Background(),
+		"autonexis/devices/esp32-demo-001/telemetry",
+		[]byte(`{
+			"engine_temperature":98.2,
+			"battery_voltage":13.5,
+			"vibration_level":2.3,
+			"rpm":2700,
+			"speed":75,
+			"fuel_level":62.1
+		}`),
+	)
+	if err != nil {
+		t.Fatalf("processMessage() returned an error: %v", err)
+	}
+	if len(result.ingestion.CreatedAlerts) != 1 ||
+		len(result.ingestion.UpdatedAlerts) != 1 ||
+		len(result.ingestion.ResolvedAlerts) != 1 ||
+		result.ingestion.ResolvedAlerts[0].Status != alert.StatusCleared {
+		t.Fatalf("unexpected lifecycle buckets: %#v", result.ingestion)
 	}
 }
 
