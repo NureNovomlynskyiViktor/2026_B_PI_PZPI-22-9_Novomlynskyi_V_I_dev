@@ -149,6 +149,15 @@ func (alertService) ListByVehicle(
 	return []alert.Alert{}, nil
 }
 
+func (alertService) ListByVehicleStatus(
+	context.Context,
+	string,
+	string,
+	int,
+) ([]alert.Alert, error) {
+	return []alert.Alert{}, nil
+}
+
 func (alertService) ListActiveByVehicle(
 	context.Context,
 	string,
@@ -640,6 +649,8 @@ func TestRegisterRoutes(t *testing.T) {
 		specialistAssignmentService{},
 		statusService{},
 		thresholdService{},
+		telemetryService{},
+		alertService{},
 		logger,
 	)
 	adminServiceRequestHandler := adminservicerequest.NewHandler(
@@ -829,6 +840,14 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodGet,
 			path:   "/api/v1/specialist/vehicles/" + testID + "/thresholds",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/vehicles/" + testID + "/telemetry",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/specialist/vehicles/" + testID + "/alerts",
 		},
 		{
 			method: http.MethodPost,

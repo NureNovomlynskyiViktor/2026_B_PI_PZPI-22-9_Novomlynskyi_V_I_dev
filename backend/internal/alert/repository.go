@@ -20,6 +20,7 @@ const (
 
 type Repository interface {
 	ListByVehicle(ctx context.Context, vehicleID string, limit int) ([]Alert, error)
+	ListByVehicleStatus(ctx context.Context, vehicleID string, status string, limit int) ([]Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
 	ResolveByID(ctx context.Context, id string) (Alert, error)
@@ -66,6 +67,34 @@ func (r *PostgresRepository) ListByVehicle(
 	`
 
 	return queryAlerts(ctx, r.db, query, vehicleID, limit)
+}
+
+func (r *PostgresRepository) ListByVehicleStatus(
+	ctx context.Context,
+	vehicleID string,
+	status string,
+	limit int,
+) ([]Alert, error) {
+	const query = `
+		SELECT
+			id,
+			vehicle_id,
+			telemetry_record_id,
+			type,
+			severity,
+			status,
+			message,
+			recommendation,
+			created_at,
+			resolved_at
+		FROM alerts
+		WHERE vehicle_id = $1
+		  AND status = $2
+		ORDER BY created_at DESC, id
+		LIMIT $3
+	`
+
+	return queryAlerts(ctx, r.db, query, vehicleID, status, limit)
 }
 
 func (r *PostgresRepository) ListActiveByVehicle(

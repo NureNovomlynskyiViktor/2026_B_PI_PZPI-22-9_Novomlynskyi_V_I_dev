@@ -224,6 +224,8 @@ func main() {
 		specialistAssignmentService,
 		statusService,
 		thresholdService,
+		telemetryService,
+		alertService,
 		log,
 	)
 	adminServiceRequestHandler := adminservicerequest.NewHandler(

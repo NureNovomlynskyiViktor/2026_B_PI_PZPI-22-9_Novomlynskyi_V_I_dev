@@ -686,9 +686,19 @@ Invoke-RestMethod `
   -Method Get `
   -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/thresholds" `
   -Headers @{ Authorization = "Bearer $specialistToken" }
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/telemetry?limit=50" `
+  -Headers @{ Authorization = "Bearer $specialistToken" }
+
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/specialist/vehicles/$ownedVehicleId/alerts?status=all&limit=50" `
+  -Headers @{ Authorization = "Bearer $specialistToken" }
 ```
 
-Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds remain read-only in this step; specialist-managed threshold editing is planned later.
+Specialists can access only assigned vehicles. Unassigned vehicles return `404`, and users without the `technical_specialist` role receive `403`. Thresholds, telemetry history, and active/resolved alert history are read-only in this step; specialist-managed threshold editing is planned later.
 
 ### Administrator user lifecycle
 

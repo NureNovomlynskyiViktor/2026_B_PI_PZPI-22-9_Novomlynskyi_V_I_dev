@@ -173,6 +173,14 @@ func RegisterRoutes(
 		auth.RequireUser(authService, logger, specialistVehicleHandler.Thresholds),
 	)
 	mux.HandleFunc(
+		"GET /api/v1/specialist/vehicles/{vehicle_id}/telemetry",
+		auth.RequireUser(authService, logger, specialistVehicleHandler.Telemetry),
+	)
+	mux.HandleFunc(
+		"GET /api/v1/specialist/vehicles/{vehicle_id}/alerts",
+		auth.RequireUser(authService, logger, specialistVehicleHandler.Alerts),
+	)
+	mux.HandleFunc(
 		"POST /api/v1/specialist/vehicles/{vehicle_id}/maintenance-records",
 		auth.RequireUser(authService, logger, specialistMaintenanceHandler.Create),
 	)

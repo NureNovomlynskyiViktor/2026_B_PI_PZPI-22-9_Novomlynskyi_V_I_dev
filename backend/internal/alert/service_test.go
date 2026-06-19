@@ -6,9 +6,12 @@ import (
 )
 
 type stubRepository struct {
-	alerts []Alert
-	alert  Alert
-	err    error
+	alerts       []Alert
+	alert        Alert
+	status       string
+	statusLimit  int
+	statusCalled bool
+	err          error
 }
 
 func (s *stubRepository) ListByVehicle(
@@ -16,6 +19,18 @@ func (s *stubRepository) ListByVehicle(
 	string,
 	int,
 ) ([]Alert, error) {
+	return s.alerts, s.err
+}
+
+func (s *stubRepository) ListByVehicleStatus(
+	_ context.Context,
+	_ string,
+	status string,
+	limit int,
+) ([]Alert, error) {
+	s.status = status
+	s.statusLimit = limit
+	s.statusCalled = true
 	return s.alerts, s.err
 }
 
@@ -63,10 +78,40 @@ func TestParseLimit(t *testing.T) {
 	}
 }
 
+func TestParseStatus(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    string
+		wantErr bool
+	}{
+		{name: "default", raw: "", want: StatusAll},
+		{name: "all", raw: StatusAll, want: StatusAll},
+		{name: "active", raw: StatusActive, want: StatusActive},
+		{name: "resolved", raw: StatusResolved, want: StatusResolved},
+		{name: "invalid", raw: "open", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseStatus(tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseStatus() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Fatalf("ParseStatus() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestServiceRejectsInvalidIDs(t *testing.T) {
 	service := NewService(&stubRepository{})
 
 	if _, err := service.ListByVehicle(context.Background(), "invalid", DefaultLimit); err != ErrInvalidVehicleID {
+		t.Fatalf("expected ErrInvalidVehicleID, got %v", err)
+	}
+	if _, err := service.ListByVehicleStatus(context.Background(), "invalid", StatusAll, DefaultLimit); err != ErrInvalidVehicleID {
 		t.Fatalf("expected ErrInvalidVehicleID, got %v", err)
 	}
 	if _, err := service.ListActiveByVehicle(context.Background(), "invalid"); err != ErrInvalidVehicleID {
@@ -77,5 +122,31 @@ func TestServiceRejectsInvalidIDs(t *testing.T) {
 	}
 	if _, err := service.ResolveByID(context.Background(), "123"); err != ErrInvalidAlertID {
 		t.Fatalf("expected ErrInvalidAlertID, got %v", err)
+	}
+}
+
+func TestServiceListByVehicleStatusValidation(t *testing.T) {
+	service := NewService(&stubRepository{})
+
+	if _, err := service.ListByVehicleStatus(context.Background(), testVehicleID, "open", DefaultLimit); err != ErrInvalidStatus {
+		t.Fatalf("expected ErrInvalidStatus, got %v", err)
+	}
+	if _, err := service.ListByVehicleStatus(context.Background(), testVehicleID, StatusActive, 0); err != ErrInvalidLimit {
+		t.Fatalf("expected ErrInvalidLimit, got %v", err)
+	}
+}
+
+func TestServiceListByVehicleStatusUsesStatusFilter(t *testing.T) {
+	repository := &stubRepository{}
+	service := NewService(repository)
+
+	if _, err := service.ListByVehicleStatus(context.Background(), testVehicleID, StatusResolved, 25); err != nil {
+		t.Fatalf("ListByVehicleStatus returned error: %v", err)
+	}
+	if !repository.statusCalled {
+		t.Fatal("expected status-specific repository method to be called")
+	}
+	if repository.status != StatusResolved || repository.statusLimit != 25 {
+		t.Fatalf("unexpected status query values: status=%q limit=%d", repository.status, repository.statusLimit)
 	}
 }

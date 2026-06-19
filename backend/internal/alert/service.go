@@ -11,16 +11,22 @@ import (
 const (
 	DefaultLimit = 50
 	MaxLimit     = 200
+
+	StatusAll      = "all"
+	StatusActive   = "active"
+	StatusResolved = "resolved"
 )
 
 var (
 	ErrInvalidVehicleID = errors.New("invalid vehicle ID")
 	ErrInvalidAlertID   = errors.New("invalid alert ID")
 	ErrInvalidLimit     = errors.New("invalid alert limit")
+	ErrInvalidStatus    = errors.New("invalid alert status")
 )
 
 type Service interface {
 	ListByVehicle(ctx context.Context, vehicleID string, limit int) ([]Alert, error)
+	ListByVehicleStatus(ctx context.Context, vehicleID string, status string, limit int) ([]Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
 	ResolveByID(ctx context.Context, id string) (Alert, error)
@@ -47,6 +53,28 @@ func (s *service) ListByVehicle(
 	}
 
 	return s.repository.ListByVehicle(ctx, vehicleID, limit)
+}
+
+func (s *service) ListByVehicleStatus(
+	ctx context.Context,
+	vehicleID string,
+	status string,
+	limit int,
+) ([]Alert, error) {
+	if !identifier.IsUUID(vehicleID) {
+		return nil, ErrInvalidVehicleID
+	}
+	if !IsValidStatusFilter(status) {
+		return nil, ErrInvalidStatus
+	}
+	if limit < 1 || limit > MaxLimit {
+		return nil, ErrInvalidLimit
+	}
+	if status == StatusAll {
+		return s.repository.ListByVehicle(ctx, vehicleID, limit)
+	}
+
+	return s.repository.ListByVehicleStatus(ctx, vehicleID, status, limit)
 }
 
 func (s *service) ListActiveByVehicle(
@@ -87,4 +115,24 @@ func ParseLimit(raw string) (int, error) {
 	}
 
 	return limit, nil
+}
+
+func ParseStatus(raw string) (string, error) {
+	if raw == "" {
+		return StatusAll, nil
+	}
+	if !IsValidStatusFilter(raw) {
+		return "", ErrInvalidStatus
+	}
+
+	return raw, nil
+}
+
+func IsValidStatusFilter(status string) bool {
+	switch status {
+	case StatusAll, StatusActive, StatusResolved:
+		return true
+	default:
+		return false
+	}
 }

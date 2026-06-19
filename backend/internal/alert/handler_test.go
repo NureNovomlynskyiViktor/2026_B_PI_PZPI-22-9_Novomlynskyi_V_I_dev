@@ -32,6 +32,15 @@ func (s *stubService) ListByVehicle(
 	return s.alerts, s.err
 }
 
+func (s *stubService) ListByVehicleStatus(
+	context.Context,
+	string,
+	string,
+	int,
+) ([]Alert, error) {
+	return s.alerts, s.err
+}
+
 func (s *stubService) ListActiveByVehicle(
 	context.Context,
 	string,
