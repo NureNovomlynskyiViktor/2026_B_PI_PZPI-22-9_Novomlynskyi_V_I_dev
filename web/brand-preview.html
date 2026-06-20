@@ -1,0 +1,161 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Autonexis Brand Preview</title>
+    <style>
+      :root {
+        --brand-navy: #0b132b;
+        --brand-primary: #2563eb;
+        --brand-accent: #38bdf8;
+        --surface: #ffffff;
+        --background: #f4f7fb;
+        --border: #dde5f2;
+        --text-muted: #526174;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      body {
+        background: var(--background);
+        color: var(--brand-navy);
+        margin: 0;
+        padding: 32px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      header {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+
+      header p {
+        color: var(--text-muted);
+      }
+
+      .variant-grid {
+        display: grid;
+        gap: 20px;
+      }
+
+      .variant-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        display: grid;
+        gap: 18px;
+        padding: 20px;
+      }
+
+      .surface-grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+
+      .surface {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+      }
+
+      .surface.light {
+        background: #ffffff;
+      }
+
+      .surface.dark {
+        background: var(--brand-navy);
+        border-color: #1e3a8a;
+        color: #f8fafc;
+      }
+
+      .row {
+        align-items: end;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+
+      figure {
+        align-items: center;
+        display: grid;
+        gap: 8px;
+        justify-items: center;
+        margin: 0;
+        min-width: 52px;
+      }
+
+      figcaption {
+        color: inherit;
+        font-size: 12px;
+        opacity: 0.72;
+      }
+
+      img {
+        display: block;
+      }
+
+      .dark .monochrome-preview {
+        filter: invert(1) brightness(1.85);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Autonexis Emblem Preview</h1>
+      <p>Standalone internal preview for corrected SVG variants at 24, 32, 64, 128, and 256 px on light and dark backgrounds.</p>
+    </header>
+    <main class="variant-grid" id="preview"></main>
+    <script>
+      const variants = [
+        ['primary', 'Primary', './src/assets/brand/autonexis-emblem-primary.svg'],
+        ['light', 'Light-background', './src/assets/brand/autonexis-emblem-light.svg'],
+        ['dark', 'Dark-background', './src/assets/brand/autonexis-emblem-dark.svg'],
+        ['monochrome', 'Monochrome', './src/assets/brand/autonexis-emblem-monochrome.svg'],
+        ['favicon', 'Favicon', './src/assets/brand/favicon.svg'],
+      ];
+      const sizes = [24, 32, 64, 128, 256];
+      const preview = document.querySelector('#preview');
+
+      for (const [key, label, src] of variants) {
+        const section = document.createElement('section');
+        section.className = 'variant-card';
+        section.innerHTML = `<h2>${label}</h2>`;
+
+        const surfaces = document.createElement('div');
+        surfaces.className = 'surface-grid';
+
+        for (const surfaceName of ['light', 'dark']) {
+          const surface = document.createElement('section');
+          surface.className = `surface ${surfaceName}`;
+          surface.innerHTML = `<h3>${surfaceName === 'light' ? 'Light background' : 'Dark background'}</h3>`;
+
+          const row = document.createElement('div');
+          row.className = 'row';
+
+          for (const size of sizes) {
+            const figure = document.createElement('figure');
+            const className = key === 'monochrome' ? ' class="monochrome-preview"' : '';
+            figure.innerHTML = `<img${className} src="${src}" width="${size}" height="${size}" alt="Autonexis ${label.toLowerCase()} emblem at ${size} px" /><figcaption>${size}px</figcaption>`;
+            row.append(figure);
+          }
+
+          surface.append(row);
+          surfaces.append(surface);
+        }
+
+        section.append(surfaces);
+        preview.append(section);
+      }
+    </script>
+  </body>
+</html>

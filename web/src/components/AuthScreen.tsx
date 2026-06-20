@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api } from '../api/client';
 import type { AuthResponse } from '../api/types';
+import { BrandMark } from './brand';
 
 type Props = {
   onAuthenticated: (response: AuthResponse) => void;
@@ -43,7 +44,7 @@ export function AuthScreen({ onAuthenticated }: Props) {
     <main className="auth-layout">
       <section className="auth-card">
         <div className="brand-block">
-          <p className="eyebrow">Autonexis</p>
+          <BrandMark size={48} />
           <h1>Vehicle technical condition monitoring</h1>
           <p>
             Sign in to view your vehicles, IoT devices, telemetry, alerts, and
