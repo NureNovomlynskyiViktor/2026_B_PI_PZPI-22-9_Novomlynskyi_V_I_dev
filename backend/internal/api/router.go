@@ -151,10 +151,6 @@ func RegisterRoutes(
 		auth.RequireUser(authService, logger, ownerDeviceHandler.GetByID),
 	)
 	mux.HandleFunc(
-		"PATCH /api/v1/me/alerts/{alert_id}/resolve",
-		auth.RequireUser(authService, logger, ownerAlertHandler.Resolve),
-	)
-	mux.HandleFunc(
 		"GET /api/v1/me/notifications",
 		auth.RequireUser(authService, logger, ownerNotificationHandler.List),
 	)

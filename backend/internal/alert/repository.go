@@ -34,7 +34,6 @@ type Repository interface {
 	ListByVehicleStatus(ctx context.Context, vehicleID string, status string, limit int) ([]Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]Alert, error)
 	GetByID(ctx context.Context, id string) (Alert, error)
-	ResolveByID(ctx context.Context, id string) (Alert, error)
 	ResolveBySpecialist(ctx context.Context, request SpecialistResolution) (Alert, error)
 }
 
@@ -152,41 +151,6 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Alert, err
 	}
 	if err != nil {
 		return Alert{}, fmt.Errorf("query alert by ID: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *PostgresRepository) ResolveByID(
-	ctx context.Context,
-	id string,
-) (Alert, error) {
-	current, err := r.GetByID(ctx, id)
-	if err != nil {
-		return Alert{}, err
-	}
-	if current.Status == StatusActive {
-		return Alert{}, ErrActiveNotResolved
-	}
-	if current.Status == StatusResolved {
-		return current, nil
-	}
-
-	query := `
-		UPDATE alerts
-		SET
-			status = 'resolved',
-			resolved_at = COALESCE(resolved_at, NOW())
-		WHERE id = $1
-		  AND status = 'cleared'
-		RETURNING ` + alertColumns
-
-	item, err := scanAlert(r.db.QueryRowContext(ctx, query, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Alert{}, ErrNotFound
-	}
-	if err != nil {
-		return Alert{}, fmt.Errorf("resolve cleared alert by ID: %w", err)
 	}
 
 	return item, nil

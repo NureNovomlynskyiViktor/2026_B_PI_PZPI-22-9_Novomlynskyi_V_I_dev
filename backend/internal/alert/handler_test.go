@@ -52,10 +52,6 @@ func (s *stubService) GetByID(context.Context, string) (Alert, error) {
 	return s.alert, s.err
 }
 
-func (s *stubService) ResolveByID(context.Context, string) (Alert, error) {
-	return s.alert, s.err
-}
-
 func (s *stubService) ResolveBySpecialist(context.Context, SpecialistResolution) (Alert, error) {
 	return s.alert, s.err
 }

@@ -170,10 +170,6 @@ func (alertService) GetByID(context.Context, string) (alert.Alert, error) {
 	return alert.Alert{ID: testID}, nil
 }
 
-func (alertService) ResolveByID(context.Context, string) (alert.Alert, error) {
-	return alert.Alert{ID: testID, Status: "resolved"}, nil
-}
-
 func (alertService) ResolveBySpecialist(
 	context.Context,
 	alert.SpecialistResolution,
@@ -831,10 +827,6 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/me/devices/" + testID,
 		},
 		{
-			method: http.MethodPatch,
-			path:   "/api/v1/me/alerts/" + testID + "/resolve",
-		},
-		{
 			method: http.MethodGet,
 			path:   "/api/v1/me/notifications",
 		},
@@ -1141,6 +1133,22 @@ func TestRegisterRoutes(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("PATCH /api/v1/me/alerts/{alert_id}/resolve is not registered", func(t *testing.T) {
+		request := httptest.NewRequest(
+			http.MethodPatch,
+			"/api/v1/me/alerts/"+testID+"/resolve",
+			nil,
+		)
+		request.Header.Set("Authorization", "Bearer jwt")
+		recorder := httptest.NewRecorder()
+
+		mux.ServeHTTP(recorder, request)
+
+		if recorder.Code != http.StatusNotFound {
+			t.Fatalf("expected status %d, got %d", http.StatusNotFound, recorder.Code)
+		}
+	})
 }
 
 func stringPtr(value string) *string {

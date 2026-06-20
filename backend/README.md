@@ -330,7 +330,6 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `POST` | `/api/v1/me/vehicles/{vehicle_id}/devices` | Create a device assigned to one current-user vehicle |
 | `GET` | `/api/v1/me/devices` | List all devices assigned to current-user vehicles |
 | `GET` | `/api/v1/me/devices/{device_id}` | Get one current-user device |
-| `PATCH` | `/api/v1/me/alerts/{alert_id}/resolve` | Resolve one current-user alert |
 | `GET` | `/api/v1/specialist/vehicles` | List vehicles assigned to the current technical specialist |
 | `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/status` | Get status for an assigned specialist vehicle |
 | `GET` | `/api/v1/specialist/vehicles/{vehicle_id}/thresholds` | Get read-only thresholds for an assigned specialist vehicle |
@@ -579,18 +578,27 @@ $activeAlerts = Invoke-RestMethod `
 $activeAlerts
 ```
 
-Resolve one current-user alert:
+Vehicle owners cannot resolve alert incidents. Cleared incidents remain visible
+until a technical specialist confirms resolution. Owners should create and track
+service requests when an alert needs inspection:
 
 ```powershell
 $alertId = $activeAlerts[0].id
 
 Invoke-RestMethod `
-  -Method Patch `
-  -Uri "http://localhost:8080/api/v1/me/alerts/$alertId/resolve" `
-  -Headers @{ Authorization = "Bearer $token" }
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/me/vehicles/$ownedVehicleId/service-requests" `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body (@{
+    title = "Inspect active alert"
+    description = "Please inspect the vehicle condition reported by the alert."
+    priority = "normal"
+    source_alert_id = $alertId
+  } | ConvertTo-Json)
 ```
 
-Resolving an alert sets `status` to `resolved` and fills `resolved_at`. Calling the same resolve endpoint again is safe and returns the already resolved alert. Missing or invalid Bearer tokens return `401`; invalid UUIDs return `400`; another user's vehicle or alert returns `404`.
+Missing or invalid Bearer tokens return `401`; invalid UUIDs return `400`; another user's vehicle or alert returns `404`.
 
 List read-only threshold rules for the current user's vehicle:
 
@@ -1137,7 +1145,7 @@ Threshold rows also define `recovery_margin` and `recovery_samples`. Higher-is-w
 
 Alerts are now tracked as incidents. A warning or critical violation creates one active incident for the vehicle and telemetry parameter when no non-resolved incident exists. Repeated violation samples update that same incident without duplicate alerts or notifications. `current_severity` may move from critical back to warning, but `severity` remains the maximum severity reached. Recovery samples increment `recovery_streak`; when the configured sample count is reached, the incident becomes `cleared`, `current_severity` is set to `null`, and `cleared_at` is recorded. If a cleared incident violates again, the same alert ID is reopened, `occurrence_count` increments, and maximum severity is preserved. A manually `resolved` incident is terminal, so a later violation creates a new alert. Invalid vehicle UUIDs return `400`; unknown vehicles and vehicles without telemetry return `404`.
 
-Owner manual alert resolution is temporarily retained for client compatibility, but it can only resolve `cleared` incidents. Attempting to resolve an active alert returns `409` so an ongoing condition cannot be hidden. Technical specialists can also confirm resolution through `PATCH /api/v1/specialist/alerts/{alert_id}/resolve`; this stores `resolved_by_user_id`, `resolution_note`, and optional `resolution_service_request_id`. Already resolved alerts are returned unchanged. Alert listing filters accept `status=active`, `status=cleared`, `status=resolved`, or `status=all`.
+Vehicle owners can view active, cleared, and resolved alert incidents and create service requests for inspection, but they cannot resolve incidents. Technical specialists confirm resolution through `PATCH /api/v1/specialist/alerts/{alert_id}/resolve`; this stores `resolved_by_user_id`, `resolution_note`, and optional `resolution_service_request_id`. Already resolved alerts are returned unchanged. Alert listing filters accept `status=active`, `status=cleared`, `status=resolved`, or `status=all`.
 
 ### Telemetry ingestion
 

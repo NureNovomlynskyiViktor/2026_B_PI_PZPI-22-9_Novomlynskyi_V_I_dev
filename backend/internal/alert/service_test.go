@@ -46,10 +46,6 @@ func (s *stubRepository) GetByID(context.Context, string) (Alert, error) {
 	return s.alert, s.err
 }
 
-func (s *stubRepository) ResolveByID(context.Context, string) (Alert, error) {
-	return s.alert, s.err
-}
-
 func (s *stubRepository) ResolveBySpecialist(
 	_ context.Context,
 	request SpecialistResolution,
@@ -128,9 +124,6 @@ func TestServiceRejectsInvalidIDs(t *testing.T) {
 		t.Fatalf("expected ErrInvalidVehicleID, got %v", err)
 	}
 	if _, err := service.GetByID(context.Background(), "123"); err != ErrInvalidAlertID {
-		t.Fatalf("expected ErrInvalidAlertID, got %v", err)
-	}
-	if _, err := service.ResolveByID(context.Background(), "123"); err != ErrInvalidAlertID {
 		t.Fatalf("expected ErrInvalidAlertID, got %v", err)
 	}
 	if _, err := service.ResolveBySpecialist(context.Background(), SpecialistResolution{

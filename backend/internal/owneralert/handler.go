@@ -16,8 +16,6 @@ import (
 type AlertService interface {
 	ListByVehicle(ctx context.Context, vehicleID string, limit int) ([]alert.Alert, error)
 	ListActiveByVehicle(ctx context.Context, vehicleID string) ([]alert.Alert, error)
-	GetByID(ctx context.Context, id string) (alert.Alert, error)
-	ResolveByID(ctx context.Context, id string) (alert.Alert, error)
 }
 
 type VehicleService interface {
@@ -120,69 +118,6 @@ func (h *Handler) ListActiveByVehicle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.JSON(w, http.StatusOK, alerts)
-}
-
-func (h *Handler) Resolve(w http.ResponseWriter, r *http.Request) {
-	user, ok := currentUser(w, r)
-	if !ok {
-		return
-	}
-
-	alertID := r.PathValue("alert_id")
-	if !identifier.IsUUID(alertID) {
-		response.Error(w, http.StatusBadRequest, "invalid alert_id")
-		return
-	}
-
-	item, err := h.alerts.GetByID(r.Context(), alertID)
-	if errors.Is(err, alert.ErrInvalidAlertID) {
-		response.Error(w, http.StatusBadRequest, "invalid alert_id")
-		return
-	}
-	if errors.Is(err, alert.ErrNotFound) {
-		response.Error(w, http.StatusNotFound, "alert not found")
-		return
-	}
-	if err != nil {
-		h.logger.Error(
-			"failed to get owner alert before resolve",
-			"user_id", user.ID,
-			"alert_id", alertID,
-			"error", err,
-		)
-		response.Error(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-
-	if !h.verifyVehicleOwnership(w, r, user.ID, item.VehicleID) {
-		return
-	}
-
-	resolved, err := h.alerts.ResolveByID(r.Context(), alertID)
-	if errors.Is(err, alert.ErrInvalidAlertID) {
-		response.Error(w, http.StatusBadRequest, "invalid alert_id")
-		return
-	}
-	if errors.Is(err, alert.ErrNotFound) {
-		response.Error(w, http.StatusNotFound, "alert not found")
-		return
-	}
-	if errors.Is(err, alert.ErrActiveNotResolved) {
-		response.Error(w, http.StatusConflict, "active alert cannot be resolved manually")
-		return
-	}
-	if err != nil {
-		h.logger.Error(
-			"failed to resolve owner alert",
-			"user_id", user.ID,
-			"alert_id", alertID,
-			"error", err,
-		)
-		response.Error(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-
-	response.JSON(w, http.StatusOK, resolved)
 }
 
 func (h *Handler) verifyVehicleOwnership(
