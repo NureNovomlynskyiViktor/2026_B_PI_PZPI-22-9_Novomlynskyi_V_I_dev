@@ -33,6 +33,14 @@ class ApiClient(var baseUrl: String) {
         )
     }
 
+    fun googleLogin(idToken: String): AuthResult {
+        val json = JSONObject(request("POST", "/api/v1/auth/google", null, googleLoginRequestBody(idToken)))
+        return AuthResult(
+            user = parseUser(json.getJSONObject("user")),
+            accessToken = json.getString("access_token"),
+        )
+    }
+
     fun currentUser(token: String): User {
         return parseUser(JSONObject(request("GET", "/api/v1/auth/me", token)))
     }

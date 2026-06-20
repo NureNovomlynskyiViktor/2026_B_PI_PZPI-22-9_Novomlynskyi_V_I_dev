@@ -30,6 +30,7 @@ Threshold editing is not available in the owner mobile app.
 The app uses the existing backend endpoints:
 
 - `POST /api/v1/auth/login`
+- `POST /api/v1/auth/google`
 - `GET /api/v1/auth/me`
 - `GET /api/v1/me/vehicles`
 - `POST /api/v1/me/vehicle-activations/claim`
@@ -111,6 +112,27 @@ The QR code contains the same sensitive one-time activation credential as the di
 POST /api/v1/me/vehicle-activations/claim
 ```
 
+## Google Sign-In
+
+The app supports explicit Sign in with Google through Android Credential Manager and the backend endpoint:
+
+```http
+POST /api/v1/auth/google
+```
+
+Google determines the user's identity. Autonexis still owns account roles: new Google accounts are created as `vehicle_owner` accounts, while technical specialists and administrators should use administrator-provided credentials.
+
+Configure the public Web OAuth Client ID locally in `mobile/android/local.properties`:
+
+```properties
+autonexis.googleWebClientId=your-web-client-id.apps.googleusercontent.com
+```
+
+This value is a public Web Client ID, not a secret. Do not commit `local.properties`. The backend must allow the same Web Client ID in its Google authentication configuration. The Android OAuth client remains configured in Google Cloud by package name and SHA-1 fingerprint.
+
+If `autonexis.googleWebClientId` is blank, the app hides the Google button and keeps email/password Login and Register working normally. Emulators and physical devices need current Google Play Services for Credential Manager Google sign-in.
+
+Google sign-in stores only the Autonexis JWT access token returned by the backend. The Google ID token is exchanged immediately and is not persisted by the app.
 ## Demo Account
 
 Use the development seed account:

@@ -19,6 +19,12 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import com.google.zxing.integration.android.IntentIntegrator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
@@ -40,20 +46,25 @@ private enum class AlertIncidentSection {
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val activityJob = SupervisorJob()
+    private val activityScope = CoroutineScope(Dispatchers.Main + activityJob)
 
     private lateinit var sessionStore: SessionStore
     private lateinit var apiClient: ApiClient
+    private lateinit var googleSignInManager: GoogleSignInManager
 
     private var currentUser: User? = null
     private var vehicles: List<Vehicle> = emptyList()
     private var notificationUnreadCount: Int = 0
     private var pendingActivationCode: String = ""
     private var isScannerLaunching: Boolean = false
+    private var isAuthInFlight: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sessionStore = SessionStore(this)
         apiClient = ApiClient(sessionStore.baseUrl)
+        googleSignInManager = GoogleSignInManager(this)
 
         val token = sessionStore.token
         if (token.isNullOrBlank()) {
@@ -64,6 +75,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activityScope.cancel()
         executor.shutdown()
         super.onDestroy()
     }
@@ -118,6 +130,8 @@ class MainActivity : Activity() {
         content.addView(title("Autonexis"))
         content.addView(subtitle("Vehicle owner mobile app foundation"))
 
+        val googleClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
+        val googleConfigured = googleClientId.isNotBlank()
         val baseUrlInput = input("Backend base URL", sessionStore.baseUrl)
         val emailInput = input("Email", "owner@example.com")
         val passwordInput = input("Password", "DemoPass123!")
@@ -126,7 +140,15 @@ class MainActivity : Activity() {
         val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
         val loginButton = button("Log in")
         val createAccountButton = button("Create account")
+        val googleButton = if (googleConfigured) button("Continue with Google") else null
 
+        if (googleConfigured) {
+            googleButton?.let { content.addView(it) }
+            content.addView(info("New Google accounts are created as vehicle-owner accounts."))
+            content.addView(info("or continue with email"))
+        } else {
+            content.addView(info("Google sign-in is not configured for this local Android build."))
+        }
         content.addView(label("Backend URL"))
         content.addView(baseUrlInput)
         content.addView(label("Email"))
@@ -138,6 +160,48 @@ class MainActivity : Activity() {
         content.addView(statusView)
         content.addView(info("Emulator: http://10.0.2.2:8080. USB phone with adb reverse tcp:8080 tcp:8080: http://127.0.0.1:8080."))
 
+        fun setAuthButtonsEnabled(enabled: Boolean) {
+            loginButton.isEnabled = enabled
+            createAccountButton.isEnabled = enabled
+            googleButton?.isEnabled = enabled
+        }
+
+        googleButton?.setOnClickListener {
+            val baseUrl = baseUrlInput.text.toString().trim()
+            if (baseUrl.isBlank()) {
+                statusView.text = "Backend URL is required."
+                statusView.setTextColor(Color.rgb(180, 35, 24))
+                return@setOnClickListener
+            }
+            if (!tryStartAuthentication()) {
+                return@setOnClickListener
+            }
+
+            setAuthButtonsEnabled(false)
+            statusView.text = "Opening Google sign-in..."
+            statusView.setTextColor(Color.rgb(80, 80, 80))
+
+            activityScope.launch {
+                var idToken: String? = null
+                try {
+                    idToken = googleSignInManager.signIn(this@MainActivity, googleClientId)
+                    statusView.text = "Signing in with Google..."
+                    val result = withContext(Dispatchers.IO) {
+                        apiClient.baseUrl = baseUrl
+                        apiClient.googleLogin(idToken.orEmpty())
+                    }
+                    handleAuthenticationSuccess(baseUrl, result)
+                } catch (error: Exception) {
+                    finishAuthentication()
+                    setAuthButtonsEnabled(true)
+                    statusView.text = error.userMessage()
+                    statusView.setTextColor(Color.rgb(180, 35, 24))
+                } finally {
+                    idToken = null
+                }
+            }
+        }
+
         loginButton.setOnClickListener {
             val baseUrl = baseUrlInput.text.toString().trim()
             val email = emailInput.text.toString().trim()
@@ -148,8 +212,11 @@ class MainActivity : Activity() {
                 statusView.setTextColor(Color.rgb(180, 35, 24))
                 return@setOnClickListener
             }
+            if (!tryStartAuthentication()) {
+                return@setOnClickListener
+            }
 
-            loginButton.isEnabled = false
+            setAuthButtonsEnabled(false)
             statusView.text = "Logging in..."
             statusView.setTextColor(Color.rgb(80, 80, 80))
 
@@ -159,17 +226,11 @@ class MainActivity : Activity() {
                     apiClient.login(email, password)
                 },
                 onSuccess = { result ->
-                    sessionStore.baseUrl = baseUrl
-                    sessionStore.token = result.accessToken
-                    currentUser = result.user
-                    if (result.user.role != "vehicle_owner") {
-                        showUnsupportedRoleScreen(result.user)
-                    } else {
-                        loadOwnerDashboard(result.accessToken)
-                    }
+                    handleAuthenticationSuccess(baseUrl, result)
                 },
                 onError = { error ->
-                    loginButton.isEnabled = true
+                    finishAuthentication()
+                    setAuthButtonsEnabled(true)
                     statusView.text = error.userMessage()
                     statusView.setTextColor(Color.rgb(180, 35, 24))
                 },
@@ -177,6 +238,9 @@ class MainActivity : Activity() {
         }
 
         createAccountButton.setOnClickListener {
+            if (isAuthInFlight) {
+                return@setOnClickListener
+            }
             showRegisterScreen(baseUrlInput.text.toString().trim().ifBlank { sessionStore.baseUrl })
         }
 
@@ -198,6 +262,7 @@ class MainActivity : Activity() {
 
         val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
         val submitButton = button("Register")
+        val backButton = button("Back to login")
 
         content.addView(label("Backend URL"))
         content.addView(baseUrlInput)
@@ -210,10 +275,15 @@ class MainActivity : Activity() {
         content.addView(label("Confirm password"))
         content.addView(confirmPasswordInput)
         content.addView(submitButton)
-        content.addView(button("Back to login").apply {
-            setOnClickListener { showLoginScreen() }
-        })
+        content.addView(backButton)
         content.addView(statusView)
+
+        backButton.setOnClickListener {
+            if (isAuthInFlight) {
+                return@setOnClickListener
+            }
+            showLoginScreen()
+        }
 
         submitButton.setOnClickListener {
             val selectedBaseUrl = baseUrlInput.text.toString().trim()
@@ -234,8 +304,12 @@ class MainActivity : Activity() {
                 statusView.setTextColor(Color.rgb(180, 35, 24))
                 return@setOnClickListener
             }
+            if (!tryStartAuthentication()) {
+                return@setOnClickListener
+            }
 
             submitButton.isEnabled = false
+            backButton.isEnabled = false
             statusView.text = "Creating account..."
             statusView.setTextColor(Color.rgb(80, 80, 80))
 
@@ -245,17 +319,12 @@ class MainActivity : Activity() {
                     apiClient.register(fullName, email, password)
                 },
                 onSuccess = { result ->
-                    sessionStore.baseUrl = selectedBaseUrl
-                    sessionStore.token = result.accessToken
-                    currentUser = result.user
-                    if (result.user.role != "vehicle_owner") {
-                        showUnsupportedRoleScreen(result.user)
-                    } else {
-                        loadOwnerDashboard(result.accessToken)
-                    }
+                    handleAuthenticationSuccess(selectedBaseUrl, result)
                 },
                 onError = { error ->
+                    finishAuthentication()
                     submitButton.isEnabled = true
+                    backButton.isEnabled = true
                     statusView.text = error.userMessage()
                     statusView.setTextColor(Color.rgb(180, 35, 24))
                 },
@@ -265,6 +334,42 @@ class MainActivity : Activity() {
         setContentView(scroll(content))
     }
 
+    private fun tryStartAuthentication(): Boolean {
+        if (isAuthInFlight) {
+            return false
+        }
+        isAuthInFlight = true
+        return true
+    }
+
+    private fun finishAuthentication() {
+        isAuthInFlight = false
+    }
+
+    private fun handleAuthenticationSuccess(baseUrl: String, result: AuthResult) {
+        val success = authenticationSuccess(baseUrl, result)
+        sessionStore.baseUrl = success.baseUrl
+        sessionStore.token = success.accessToken
+        currentUser = success.user
+        finishAuthentication()
+        if (!success.opensOwnerDashboard) {
+            showUnsupportedRoleScreen(success.user)
+        } else {
+            loadOwnerDashboard(success.accessToken)
+        }
+    }
+
+    private fun logOutToLogin() {
+        sessionStore.clearToken()
+        activityScope.launch {
+            try {
+                googleSignInManager.clearCredentialState()
+            } catch (_: Exception) {
+                // Local logout should always return the user to the login screen.
+            }
+            showLoginScreen()
+        }
+    }
     private fun loadOwnerDashboard(token: String) {
         showLoading("Loading owner dashboard...")
         runAsync(
@@ -298,10 +403,7 @@ class MainActivity : Activity() {
         content.addView(text("Role: ${user.role}"))
         content.addView(info("This mobile app foundation is intended for vehicle owners. Specialist and administrator workflows are available in the web dashboard."))
         content.addView(button("Log out").apply {
-            setOnClickListener {
-                sessionStore.clearToken()
-                showLoginScreen()
-            }
+            setOnClickListener { logOutToLogin() }
         })
 
         setContentView(scroll(content))
@@ -322,10 +424,7 @@ class MainActivity : Activity() {
             setOnClickListener { showNotifications() }
         })
         content.addView(button("Log out").apply {
-            setOnClickListener {
-                sessionStore.clearToken()
-                showLoginScreen()
-            }
+            setOnClickListener { logOutToLogin() }
         })
 
         if (ownerVehicles.isEmpty()) {
