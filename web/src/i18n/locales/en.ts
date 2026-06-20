@@ -5,6 +5,16 @@ export const en = {
     name: 'Autonexis',
     purpose: 'Vehicle technical condition monitoring',
   },
+  auth: {
+    emailDivider: 'or continue with email',
+    googleRegionLabel: 'Google sign-in',
+    googleLoading: 'Loading Google sign-in...',
+    googleExchangeInProgress: 'Signing in with Google...',
+    googleUnavailable: 'Google sign-in is temporarily unavailable. You can still use email and password.',
+    googleInvalidCredential: 'Google did not return a valid sign-in credential. Please try again.',
+    googleNotConfigured: 'Google sign-in is not configured for this local environment.',
+    googleRolePolicy: 'New Google accounts are created as vehicle-owner accounts. Technical specialists and administrators should use credentials provided by the administrator.',
+  },
   landing: {
     navigation: {
       ariaLabel: 'Public navigation',

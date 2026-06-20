@@ -17,6 +17,16 @@ export type LocaleMessages = {
     name: string;
     purpose: string;
   };
+  auth: {
+    emailDivider: string;
+    googleRegionLabel: string;
+    googleLoading: string;
+    googleExchangeInProgress: string;
+    googleUnavailable: string;
+    googleInvalidCredential: string;
+    googleNotConfigured: string;
+    googleRolePolicy: string;
+  };
   landing: {
     navigation: {
       ariaLabel: string;

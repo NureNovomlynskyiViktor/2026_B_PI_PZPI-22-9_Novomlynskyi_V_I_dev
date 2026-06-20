@@ -5,6 +5,16 @@ export const uk = {
     name: 'Autonexis',
     purpose: 'Моніторинг технічного стану транспортних засобів',
   },
+  auth: {
+    emailDivider: 'або продовжте через email',
+    googleRegionLabel: 'Вхід через Google',
+    googleLoading: 'Завантаження входу через Google...',
+    googleExchangeInProgress: 'Виконується вхід через Google...',
+    googleUnavailable: 'Вхід через Google тимчасово недоступний. Ви можете використати email і пароль.',
+    googleInvalidCredential: 'Google не повернув дійсні облікові дані для входу. Спробуйте ще раз.',
+    googleNotConfigured: 'Вхід через Google не налаштовано для цього локального середовища.',
+    googleRolePolicy: 'Нові Google-акаунти реєструються як акаунти власників автомобілів. Технічні спеціалісти й адміністратори мають використовувати облікові дані, надані адміністратором.',
+  },
   landing: {
     navigation: {
       ariaLabel: 'Публічна навігація',

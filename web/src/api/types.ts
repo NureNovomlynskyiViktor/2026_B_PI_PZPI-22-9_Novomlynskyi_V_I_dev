@@ -227,6 +227,10 @@ export type LoginRequest = {
   password: string;
 };
 
+export type GoogleLoginRequest = {
+  id_token: string;
+};
+
 export type CreateVehicleRequest = {
   vin: string;
   brand: string;

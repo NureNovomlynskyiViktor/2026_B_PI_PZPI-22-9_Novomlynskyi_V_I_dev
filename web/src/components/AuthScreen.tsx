@@ -1,11 +1,16 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useCallback, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { AuthResponse } from '../api/types';
+import { messages, defaultLocale } from '../i18n';
+import { GoogleSignInButton } from './auth/GoogleSignInButton';
 import { BrandMark } from './brand';
 
 type Props = {
   onAuthenticated: (response: AuthResponse) => void;
 };
+
+const authMessages = messages[defaultLocale].auth;
+const googleClientID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
 export function AuthScreen({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -14,10 +19,18 @@ export function AuthScreen({ onAuthenticated }: Props) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleExchangeInProgress, setIsGoogleExchangeInProgress] =
+    useState(false);
+  const authInFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (authInFlightRef.current) {
+      return;
+    }
+
+    authInFlightRef.current = true;
     setIsSubmitting(true);
     setError(null);
 
@@ -36,9 +49,38 @@ export function AuthScreen({ onAuthenticated }: Props) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
+      authInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      if (authInFlightRef.current) {
+        return;
+      }
+
+      if (!credential.trim()) {
+        setError(authMessages.googleInvalidCredential);
+        return;
+      }
+
+      authInFlightRef.current = true;
+      setIsGoogleExchangeInProgress(true);
+      setError(null);
+
+      try {
+        const response = await api.googleLogin({ id_token: credential });
+        onAuthenticated(response);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Authentication failed');
+      } finally {
+        authInFlightRef.current = false;
+        setIsGoogleExchangeInProgress(false);
+      }
+    },
+    [onAuthenticated],
+  );
 
   return (
     <main className="auth-layout">
@@ -51,6 +93,31 @@ export function AuthScreen({ onAuthenticated }: Props) {
             current status.
           </p>
         </div>
+
+        {googleClientID ? (
+          <>
+            <GoogleSignInButton
+              clientID={googleClientID}
+              disabled={isSubmitting}
+              exchangeInProgress={isGoogleExchangeInProgress}
+              labels={{
+                regionLabel: authMessages.googleRegionLabel,
+                loading: authMessages.googleLoading,
+                exchangeInProgress: authMessages.googleExchangeInProgress,
+                unavailable: authMessages.googleUnavailable,
+              }}
+              onCredential={handleGoogleCredential}
+            />
+            <p className="auth-support-message role-policy">
+              {authMessages.googleRolePolicy}
+            </p>
+            <div className="auth-divider" role="separator">
+              <span>{authMessages.emailDivider}</span>
+            </div>
+          </>
+        ) : import.meta.env.DEV ? (
+          <p className="auth-support-message">{authMessages.googleNotConfigured}</p>
+        ) : null}
 
         <div className="tab-row" role="tablist" aria-label="Authentication mode">
           <button
@@ -115,7 +182,11 @@ export function AuthScreen({ onAuthenticated }: Props) {
 
           {error && <div className="error-box">{error}</div>}
 
-          <button className="primary-button" type="submit" disabled={isSubmitting}>
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={isSubmitting || isGoogleExchangeInProgress}
+          >
             {isSubmitting
               ? 'Please wait...'
               : mode === 'login'

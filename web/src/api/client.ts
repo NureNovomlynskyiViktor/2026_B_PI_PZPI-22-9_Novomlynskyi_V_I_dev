@@ -11,6 +11,7 @@ import type {
   CreateVehicleActivationRequest,
   DeactivateUserRequest,
   Device,
+  GoogleLoginRequest,
   LoginRequest,
   MaintenanceRecord,
   RegisterRequest,
@@ -144,6 +145,13 @@ export const api = {
 
   login(request: LoginRequest): Promise<AuthResponse> {
     return apiRequest<AuthResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  },
+
+  googleLogin(request: GoogleLoginRequest): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>('/api/v1/auth/google', {
       method: 'POST',
       body: JSON.stringify(request),
     });

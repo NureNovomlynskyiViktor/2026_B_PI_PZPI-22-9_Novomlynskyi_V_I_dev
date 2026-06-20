@@ -53,6 +53,14 @@ Default:
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
+Optional Google Sign-In configuration for local development:
+
+```env
+VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+```
+
+`VITE_GOOGLE_CLIENT_ID` is a public OAuth client identifier, not a secret. Do not put a Google client secret in the Web application. Store the real local value in `.env.local`, restart Vite after changing it, and configure the backend separately with Google auth enabled and the same client ID in its allowed audience list.
+
 Local `.env` files should not be committed.
 
 ## Install
