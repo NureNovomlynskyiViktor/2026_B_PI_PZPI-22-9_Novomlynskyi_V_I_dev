@@ -156,10 +156,16 @@ func main() {
 		log,
 	)
 	authRepository := auth.NewPostgresRepository(db)
-	authService := auth.NewService(
+	var googleVerifier auth.GoogleTokenVerifier
+	if cfg.GoogleAuth.Enabled {
+		googleVerifier = auth.NewGoogleIDTokenVerifier(cfg.GoogleAuth.ClientIDs)
+	}
+	authService := auth.NewServiceWithGoogle(
 		authRepository,
 		auth.BcryptHasher{},
 		auth.NewJWTManager(cfg.JWT.Secret, cfg.JWT.AccessTokenTTL),
+		googleVerifier,
+		cfg.GoogleAuth.Enabled,
 	)
 	authHandler := auth.NewHandler(authService, log)
 	vehicleActivationHandler := vehicleactivation.NewHandler(

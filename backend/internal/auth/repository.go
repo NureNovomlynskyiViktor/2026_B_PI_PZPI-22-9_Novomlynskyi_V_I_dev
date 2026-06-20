@@ -9,9 +9,10 @@ import (
 )
 
 var (
-	ErrUserNotFound       = errors.New("user not found")
-	ErrRoleNotFound       = errors.New("role not found")
-	ErrEmailAlreadyExists = errors.New("email already exists")
+	ErrUserNotFound              = errors.New("user not found")
+	ErrRoleNotFound              = errors.New("role not found")
+	ErrEmailAlreadyExists        = errors.New("email already exists")
+	ErrOAuthAccountAlreadyExists = errors.New("oauth account already exists")
 )
 
 type Repository interface {
@@ -23,8 +24,17 @@ type Repository interface {
 		passwordHash string,
 		fullName string,
 	) (User, error)
+	CreateOAuthUser(
+		ctx context.Context,
+		roleID string,
+		email string,
+		fullName string,
+		provider string,
+		providerAccountID string,
+	) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (UserWithPassword, error)
 	GetUserByID(ctx context.Context, id string) (User, error)
+	GetUserByOAuthAccount(ctx context.Context, provider string, providerAccountID string) (User, error)
 }
 
 type PostgresRepository struct {
@@ -103,6 +113,76 @@ func (r *PostgresRepository) CreateUser(
 	return user, nil
 }
 
+func (r *PostgresRepository) CreateOAuthUser(
+	ctx context.Context,
+	roleID string,
+	email string,
+	fullName string,
+	provider string,
+	providerAccountID string,
+) (User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, fmt.Errorf("begin oauth user transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	const insertUserQuery = `
+		INSERT INTO users (
+			role_id,
+			email,
+			password_hash,
+			full_name
+		)
+		VALUES ($1, $2, NULL, $3)
+		RETURNING
+			id,
+			role_id,
+			$4::varchar,
+			email,
+			full_name,
+			is_active,
+			created_at,
+			updated_at
+	`
+
+	user, err := scanUser(tx.QueryRowContext(
+		ctx,
+		insertUserQuery,
+		roleID,
+		email,
+		fullName,
+		DefaultRoleCode,
+	))
+	if err != nil {
+		if isUniqueEmailError(err) {
+			return User{}, ErrEmailAlreadyExists
+		}
+		return User{}, fmt.Errorf("insert oauth user: %w", err)
+	}
+
+	const insertOAuthQuery = `
+		INSERT INTO oauth_accounts (
+			user_id,
+			provider,
+			provider_account_id
+		)
+		VALUES ($1, $2, $3)
+	`
+	if _, err := tx.ExecContext(ctx, insertOAuthQuery, user.ID, provider, providerAccountID); err != nil {
+		if isUniqueOAuthAccountError(err) {
+			return User{}, ErrOAuthAccountAlreadyExists
+		}
+		return User{}, fmt.Errorf("insert oauth account: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return User{}, fmt.Errorf("commit oauth user transaction: %w", err)
+	}
+
+	return user, nil
+}
+
 func (r *PostgresRepository) GetUserByEmail(
 	ctx context.Context,
 	email string,
@@ -164,6 +244,39 @@ func (r *PostgresRepository) GetUserByID(
 	return user, nil
 }
 
+func (r *PostgresRepository) GetUserByOAuthAccount(
+	ctx context.Context,
+	provider string,
+	providerAccountID string,
+) (User, error) {
+	const query = `
+		SELECT
+			users.id,
+			users.role_id,
+			roles.code,
+			users.email,
+			users.full_name,
+			users.is_active,
+			users.created_at,
+			users.updated_at
+		FROM oauth_accounts
+		INNER JOIN users ON users.id = oauth_accounts.user_id
+		INNER JOIN roles ON roles.id = users.role_id
+		WHERE oauth_accounts.provider = $1
+		  AND oauth_accounts.provider_account_id = $2
+	`
+
+	user, err := scanUser(r.db.QueryRowContext(ctx, query, provider, providerAccountID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("query user by oauth account: %w", err)
+	}
+
+	return user, nil
+}
+
 type scanner interface {
 	Scan(dest ...any) error
 }
@@ -214,5 +327,11 @@ func scanUserWithPassword(row scanner) (UserWithPassword, error) {
 func isUniqueEmailError(err error) bool {
 	message := err.Error()
 	return strings.Contains(message, "users_email_key") ||
+		strings.Contains(message, "duplicate key")
+}
+
+func isUniqueOAuthAccountError(err error) bool {
+	message := err.Error()
+	return strings.Contains(message, "oauth_accounts_provider_account_unique") ||
 		strings.Contains(message, "duplicate key")
 }

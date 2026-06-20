@@ -13,19 +13,29 @@ const (
 )
 
 type repositoryStub struct {
-	role           Role
-	user           User
-	userWithPass   UserWithPassword
-	errRole        error
-	errCreate      error
-	errEmailLookup error
-	errIDLookup    error
-	createRoleID   string
-	createEmail    string
-	createFullName string
-	createHash     string
-	lookupEmail    string
-	roleCode       string
+	role                 Role
+	user                 User
+	userWithPass         UserWithPassword
+	errRole              error
+	errCreate            error
+	errEmailLookup       error
+	errIDLookup          error
+	errOAuthLookup       error
+	errCreateOAuth       error
+	createRoleID         string
+	createEmail          string
+	createFullName       string
+	createHash           string
+	lookupEmail          string
+	oauthUser            User
+	oauthProvider        string
+	oauthAccountID       string
+	oauthLookupCalls     int
+	createOAuthEmail     string
+	createOAuthFullName  string
+	createOAuthProvider  string
+	createOAuthAccountID string
+	roleCode             string
 }
 
 func (r *repositoryStub) GetRoleByCode(_ context.Context, code string) (Role, error) {
@@ -53,6 +63,24 @@ func (r *repositoryStub) CreateUser(
 	return r.user, nil
 }
 
+func (r *repositoryStub) CreateOAuthUser(
+	_ context.Context,
+	roleID string,
+	email string,
+	fullName string,
+	provider string,
+	providerAccountID string,
+) (User, error) {
+	r.createRoleID = roleID
+	r.createOAuthEmail = email
+	r.createOAuthFullName = fullName
+	r.createOAuthProvider = provider
+	r.createOAuthAccountID = providerAccountID
+	if r.errCreateOAuth != nil {
+		return User{}, r.errCreateOAuth
+	}
+	return r.user, nil
+}
 func (r *repositoryStub) GetUserByEmail(_ context.Context, email string) (UserWithPassword, error) {
 	r.lookupEmail = email
 	if r.errEmailLookup != nil {
@@ -66,6 +94,19 @@ func (r *repositoryStub) GetUserByID(context.Context, string) (User, error) {
 		return User{}, r.errIDLookup
 	}
 	return r.user, nil
+}
+
+func (r *repositoryStub) GetUserByOAuthAccount(_ context.Context, provider string, providerAccountID string) (User, error) {
+	r.oauthProvider = provider
+	r.oauthAccountID = providerAccountID
+	r.oauthLookupCalls++
+	if r.errOAuthLookup != nil {
+		if r.oauthLookupCalls > 1 && r.oauthUser.ID != "" {
+			return r.oauthUser, nil
+		}
+		return User{}, r.errOAuthLookup
+	}
+	return r.oauthUser, nil
 }
 
 type hasherStub struct {
@@ -82,6 +123,17 @@ func (h *hasherStub) Hash(password string) (string, error) {
 
 func (h *hasherStub) Verify(string, string) bool {
 	return h.valid
+}
+
+type googleVerifierStub struct {
+	identity GoogleIdentity
+	err      error
+	token    string
+}
+
+func (v *googleVerifierStub) Verify(_ context.Context, idToken string) (GoogleIdentity, error) {
+	v.token = idToken
+	return v.identity, v.err
 }
 
 type tokenManagerStub struct {
@@ -357,5 +409,210 @@ func TestServiceCurrentUserRejectsExistingTokenForInactiveUser(t *testing.T) {
 
 	if _, err := service.CurrentUser(context.Background(), "previously-issued-token"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized for inactive user token, got %v", err)
+	}
+}
+
+func TestServiceGoogleLoginRejectsUnavailableAndInvalidInput(t *testing.T) {
+	service := NewService(&repositoryStub{}, &hasherStub{}, tokenManagerStub{})
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: ""}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for empty token, got %v", err)
+	}
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); !errors.Is(err, ErrGoogleAuthUnavailable) {
+		t.Fatalf("expected ErrGoogleAuthUnavailable, got %v", err)
+	}
+}
+
+func TestServiceGoogleLoginRejectsInvalidAndUnverifiedIdentity(t *testing.T) {
+	service := NewServiceWithGoogle(
+		&repositoryStub{},
+		&hasherStub{},
+		tokenManagerStub{},
+		&googleVerifierStub{err: ErrInvalidGoogleToken},
+		true,
+	)
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "bad-token"}); !errors.Is(err, ErrInvalidGoogleToken) {
+		t.Fatalf("expected ErrInvalidGoogleToken, got %v", err)
+	}
+
+	service = NewServiceWithGoogle(
+		&repositoryStub{},
+		&hasherStub{},
+		tokenManagerStub{},
+		&googleVerifierStub{err: ErrGoogleVerificationUnavailable},
+		true,
+	)
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); !errors.Is(err, ErrGoogleVerificationUnavailable) {
+		t.Fatalf("expected ErrGoogleVerificationUnavailable, got %v", err)
+	}
+
+	service = NewServiceWithGoogle(
+		&repositoryStub{},
+		&hasherStub{},
+		tokenManagerStub{},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: false}},
+		true,
+	)
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); !errors.Is(err, ErrInvalidGoogleToken) {
+		t.Fatalf("expected ErrInvalidGoogleToken for unverified email, got %v", err)
+	}
+}
+
+func TestServiceGoogleLoginExistingLinkedUserReceivesJWTAndRoleIsPreserved(t *testing.T) {
+	linked := User{
+		ID:       testUserID,
+		RoleID:   "00000000-0000-0000-0000-000000000003",
+		Role:     AdministratorRoleCode,
+		Email:    "admin@example.com",
+		FullName: "Admin User",
+		IsActive: true,
+	}
+	repository := &repositoryStub{oauthUser: linked}
+	verifier := &googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "admin@example.com", EmailVerified: true}}
+	service := NewServiceWithGoogle(
+		repository,
+		&hasherStub{},
+		tokenManagerStub{token: "jwt", expiresAt: time.Unix(100, 0)},
+		verifier,
+		true,
+	)
+
+	result, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: " token "})
+	if err != nil {
+		t.Fatalf("GoogleLogin() returned an error: %v", err)
+	}
+	if verifier.token != "token" {
+		t.Fatalf("expected trimmed token, got %q", verifier.token)
+	}
+	if result.AccessToken != "jwt" || result.User.Role != AdministratorRoleCode {
+		t.Fatalf("expected existing linked admin auth response, got %#v", result)
+	}
+	if repository.lookupEmail != "" || repository.createOAuthEmail != "" {
+		t.Fatal("existing linked user should not trigger email lookup or user creation")
+	}
+}
+
+func TestServiceGoogleLoginRejectsInactiveLinkedUser(t *testing.T) {
+	service := NewServiceWithGoogle(
+		&repositoryStub{oauthUser: User{ID: testUserID, Email: "user@example.com", IsActive: false}},
+		&hasherStub{},
+		tokenManagerStub{},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: true}},
+		true,
+	)
+
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); !errors.Is(err, ErrInactiveUser) {
+		t.Fatalf("expected ErrInactiveUser, got %v", err)
+	}
+}
+
+func TestServiceGoogleLoginCreatesNewVehicleOwnerWithoutPassword(t *testing.T) {
+	repository := &repositoryStub{
+		errOAuthLookup: ErrUserNotFound,
+		errEmailLookup: ErrUserNotFound,
+		role:           Role{ID: testRoleID, Code: DefaultRoleCode},
+		user: User{
+			ID:       testUserID,
+			RoleID:   testRoleID,
+			Role:     DefaultRoleCode,
+			Email:    "new@example.com",
+			FullName: "New Owner",
+			IsActive: true,
+		},
+	}
+	service := NewServiceWithGoogle(
+		repository,
+		&hasherStub{},
+		tokenManagerStub{token: "jwt"},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: " NEW@example.com ", FullName: " New Owner ", EmailVerified: true}},
+		true,
+	)
+
+	result, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"})
+	if err != nil {
+		t.Fatalf("GoogleLogin() returned an error: %v", err)
+	}
+	if result.User.Role != DefaultRoleCode {
+		t.Fatalf("expected vehicle_owner, got %s", result.User.Role)
+	}
+	if repository.roleCode != DefaultRoleCode || repository.createRoleID != testRoleID {
+		t.Fatalf("expected vehicle_owner role creation, roleCode=%s roleID=%s", repository.roleCode, repository.createRoleID)
+	}
+	if repository.createOAuthEmail != "new@example.com" {
+		t.Fatalf("expected normalized email, got %s", repository.createOAuthEmail)
+	}
+	if repository.createOAuthFullName != "New Owner" {
+		t.Fatalf("expected Google full name, got %q", repository.createOAuthFullName)
+	}
+	if repository.createOAuthProvider != GoogleProvider || repository.createOAuthAccountID != "google-sub" {
+		t.Fatalf("unexpected OAuth identity: %s %s", repository.createOAuthProvider, repository.createOAuthAccountID)
+	}
+	if repository.createHash != "" {
+		t.Fatal("Google user creation should not hash or store a password")
+	}
+}
+
+func TestServiceGoogleLoginUsesEmailLocalPartFallbackName(t *testing.T) {
+	repository := &repositoryStub{
+		errOAuthLookup: ErrUserNotFound,
+		errEmailLookup: ErrUserNotFound,
+		role:           Role{ID: testRoleID, Code: DefaultRoleCode},
+		user:           User{ID: testUserID, Role: DefaultRoleCode, IsActive: true},
+	}
+	service := NewServiceWithGoogle(
+		repository,
+		&hasherStub{},
+		tokenManagerStub{token: "jwt"},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "new.owner@example.com", EmailVerified: true}},
+		true,
+	)
+
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); err != nil {
+		t.Fatalf("GoogleLogin() returned an error: %v", err)
+	}
+	if repository.createOAuthFullName != "new owner" {
+		t.Fatalf("expected fallback name from local part, got %q", repository.createOAuthFullName)
+	}
+}
+
+func TestServiceGoogleLoginExistingEmailRequiresExplicitLinking(t *testing.T) {
+	service := NewServiceWithGoogle(
+		&repositoryStub{
+			errOAuthLookup: ErrUserNotFound,
+			userWithPass:   UserWithPassword{User: User{ID: testUserID, Email: "user@example.com", IsActive: true}},
+		},
+		&hasherStub{},
+		tokenManagerStub{},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: true}},
+		true,
+	)
+
+	if _, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"}); !errors.Is(err, ErrGoogleEmailRequiresLinking) {
+		t.Fatalf("expected ErrGoogleEmailRequiresLinking, got %v", err)
+	}
+}
+
+func TestServiceGoogleLoginDuplicateOAuthCreationLoadsExistingUser(t *testing.T) {
+	linked := User{ID: testUserID, Role: DefaultRoleCode, Email: "user@example.com", IsActive: true}
+	repository := &repositoryStub{
+		errOAuthLookup: ErrUserNotFound,
+		errEmailLookup: ErrUserNotFound,
+		errCreateOAuth: ErrOAuthAccountAlreadyExists,
+		role:           Role{ID: testRoleID, Code: DefaultRoleCode},
+		oauthUser:      linked,
+	}
+	service := NewServiceWithGoogle(
+		repository,
+		&hasherStub{},
+		tokenManagerStub{token: "jwt"},
+		&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: true}},
+		true,
+	)
+
+	result, err := service.GoogleLogin(context.Background(), GoogleLoginRequest{IDToken: "token"})
+	if err != nil {
+		t.Fatalf("GoogleLogin() returned an error: %v", err)
+	}
+	if result.User.ID != testUserID || result.AccessToken != "jwt" {
+		t.Fatalf("expected existing linked user after duplicate race, got %#v", result)
 	}
 }

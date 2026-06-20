@@ -69,6 +69,38 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) Google(w http.ResponseWriter, r *http.Request) {
+	var request GoogleLoginRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	result, err := h.service.GoogleLogin(r.Context(), request)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		response.Error(w, http.StatusBadRequest, "invalid Google sign-in request")
+		return
+	case errors.Is(err, ErrInvalidGoogleToken):
+		response.Error(w, http.StatusUnauthorized, "invalid Google identity token")
+		return
+	case errors.Is(err, ErrInactiveUser):
+		response.Error(w, http.StatusForbidden, "user account is inactive")
+		return
+	case errors.Is(err, ErrGoogleEmailRequiresLinking):
+		response.Error(w, http.StatusConflict, "an account with this email already exists; sign in with the existing method before linking Google in a future account-linking flow")
+		return
+	case errors.Is(err, ErrGoogleAuthUnavailable):
+		response.Error(w, http.StatusServiceUnavailable, "Google sign-in is not available")
+		return
+	case err != nil:
+		h.logger.Error("failed to authenticate with Google", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, result)
+}
+
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	token, ok := bearerToken(r.Header.Get("Authorization"))
 	if !ok {

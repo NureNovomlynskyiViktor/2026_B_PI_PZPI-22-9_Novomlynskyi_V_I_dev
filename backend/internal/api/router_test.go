@@ -557,6 +557,9 @@ func (authService) Register(context.Context, auth.RegisterRequest) (auth.AuthRes
 func (authService) Login(context.Context, auth.LoginRequest) (auth.AuthResponse, error) {
 	return auth.AuthResponse{AccessToken: "jwt"}, nil
 }
+func (authService) GoogleLogin(context.Context, auth.GoogleLoginRequest) (auth.AuthResponse, error) {
+	return auth.AuthResponse{AccessToken: "jwt"}, nil
+}
 
 func (authService) CurrentUser(_ context.Context, token string) (auth.User, error) {
 	role := auth.DefaultRoleCode
@@ -737,6 +740,10 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodPost,
 			path:   "/api/v1/auth/login",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/auth/google",
 		},
 		{
 			method: http.MethodGet,
@@ -976,6 +983,11 @@ func TestRegisterRoutes(t *testing.T) {
 				body = strings.NewReader(`{
 					"email":"user@example.com",
 					"password":"StrongPassword123!"
+				}`)
+			}
+			if route.path == "/api/v1/auth/google" {
+				body = strings.NewReader(`{
+					"id_token":"google-id-token"
 				}`)
 			}
 			if route.path == "/api/v1/me/vehicle-activations/claim" {

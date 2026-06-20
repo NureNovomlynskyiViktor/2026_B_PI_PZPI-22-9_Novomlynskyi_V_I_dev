@@ -117,3 +117,60 @@ func TestLoadRejectsEmptyCORSOrigins(t *testing.T) {
 		t.Fatal("expected an error for empty CORS origins")
 	}
 }
+
+func TestLoadGoogleAuthDefaultsToDisabled(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned an error: %v", err)
+	}
+	if cfg.GoogleAuth.Enabled {
+		t.Fatal("expected Google auth to be disabled by default")
+	}
+	if len(cfg.GoogleAuth.ClientIDs) != 0 {
+		t.Fatalf("expected no default Google client IDs, got %+v", cfg.GoogleAuth.ClientIDs)
+	}
+}
+
+func TestLoadGoogleAuthEnabledWithMultipleClientIDs(t *testing.T) {
+	t.Setenv("GOOGLE_AUTH_ENABLED", "true")
+	t.Setenv("GOOGLE_OAUTH_CLIENT_IDS", " web-client.apps.googleusercontent.com , android-client.apps.googleusercontent.com ")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned an error: %v", err)
+	}
+	if !cfg.GoogleAuth.Enabled {
+		t.Fatal("expected Google auth to be enabled")
+	}
+	if len(cfg.GoogleAuth.ClientIDs) != 2 {
+		t.Fatalf("expected two Google client IDs, got %+v", cfg.GoogleAuth.ClientIDs)
+	}
+	if cfg.GoogleAuth.ClientIDs[0] != "web-client.apps.googleusercontent.com" {
+		t.Fatalf("unexpected first Google client ID: %+v", cfg.GoogleAuth.ClientIDs)
+	}
+}
+
+func TestLoadRejectsGoogleAuthEnabledWithoutClientIDs(t *testing.T) {
+	t.Setenv("GOOGLE_AUTH_ENABLED", "true")
+	t.Setenv("GOOGLE_OAUTH_CLIENT_IDS", " ")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error when Google auth is enabled without client IDs")
+	}
+}
+
+func TestLoadRejectsInvalidGoogleAuthEnabled(t *testing.T) {
+	t.Setenv("GOOGLE_AUTH_ENABLED", "sometimes")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for invalid GOOGLE_AUTH_ENABLED")
+	}
+}
+
+func TestLoadRejectsEmptyGoogleClientIDEntries(t *testing.T) {
+	t.Setenv("GOOGLE_OAUTH_CLIENT_IDS", "web-client,,android-client")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for empty Google client ID entry")
+	}
+}

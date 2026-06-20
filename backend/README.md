@@ -14,11 +14,12 @@ The current implementation provides:
 - REST telemetry ingestion for simulating IoT input;
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
+- optional Google Sign-In foundation that exchanges verified Google ID tokens for Autonexis JWT access tokens;
 - protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints;
 - administrator specialist-assignment endpoints for organizational vehicle access management;
 - administrator-managed positive competency profiles for technical specialists.
 
-Google OAuth, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
+Google account-linking UI, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -51,6 +52,8 @@ The backend reads configuration directly from process environment variables. It 
 | `JWT_SECRET` | `local-development-autonexis-change-me` | Secret used to sign JWT access tokens |
 | `JWT_ACCESS_TOKEN_TTL` | `1h` | Access token lifetime as a Go duration |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
+| `GOOGLE_AUTH_ENABLED` | `false` | Enables POST `/api/v1/auth/google` when set to `true` |
+| `GOOGLE_OAUTH_CLIENT_IDS` | empty | Comma-separated Google OAuth client IDs accepted as ID-token audiences |
 
 The default database password and JWT secret are intended only for local development. Change `JWT_SECRET` outside local development.
 
@@ -314,6 +317,7 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `POST` | `/api/v1/devices/{device_uid}/telemetry` | Save device telemetry and evaluate alerts |
 | `POST` | `/api/v1/auth/register` | Register a user with the `vehicle_owner` role |
 | `POST` | `/api/v1/auth/login` | Login with email and password |
+| `POST` | `/api/v1/auth/google` | Exchange a verified Google ID token for an Autonexis JWT |
 | `GET` | `/api/v1/auth/me` | Return the current user from a Bearer token |
 | `GET` | `/api/v1/me/vehicles` | List vehicles owned by the current user |
 | `POST` | `/api/v1/me/vehicles` | Create a vehicle owned by the current user |
@@ -383,6 +387,32 @@ $loginResponse = Invoke-RestMethod `
 
 $token = $loginResponse.access_token
 ```
+
+
+Google Sign-In:
+
+```powershell
+$googleBody = @{
+  id_token = "google-id-token-from-google-client"
+} | ConvertTo-Json
+
+$googleResponse = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/auth/google" `
+  -ContentType "application/json" `
+  -Body $googleBody
+
+$googleToken = $googleResponse.access_token
+```
+
+Google Sign-In is disabled by default. Enable it only after configuring Google OAuth client IDs:
+
+```powershell
+$env:GOOGLE_AUTH_ENABLED = "true"
+$env:GOOGLE_OAUTH_CLIENT_IDS = "web-client-id.apps.googleusercontent.com,android-client-id.apps.googleusercontent.com"
+```
+
+The backend verifies Google ID-token signatures, expiry, issuer, and audience using the configured client IDs. The accepted issuers are `accounts.google.com` and `https://accounts.google.com`. The `sub` claim is stored as the Google `provider_account_id`; email is never used as the external identity key. New Google users are created as active `vehicle_owner` accounts with `password_hash = NULL`. Existing users with the same email are not linked automatically and receive `409 Conflict`; a future explicit account-linking flow should handle that case after the user signs in with the existing method. No Google client secret is required for ID-token verification, and raw ID tokens must not be logged.
 
 Get current user:
 

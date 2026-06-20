@@ -15,6 +15,7 @@ type serviceStub struct {
 	response AuthResponse
 	user     User
 	register RegisterRequest
+	google   GoogleLoginRequest
 	err      error
 	token    string
 }
@@ -25,6 +26,10 @@ func (s *serviceStub) Register(_ context.Context, request RegisterRequest) (Auth
 }
 
 func (s *serviceStub) Login(context.Context, LoginRequest) (AuthResponse, error) {
+	return s.response, s.err
+}
+func (s *serviceStub) GoogleLogin(_ context.Context, request GoogleLoginRequest) (AuthResponse, error) {
+	s.google = request
 	return s.response, s.err
 }
 
@@ -181,4 +186,84 @@ func TestHandlerRejectsMalformedJSON(t *testing.T) {
 
 func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func TestHandlerGoogleSuccess(t *testing.T) {
+	service := &serviceStub{response: AuthResponse{AccessToken: "jwt"}}
+	handler := NewHandler(service, testLogger())
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/auth/google",
+		strings.NewReader(`{"id_token":"google-id-token"}`),
+	)
+	recorder := httptest.NewRecorder()
+
+	handler.Google(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
+	}
+	if service.google.IDToken != "google-id-token" {
+		t.Fatalf("expected id_token to be decoded, got %#v", service.google)
+	}
+	if !strings.Contains(recorder.Body.String(), `"access_token":"jwt"`) {
+		t.Fatalf("expected auth response, got %s", recorder.Body.String())
+	}
+}
+
+func TestHandlerGoogleErrorMapping(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "invalid input", err: ErrInvalidInput, wantStatus: http.StatusBadRequest, wantBody: "invalid Google sign-in request"},
+		{name: "invalid token", err: ErrInvalidGoogleToken, wantStatus: http.StatusUnauthorized, wantBody: "invalid Google identity token"},
+		{name: "inactive", err: ErrInactiveUser, wantStatus: http.StatusForbidden, wantBody: "user account is inactive"},
+		{name: "email conflict", err: ErrGoogleEmailRequiresLinking, wantStatus: http.StatusConflict, wantBody: "account with this email already exists"},
+		{name: "unavailable", err: ErrGoogleAuthUnavailable, wantStatus: http.StatusServiceUnavailable, wantBody: "Google sign-in is not available"},
+		{name: "verifier infrastructure failure", err: ErrGoogleVerificationUnavailable, wantStatus: http.StatusInternalServerError, wantBody: "internal server error"},
+		{name: "internal", err: errors.New("google library details"), wantStatus: http.StatusInternalServerError, wantBody: "internal server error"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := NewHandler(&serviceStub{err: tc.err}, testLogger())
+			request := httptest.NewRequest(
+				http.MethodPost,
+				"/api/v1/auth/google",
+				strings.NewReader(`{"id_token":"google-id-token"}`),
+			)
+			recorder := httptest.NewRecorder()
+
+			handler.Google(recorder, request)
+
+			if recorder.Code != tc.wantStatus {
+				t.Fatalf("expected status %d, got %d", tc.wantStatus, recorder.Code)
+			}
+			if !strings.Contains(recorder.Body.String(), tc.wantBody) {
+				t.Fatalf("expected response to contain %q, got %s", tc.wantBody, recorder.Body.String())
+			}
+			if strings.Contains(recorder.Body.String(), "google library details") {
+				t.Fatal("response exposed internal verifier details")
+			}
+		})
+	}
+}
+
+func TestHandlerGoogleRejectsMalformedJSON(t *testing.T) {
+	handler := NewHandler(&serviceStub{}, testLogger())
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/auth/google",
+		strings.NewReader(`{"id_token":`),
+	)
+	recorder := httptest.NewRecorder()
+
+	handler.Google(recorder, request)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
+	}
 }

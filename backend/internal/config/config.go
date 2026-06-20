@@ -11,32 +11,35 @@ import (
 )
 
 const (
-	defaultAppEnv           = "local"
-	defaultHTTPHost         = "0.0.0.0"
-	defaultHTTPPort         = 8080
-	defaultPostgresHost     = "localhost"
-	defaultPostgresPort     = 5432
-	defaultPostgresDatabase = "vehicle_monitoring"
-	defaultPostgresUser     = "vehicle_monitoring"
-	defaultPostgresPassword = "change_me"
-	defaultPostgresSSLMode  = "disable"
-	defaultMQTTEnabled      = false
-	defaultMQTTBrokerHost   = "localhost"
-	defaultMQTTBrokerPort   = 1883
-	defaultMQTTClientID     = "autonexis-backend"
-	defaultMQTTTopic        = "autonexis/devices/+/telemetry"
-	defaultJWTSecret        = "local-development-autonexis-change-me"
-	defaultJWTAccessTTL     = time.Hour
-	defaultCORSOrigins      = "http://localhost:5173"
+	defaultAppEnv              = "local"
+	defaultHTTPHost            = "0.0.0.0"
+	defaultHTTPPort            = 8080
+	defaultPostgresHost        = "localhost"
+	defaultPostgresPort        = 5432
+	defaultPostgresDatabase    = "vehicle_monitoring"
+	defaultPostgresUser        = "vehicle_monitoring"
+	defaultPostgresPassword    = "change_me"
+	defaultPostgresSSLMode     = "disable"
+	defaultMQTTEnabled         = false
+	defaultMQTTBrokerHost      = "localhost"
+	defaultMQTTBrokerPort      = 1883
+	defaultMQTTClientID        = "autonexis-backend"
+	defaultMQTTTopic           = "autonexis/devices/+/telemetry"
+	defaultJWTSecret           = "local-development-autonexis-change-me"
+	defaultJWTAccessTTL        = time.Hour
+	defaultCORSOrigins         = "http://localhost:5173"
+	defaultGoogleAuthEnabled   = false
+	defaultGoogleOAuthClientID = ""
 )
 
 type Config struct {
-	AppEnv   string
-	HTTP     HTTPConfig
-	Database DatabaseConfig
-	MQTT     MQTTConfig
-	JWT      JWTConfig
-	CORS     CORSConfig
+	AppEnv     string
+	HTTP       HTTPConfig
+	Database   DatabaseConfig
+	MQTT       MQTTConfig
+	JWT        JWTConfig
+	CORS       CORSConfig
+	GoogleAuth GoogleAuthConfig
 }
 
 type HTTPConfig struct {
@@ -72,6 +75,11 @@ type JWTConfig struct {
 
 type CORSConfig struct {
 	AllowedOrigins []string
+}
+
+type GoogleAuthConfig struct {
+	Enabled   bool
+	ClientIDs []string
 }
 
 func (c MQTTConfig) BrokerURL() string {
@@ -119,6 +127,16 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	googleAuthEnabled, err := envBool("GOOGLE_AUTH_ENABLED", defaultGoogleAuthEnabled)
+	if err != nil {
+		return Config{}, err
+	}
+
+	googleClientIDs, err := envStrictList("GOOGLE_OAUTH_CLIENT_IDS", defaultGoogleOAuthClientID)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		AppEnv: envOrDefault("APP_ENV", defaultAppEnv),
 		HTTP: HTTPConfig{
@@ -146,6 +164,10 @@ func Load() (Config, error) {
 		},
 		CORS: CORSConfig{
 			AllowedOrigins: envList("CORS_ALLOWED_ORIGINS", defaultCORSOrigins),
+		},
+		GoogleAuth: GoogleAuthConfig{
+			Enabled:   googleAuthEnabled,
+			ClientIDs: googleClientIDs,
 		},
 	}
 
@@ -180,6 +202,9 @@ func Load() (Config, error) {
 	}
 	if len(cfg.CORS.AllowedOrigins) == 0 {
 		return Config{}, fmt.Errorf("CORS_ALLOWED_ORIGINS must contain at least one origin")
+	}
+	if cfg.GoogleAuth.Enabled && len(cfg.GoogleAuth.ClientIDs) == 0 {
+		return Config{}, fmt.Errorf("GOOGLE_OAUTH_CLIENT_IDS must contain at least one client ID when GOOGLE_AUTH_ENABLED is true")
 	}
 
 	return cfg, nil
@@ -247,4 +272,23 @@ func envList(key, fallback string) []string {
 	}
 
 	return items
+}
+
+func envStrictList(key, fallback string) ([]string, error) {
+	value := envOrDefault(key, fallback)
+	if strings.TrimSpace(value) == "" {
+		return []string{}, nil
+	}
+
+	parts := strings.Split(value, ",")
+	items := make([]string, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" {
+			return nil, fmt.Errorf("%s must not contain empty entries", key)
+		}
+		items = append(items, item)
+	}
+
+	return items, nil
 }

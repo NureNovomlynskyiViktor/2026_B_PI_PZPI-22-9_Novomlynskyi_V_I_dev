@@ -6,6 +6,7 @@ const (
 	DefaultRoleCode             = "vehicle_owner"
 	TechnicalSpecialistRoleCode = "technical_specialist"
 	AdministratorRoleCode       = "administrator"
+	GoogleProvider              = "google"
 )
 
 type User struct {
@@ -40,6 +41,17 @@ type RegisterRequest struct {
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+type GoogleLoginRequest struct {
+	IDToken string `json:"id_token"`
+}
+
+type GoogleIdentity struct {
+	Subject       string
+	Email         string
+	FullName      string
+	EmailVerified bool
 }
 
 type contextKey string

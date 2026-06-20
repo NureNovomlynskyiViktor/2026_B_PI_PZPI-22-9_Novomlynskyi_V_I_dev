@@ -11,21 +11,27 @@ import (
 )
 
 var (
-	ErrInvalidInput       = errors.New("invalid auth input")
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrUnauthorized       = errors.New("unauthorized")
+	ErrInvalidInput               = errors.New("invalid auth input")
+	ErrInvalidCredentials         = errors.New("invalid credentials")
+	ErrUnauthorized               = errors.New("unauthorized")
+	ErrInactiveUser               = errors.New("inactive user")
+	ErrGoogleAuthUnavailable      = errors.New("google auth unavailable")
+	ErrGoogleEmailRequiresLinking = errors.New("google email requires explicit linking")
 )
 
 type Service interface {
 	Register(ctx context.Context, request RegisterRequest) (AuthResponse, error)
 	Login(ctx context.Context, request LoginRequest) (AuthResponse, error)
+	GoogleLogin(ctx context.Context, request GoogleLoginRequest) (AuthResponse, error)
 	CurrentUser(ctx context.Context, token string) (User, error)
 }
 
 type service struct {
-	repository Repository
-	hasher     PasswordHasher
-	tokens     TokenManager
+	repository     Repository
+	hasher         PasswordHasher
+	tokens         TokenManager
+	googleEnabled  bool
+	googleVerifier GoogleTokenVerifier
 }
 
 func NewService(
@@ -37,6 +43,22 @@ func NewService(
 		repository: repository,
 		hasher:     hasher,
 		tokens:     tokens,
+	}
+}
+
+func NewServiceWithGoogle(
+	repository Repository,
+	hasher PasswordHasher,
+	tokens TokenManager,
+	googleVerifier GoogleTokenVerifier,
+	googleEnabled bool,
+) Service {
+	return &service{
+		repository:     repository,
+		hasher:         hasher,
+		tokens:         tokens,
+		googleVerifier: googleVerifier,
+		googleEnabled:  googleEnabled,
 	}
 }
 
@@ -94,6 +116,83 @@ func (s *service) Login(
 	return s.authResponse(user.User)
 }
 
+func (s *service) GoogleLogin(
+	ctx context.Context,
+	request GoogleLoginRequest,
+) (AuthResponse, error) {
+	idToken := strings.TrimSpace(request.IDToken)
+	if idToken == "" {
+		return AuthResponse{}, ErrInvalidInput
+	}
+	if !s.googleEnabled || s.googleVerifier == nil {
+		return AuthResponse{}, ErrGoogleAuthUnavailable
+	}
+
+	identity, err := s.googleVerifier.Verify(ctx, idToken)
+	if errors.Is(err, ErrInvalidGoogleToken) {
+		return AuthResponse{}, ErrInvalidGoogleToken
+	}
+	if err != nil {
+		return AuthResponse{}, err
+	}
+
+	identity.Subject = strings.TrimSpace(identity.Subject)
+	identity.Email = normalizeEmail(identity.Email)
+	identity.FullName = strings.TrimSpace(identity.FullName)
+	if identity.Subject == "" || !identity.EmailVerified || !isEmail(identity.Email) {
+		return AuthResponse{}, ErrInvalidGoogleToken
+	}
+
+	linkedUser, err := s.repository.GetUserByOAuthAccount(ctx, GoogleProvider, identity.Subject)
+	if err == nil {
+		if !linkedUser.IsActive {
+			return AuthResponse{}, ErrInactiveUser
+		}
+		return s.authResponse(linkedUser)
+	}
+	if !errors.Is(err, ErrUserNotFound) {
+		return AuthResponse{}, err
+	}
+
+	if _, err := s.repository.GetUserByEmail(ctx, identity.Email); err == nil {
+		return AuthResponse{}, ErrGoogleEmailRequiresLinking
+	} else if !errors.Is(err, ErrUserNotFound) {
+		return AuthResponse{}, err
+	}
+
+	role, err := s.repository.GetRoleByCode(ctx, DefaultRoleCode)
+	if err != nil {
+		return AuthResponse{}, err
+	}
+
+	user, err := s.repository.CreateOAuthUser(
+		ctx,
+		role.ID,
+		identity.Email,
+		googleFullName(identity),
+		GoogleProvider,
+		identity.Subject,
+	)
+	if err != nil {
+		if errors.Is(err, ErrOAuthAccountAlreadyExists) || errors.Is(err, ErrEmailAlreadyExists) {
+			linkedUser, lookupErr := s.repository.GetUserByOAuthAccount(ctx, GoogleProvider, identity.Subject)
+			if lookupErr == nil {
+				if !linkedUser.IsActive {
+					return AuthResponse{}, ErrInactiveUser
+				}
+				return s.authResponse(linkedUser)
+			}
+			if errors.Is(err, ErrEmailAlreadyExists) {
+				return AuthResponse{}, ErrGoogleEmailRequiresLinking
+			}
+			return AuthResponse{}, lookupErr
+		}
+		return AuthResponse{}, err
+	}
+
+	return s.authResponse(user)
+}
+
 func (s *service) CurrentUser(ctx context.Context, token string) (User, error) {
 	claims, err := s.tokens.Validate(token)
 	if err != nil {
@@ -143,6 +242,31 @@ func normalizeFullName(request RegisterRequest) string {
 	return strings.TrimSpace(
 		strings.TrimSpace(request.FirstName) + " " + strings.TrimSpace(request.LastName),
 	)
+}
+
+func googleFullName(identity GoogleIdentity) string {
+	if strings.TrimSpace(identity.FullName) != "" {
+		return strings.TrimSpace(identity.FullName)
+	}
+
+	localPart := identity.Email
+	if at := strings.Index(localPart, "@"); at >= 0 {
+		localPart = localPart[:at]
+	}
+	localPart = strings.Map(func(r rune) rune {
+		switch r {
+		case '.', '_', '-', '+':
+			return ' '
+		default:
+			return r
+		}
+	}, localPart)
+	fallback := strings.Join(strings.Fields(localPart), " ")
+	if fallback == "" {
+		return "Google user"
+	}
+
+	return fallback
 }
 
 func isEmail(email string) bool {
