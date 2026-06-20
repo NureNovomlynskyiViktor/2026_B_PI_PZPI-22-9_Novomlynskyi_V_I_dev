@@ -4,17 +4,41 @@ import type { AuthResponse, User } from './api/types';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthScreen } from './components/AuthScreen';
 import { Dashboard } from './components/Dashboard';
+import { LandingPage } from './components/public';
 import { SpecialistDashboard } from './components/SpecialistDashboard';
+import {
+  getCurrentPublicPath,
+  navigatePublic,
+  normalizePublicPath,
+  type PublicPath,
+} from './navigation/publicNavigation';
 
 const tokenStorageKey = 'autonexis_access_token';
 
 export function App() {
+  const [publicPath, setPublicPath] = useState<PublicPath>(() => getCurrentPublicPath());
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(tokenStorageKey),
   );
   const [user, setUser] = useState<User | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleLocationChange() {
+      setPublicPath(getCurrentPublicPath());
+    }
+
+    window.addEventListener('popstate', handleLocationChange);
+    return () => window.removeEventListener('popstate', handleLocationChange);
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      normalizePublicPath();
+      setPublicPath(getCurrentPublicPath());
+    }
+  }, [token]);
 
   useEffect(() => {
     if (!token) {
@@ -41,6 +65,7 @@ export function App() {
         setToken(null);
         setUser(null);
         setError(err instanceof Error ? err.message : 'Failed to load user');
+        navigatePublic('/login', { replace: true });
       })
       .finally(() => {
         if (isCurrent) {
@@ -63,10 +88,15 @@ export function App() {
     localStorage.removeItem(tokenStorageKey);
     setToken(null);
     setUser(null);
+    navigatePublic('/login', { replace: true });
   }
 
   if (!token) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return publicPath === '/login' ? (
+      <AuthScreen onAuthenticated={handleAuthenticated} />
+    ) : (
+      <LandingPage />
+    );
   }
 
   if (isLoadingUser && !user) {
