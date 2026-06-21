@@ -45,6 +45,25 @@ The app uses the existing backend endpoints:
 
 The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
 
+
+## Session Storage Security
+
+The owner app encrypts the persisted Autonexis JWT with an Android Keystore-managed AES-GCM key:
+
+- Keystore provider: `AndroidKeyStore`;
+- cipher: `AES/GCM/NoPadding`;
+- key alias: `autonexis_session_token_key_v1`;
+- associated authenticated data: `ua.autonexis.mobile:session-token:v1`.
+
+The secure session file stores only the ciphertext, IV, and token format version. The plaintext token exists only temporarily while encrypting, decrypting for session restoration, or sending authenticated API requests. The app does not log the token, IV, ciphertext, or key material.
+
+The backend URL remains in the existing ordinary preferences because it is local configuration, not a secret.
+
+Upgrades from the previous plaintext `access_token` are migrated automatically on first token read. If migration succeeds, the plaintext value is removed. If migration fails, or if the encrypted envelope is incomplete, malformed, corrupted, tied to a missing/invalidated Keystore key, or otherwise unreadable, the app clears token state and safely returns to Login instead of crashing.
+
+The secure-session SharedPreferences file is excluded from Android cloud backup and device transfer through both `dataExtractionRules` and legacy `fullBackupContent`. This protects the encrypted token envelope from being restored onto a device where the Keystore key is unavailable.
+
+This protects the token at rest for normal device and backup scenarios. It does not claim protection against a fully compromised running application, a rooted device, memory inspection, or malware with control of the user session.
 ## Service Requests
 
 On the vehicle status screen, owners can open `Service Requests` to view diagnostic/service requests for the selected vehicle. They can create a manual request for vehicles in any state, including `NORMAL`, `UNKNOWN`, `WARNING`, and `CRITICAL`.
