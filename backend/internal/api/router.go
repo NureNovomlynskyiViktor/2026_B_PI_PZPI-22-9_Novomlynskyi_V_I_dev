@@ -66,6 +66,14 @@ func RegisterRoutes(
 	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
 	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
 	mux.HandleFunc("POST /api/v1/auth/google", authHandler.Google)
+	mux.HandleFunc(
+		"GET /api/v1/auth/methods",
+		auth.RequireUser(authService, logger, authHandler.Methods),
+	)
+	mux.HandleFunc(
+		"POST /api/v1/auth/google/link",
+		auth.RequireUser(authService, logger, authHandler.LinkGoogle),
+	)
 	mux.HandleFunc("GET /api/v1/auth/me", authHandler.Me)
 	mux.HandleFunc(
 		"POST /api/v1/me/vehicle-activations/claim",

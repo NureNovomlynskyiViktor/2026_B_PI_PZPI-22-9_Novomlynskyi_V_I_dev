@@ -561,6 +561,14 @@ func (authService) GoogleLogin(context.Context, auth.GoogleLoginRequest) (auth.A
 	return auth.AuthResponse{AccessToken: "jwt"}, nil
 }
 
+func (authService) AuthMethods(context.Context, auth.User) (auth.AuthMethodStatus, error) {
+	return auth.AuthMethodStatus{PasswordEnabled: true, GoogleLinked: true}, nil
+}
+
+func (authService) LinkGoogle(context.Context, auth.User, auth.GoogleLinkRequest) (auth.AuthMethodStatus, error) {
+	return auth.AuthMethodStatus{PasswordEnabled: true, GoogleLinked: true}, nil
+}
+
 func (authService) CurrentUser(_ context.Context, token string) (auth.User, error) {
 	role := auth.DefaultRoleCode
 	if token == "specialist-jwt" {
@@ -744,6 +752,14 @@ func TestRegisterRoutes(t *testing.T) {
 		{
 			method: http.MethodPost,
 			path:   "/api/v1/auth/google",
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/v1/auth/methods",
+		},
+		{
+			method: http.MethodPost,
+			path:   "/api/v1/auth/google/link",
 		},
 		{
 			method: http.MethodGet,
@@ -990,6 +1006,11 @@ func TestRegisterRoutes(t *testing.T) {
 					"id_token":"google-id-token"
 				}`)
 			}
+			if route.path == "/api/v1/auth/google/link" {
+				body = strings.NewReader(`{
+					"id_token":"google-id-token"
+				}`)
+			}
 			if route.path == "/api/v1/me/vehicle-activations/claim" {
 				body = strings.NewReader(`{
 					"activation_code":"AX7K-29QP"
@@ -1085,6 +1106,8 @@ func TestRegisterRoutes(t *testing.T) {
 			}
 			request := httptest.NewRequest(route.method, route.path, body)
 			if route.path == "/api/v1/auth/me" ||
+				route.path == "/api/v1/auth/methods" ||
+				route.path == "/api/v1/auth/google/link" ||
 				strings.HasPrefix(route.path, "/api/v1/me/") ||
 				strings.HasPrefix(route.path, "/api/v1/specialist/") {
 				request.Header.Set("Authorization", "Bearer jwt")

@@ -47,6 +47,21 @@ type GoogleLoginRequest struct {
 	IDToken string `json:"id_token"`
 }
 
+type GoogleLinkRequest struct {
+	IDToken string `json:"id_token"`
+}
+
+type AuthMethodStatus struct {
+	PasswordEnabled bool `json:"password_enabled"`
+	GoogleLinked    bool `json:"google_linked"`
+}
+
+type OAuthAccount struct {
+	UserID            string
+	Provider          string
+	ProviderAccountID string
+}
+
 type GoogleIdentity struct {
 	Subject       string
 	Email         string

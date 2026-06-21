@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -13,29 +14,39 @@ const (
 )
 
 type repositoryStub struct {
-	role                 Role
-	user                 User
-	userWithPass         UserWithPassword
-	errRole              error
-	errCreate            error
-	errEmailLookup       error
-	errIDLookup          error
-	errOAuthLookup       error
-	errCreateOAuth       error
-	createRoleID         string
-	createEmail          string
-	createFullName       string
-	createHash           string
-	lookupEmail          string
-	oauthUser            User
-	oauthProvider        string
-	oauthAccountID       string
-	oauthLookupCalls     int
-	createOAuthEmail     string
-	createOAuthFullName  string
-	createOAuthProvider  string
-	createOAuthAccountID string
-	roleCode             string
+	role                   Role
+	user                   User
+	userWithPass           UserWithPassword
+	errRole                error
+	errCreate              error
+	errEmailLookup         error
+	errIDLookup            error
+	errOAuthLookup         error
+	errCreateOAuth         error
+	errMethodStatus        error
+	errLinkGoogle          error
+	errUserOAuthLookup     error
+	errProviderOAuthLookup error
+	methodStatus           AuthMethodStatus
+	linkStatus             AuthMethodStatus
+	linkUserID             string
+	linkProviderAccount    string
+	userOAuthAccount       OAuthAccount
+	providerOAuthAccount   OAuthAccount
+	createRoleID           string
+	createEmail            string
+	createFullName         string
+	createHash             string
+	lookupEmail            string
+	oauthUser              User
+	oauthProvider          string
+	oauthAccountID         string
+	oauthLookupCalls       int
+	createOAuthEmail       string
+	createOAuthFullName    string
+	createOAuthProvider    string
+	createOAuthAccountID   string
+	roleCode               string
 }
 
 func (r *repositoryStub) GetRoleByCode(_ context.Context, code string) (Role, error) {
@@ -107,6 +118,36 @@ func (r *repositoryStub) GetUserByOAuthAccount(_ context.Context, provider strin
 		return User{}, r.errOAuthLookup
 	}
 	return r.oauthUser, nil
+}
+
+func (r *repositoryStub) GetAuthMethodStatus(_ context.Context, userID string) (AuthMethodStatus, error) {
+	if r.errMethodStatus != nil {
+		return AuthMethodStatus{}, r.errMethodStatus
+	}
+	return r.methodStatus, nil
+}
+
+func (r *repositoryStub) GetOAuthAccountByUser(_ context.Context, userID string, provider string) (OAuthAccount, error) {
+	if r.errUserOAuthLookup != nil {
+		return OAuthAccount{}, r.errUserOAuthLookup
+	}
+	return r.userOAuthAccount, nil
+}
+
+func (r *repositoryStub) GetOAuthAccountByProviderAccountID(_ context.Context, provider string, providerAccountID string) (OAuthAccount, error) {
+	if r.errProviderOAuthLookup != nil {
+		return OAuthAccount{}, r.errProviderOAuthLookup
+	}
+	return r.providerOAuthAccount, nil
+}
+
+func (r *repositoryStub) LinkGoogleAccount(_ context.Context, userID string, providerAccountID string) (AuthMethodStatus, error) {
+	r.linkUserID = userID
+	r.linkProviderAccount = providerAccountID
+	if r.errLinkGoogle != nil {
+		return AuthMethodStatus{}, r.errLinkGoogle
+	}
+	return r.linkStatus, nil
 }
 
 type hasherStub struct {
@@ -614,5 +655,181 @@ func TestServiceGoogleLoginDuplicateOAuthCreationLoadsExistingUser(t *testing.T)
 	}
 	if result.User.ID != testUserID || result.AccessToken != "jwt" {
 		t.Fatalf("expected existing linked user after duplicate race, got %#v", result)
+	}
+}
+
+func TestServiceAuthMethodsStatuses(t *testing.T) {
+	tests := []struct {
+		name   string
+		status AuthMethodStatus
+	}{
+		{name: "password only", status: AuthMethodStatus{PasswordEnabled: true, GoogleLinked: false}},
+		{name: "google only", status: AuthMethodStatus{PasswordEnabled: false, GoogleLinked: true}},
+		{name: "both", status: AuthMethodStatus{PasswordEnabled: true, GoogleLinked: true}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			service := NewServiceWithGoogle(
+				&repositoryStub{methodStatus: tc.status},
+				&hasherStub{},
+				tokenManagerStub{},
+				&googleVerifierStub{},
+				true,
+			)
+
+			status, err := service.AuthMethods(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true})
+			if err != nil {
+				t.Fatalf("AuthMethods() returned an error: %v", err)
+			}
+			if status != tc.status {
+				t.Fatalf("expected %#v, got %#v", tc.status, status)
+			}
+		})
+	}
+}
+
+func TestServiceLinkGoogleSucceedsForAllRolesWithoutChangingRole(t *testing.T) {
+	roles := []string{DefaultRoleCode, TechnicalSpecialistRoleCode, AdministratorRoleCode}
+	for _, role := range roles {
+		t.Run(role, func(t *testing.T) {
+			repository := &repositoryStub{linkStatus: AuthMethodStatus{PasswordEnabled: true, GoogleLinked: true}}
+			verifier := &googleVerifierStub{identity: GoogleIdentity{Subject: " google-sub ", Email: " USER@example.com ", EmailVerified: true}}
+			service := NewServiceWithGoogle(
+				repository,
+				&hasherStub{},
+				tokenManagerStub{},
+				verifier,
+				true,
+			)
+
+			status, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", Role: role, IsActive: true}, GoogleLinkRequest{IDToken: " token "})
+			if err != nil {
+				t.Fatalf("LinkGoogle() returned an error: %v", err)
+			}
+			if !status.GoogleLinked {
+				t.Fatalf("expected linked status, got %#v", status)
+			}
+			if verifier.token != "token" {
+				t.Fatalf("expected trimmed token, got %q", verifier.token)
+			}
+			if repository.linkUserID != testUserID || repository.linkProviderAccount != "google-sub" {
+				t.Fatalf("unexpected link arguments: user=%s account=%s", repository.linkUserID, repository.linkProviderAccount)
+			}
+		})
+	}
+}
+
+func TestServiceLinkGoogleValidationAndVerifierErrors(t *testing.T) {
+	service := NewServiceWithGoogle(&repositoryStub{}, &hasherStub{}, tokenManagerStub{}, &googleVerifierStub{}, true)
+	if _, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for empty token, got %v", err)
+	}
+
+	service = NewServiceWithGoogle(&repositoryStub{}, &hasherStub{}, tokenManagerStub{}, &googleVerifierStub{}, false)
+	if _, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{IDToken: "token"}); !errors.Is(err, ErrGoogleAuthUnavailable) {
+		t.Fatalf("expected ErrGoogleAuthUnavailable, got %v", err)
+	}
+
+	service = NewServiceWithGoogle(&repositoryStub{}, &hasherStub{}, tokenManagerStub{}, &googleVerifierStub{err: ErrInvalidGoogleToken}, true)
+	if _, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{IDToken: "raw-secret-token"}); !errors.Is(err, ErrInvalidGoogleToken) {
+		t.Fatalf("expected ErrInvalidGoogleToken, got %v", err)
+	} else if strings.Contains(err.Error(), "raw-secret-token") {
+		t.Fatal("error exposed raw token")
+	}
+
+	service = NewServiceWithGoogle(&repositoryStub{}, &hasherStub{}, tokenManagerStub{}, &googleVerifierStub{err: ErrGoogleVerificationUnavailable}, true)
+	if _, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{IDToken: "token"}); !errors.Is(err, ErrGoogleVerificationUnavailable) {
+		t.Fatalf("expected ErrGoogleVerificationUnavailable, got %v", err)
+	}
+}
+
+func TestServiceLinkGoogleRejectsInvalidIdentityAndEmailMismatch(t *testing.T) {
+	tests := []struct {
+		name     string
+		identity GoogleIdentity
+		want     error
+	}{
+		{name: "empty subject", identity: GoogleIdentity{Email: "user@example.com", EmailVerified: true}, want: ErrInvalidGoogleToken},
+		{name: "unverified email", identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: false}, want: ErrInvalidGoogleToken},
+		{name: "invalid email", identity: GoogleIdentity{Subject: "google-sub", Email: "bad", EmailVerified: true}, want: ErrInvalidGoogleToken},
+		{name: "email mismatch", identity: GoogleIdentity{Subject: "google-sub", Email: "other@example.com", EmailVerified: true}, want: ErrGoogleEmailMismatch},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			service := NewServiceWithGoogle(
+				&repositoryStub{},
+				&hasherStub{},
+				tokenManagerStub{},
+				&googleVerifierStub{identity: tc.identity},
+				true,
+			)
+
+			_, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{IDToken: "token"})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("expected %v, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestServiceLinkGooglePropagatesRepositoryConflictsAndIdempotency(t *testing.T) {
+	tests := []struct {
+		name       string
+		repository *repositoryStub
+		want       error
+	}{
+		{name: "identity linked to another user", repository: &repositoryStub{errLinkGoogle: ErrGoogleIdentityLinkedToOtherUser}, want: ErrGoogleIdentityLinkedToOtherUser},
+		{name: "user linked to different google", repository: &repositoryStub{errLinkGoogle: ErrUserLinkedToDifferentGoogle}, want: ErrUserLinkedToDifferentGoogle},
+		{name: "insert failure rolls back in repository", repository: &repositoryStub{errLinkGoogle: errors.New("insert failed")}, want: errors.New("insert failed")},
+		{name: "idempotent same user", repository: &repositoryStub{linkStatus: AuthMethodStatus{GoogleLinked: true}}, want: nil},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			service := NewServiceWithGoogle(
+				tc.repository,
+				&hasherStub{},
+				tokenManagerStub{},
+				&googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: true}},
+				true,
+			)
+
+			status, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: true}, GoogleLinkRequest{IDToken: "token"})
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("LinkGoogle() returned an error: %v", err)
+				}
+				if !status.GoogleLinked {
+					t.Fatalf("expected google linked status, got %#v", status)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !errors.Is(err, tc.want) && err.Error() != tc.want.Error() {
+				t.Fatalf("expected %v, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestServiceLinkGoogleRejectsInactiveUser(t *testing.T) {
+	verifier := &googleVerifierStub{identity: GoogleIdentity{Subject: "google-sub", Email: "user@example.com", EmailVerified: true}}
+	service := NewServiceWithGoogle(
+		&repositoryStub{},
+		&hasherStub{},
+		tokenManagerStub{},
+		verifier,
+		true,
+	)
+
+	if _, err := service.LinkGoogle(context.Background(), User{ID: testUserID, Email: "user@example.com", IsActive: false}, GoogleLinkRequest{IDToken: "token"}); !errors.Is(err, ErrInactiveUser) {
+		t.Fatalf("expected ErrInactiveUser, got %v", err)
+	}
+	if verifier.token != "" {
+		t.Fatal("inactive user should be rejected before verifier is called")
 	}
 }

@@ -17,12 +17,15 @@ var (
 	ErrInactiveUser               = errors.New("inactive user")
 	ErrGoogleAuthUnavailable      = errors.New("google auth unavailable")
 	ErrGoogleEmailRequiresLinking = errors.New("google email requires explicit linking")
+	ErrGoogleEmailMismatch        = errors.New("google email mismatch")
 )
 
 type Service interface {
 	Register(ctx context.Context, request RegisterRequest) (AuthResponse, error)
 	Login(ctx context.Context, request LoginRequest) (AuthResponse, error)
 	GoogleLogin(ctx context.Context, request GoogleLoginRequest) (AuthResponse, error)
+	AuthMethods(ctx context.Context, user User) (AuthMethodStatus, error)
+	LinkGoogle(ctx context.Context, user User, request GoogleLinkRequest) (AuthMethodStatus, error)
 	CurrentUser(ctx context.Context, token string) (User, error)
 }
 
@@ -191,6 +194,57 @@ func (s *service) GoogleLogin(
 	}
 
 	return s.authResponse(user)
+}
+
+func (s *service) AuthMethods(ctx context.Context, user User) (AuthMethodStatus, error) {
+	if strings.TrimSpace(user.ID) == "" {
+		return AuthMethodStatus{}, ErrUnauthorized
+	}
+	if !user.IsActive {
+		return AuthMethodStatus{}, ErrInactiveUser
+	}
+
+	return s.repository.GetAuthMethodStatus(ctx, user.ID)
+}
+
+func (s *service) LinkGoogle(
+	ctx context.Context,
+	user User,
+	request GoogleLinkRequest,
+) (AuthMethodStatus, error) {
+	if strings.TrimSpace(user.ID) == "" {
+		return AuthMethodStatus{}, ErrUnauthorized
+	}
+	if !user.IsActive {
+		return AuthMethodStatus{}, ErrInactiveUser
+	}
+
+	idToken := strings.TrimSpace(request.IDToken)
+	if idToken == "" {
+		return AuthMethodStatus{}, ErrInvalidInput
+	}
+	if !s.googleEnabled || s.googleVerifier == nil {
+		return AuthMethodStatus{}, ErrGoogleAuthUnavailable
+	}
+
+	identity, err := s.googleVerifier.Verify(ctx, idToken)
+	if errors.Is(err, ErrInvalidGoogleToken) {
+		return AuthMethodStatus{}, ErrInvalidGoogleToken
+	}
+	if err != nil {
+		return AuthMethodStatus{}, err
+	}
+
+	identity.Subject = strings.TrimSpace(identity.Subject)
+	identity.Email = normalizeEmail(identity.Email)
+	if identity.Subject == "" || !identity.EmailVerified || !isEmail(identity.Email) {
+		return AuthMethodStatus{}, ErrInvalidGoogleToken
+	}
+	if identity.Email != normalizeEmail(user.Email) {
+		return AuthMethodStatus{}, ErrGoogleEmailMismatch
+	}
+
+	return s.repository.LinkGoogleAccount(ctx, user.ID, identity.Subject)
 }
 
 func (s *service) CurrentUser(ctx context.Context, token string) (User, error) {

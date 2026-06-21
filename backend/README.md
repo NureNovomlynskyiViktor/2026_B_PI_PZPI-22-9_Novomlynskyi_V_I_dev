@@ -15,11 +15,12 @@ The current implementation provides:
 - optional MQTT telemetry consumption through the same ingestion service;
 - email/password authentication foundation with JWT access tokens;
 - optional Google Sign-In foundation that exchanges verified Google ID tokens for Autonexis JWT access tokens;
+- authenticated Google account-linking endpoints for existing Autonexis users;
 - protected current-user vehicle, device, telemetry history, alert lifecycle, and threshold visibility endpoints;
 - administrator specialist-assignment endpoints for organizational vehicle access management;
 - administrator-managed positive competency profiles for technical specialists.
 
-Google account-linking UI, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
+Google unlinking, Google account-linking UI, refresh tokens/logout, user profile editing, role management, broad role-based access control, general CRUD operations, and other business functions are intentionally not implemented yet.
 
 ## Requirements
 
@@ -318,6 +319,8 @@ The current API reads data from the existing `vehicles`, `devices`, `telemetry_r
 | `POST` | `/api/v1/auth/register` | Register a user with the `vehicle_owner` role |
 | `POST` | `/api/v1/auth/login` | Login with email and password |
 | `POST` | `/api/v1/auth/google` | Exchange a verified Google ID token for an Autonexis JWT |
+| `GET` | `/api/v1/auth/methods` | Return password/Google authentication-method status for the current user |
+| `POST` | `/api/v1/auth/google/link` | Link a verified Google identity to the current authenticated user |
 | `GET` | `/api/v1/auth/me` | Return the current user from a Bearer token |
 | `GET` | `/api/v1/me/vehicles` | List vehicles owned by the current user |
 | `POST` | `/api/v1/me/vehicles` | Create a vehicle owned by the current user |
@@ -412,8 +415,42 @@ $env:GOOGLE_AUTH_ENABLED = "true"
 $env:GOOGLE_OAUTH_CLIENT_IDS = "web-client-id.apps.googleusercontent.com,android-client-id.apps.googleusercontent.com"
 ```
 
-The backend verifies Google ID-token signatures, expiry, issuer, and audience using the configured client IDs. The accepted issuers are `accounts.google.com` and `https://accounts.google.com`. The `sub` claim is stored as the Google `provider_account_id`; email is never used as the external identity key. New Google users are created as active `vehicle_owner` accounts with `password_hash = NULL`. Existing users with the same email are not linked automatically and receive `409 Conflict`; a future explicit account-linking flow should handle that case after the user signs in with the existing method. No Google client secret is required for ID-token verification, and raw ID tokens must not be logged.
+The backend verifies Google ID-token signatures, expiry, issuer, and audience using the configured client IDs. The accepted issuers are `accounts.google.com` and `https://accounts.google.com`. The `sub` claim is stored as the Google `provider_account_id`; email is never used as the external identity key. New Google users are created as active `vehicle_owner` accounts with `password_hash = NULL`. Existing users with the same email are not linked automatically and receive `409 Conflict`; they must first sign in with their existing Autonexis method and then use the authenticated Google linking endpoint. No Google client secret is required for ID-token verification, and raw ID tokens must not be logged.
 
+Authentication method status:
+
+```powershell
+Invoke-RestMethod `
+  -Method Get `
+  -Uri "http://localhost:8080/api/v1/auth/methods" `
+  -Headers @{ Authorization = "Bearer $token" }
+```
+
+Example response:
+
+```json
+{
+  "password_enabled": true,
+  "google_linked": false
+}
+```
+
+Authenticated Google account linking:
+
+```powershell
+$linkBody = @{
+  id_token = "google-id-token-from-google-client"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:8080/api/v1/auth/google/link" `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $linkBody
+```
+
+Google linking requires an existing authenticated Autonexis session and never creates a new user, changes the current role, changes account ownership, or merges users automatically. The verified Google email must match the current Autonexis account email case-insensitively. A Google identity already linked to another user returns `409 Conflict`, and a user already linked to a different Google identity also returns `409 Conflict`. Unlinking is intentionally not supported in this foundation step.
 Get current user:
 
 ```powershell

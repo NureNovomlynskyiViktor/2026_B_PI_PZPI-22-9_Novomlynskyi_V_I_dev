@@ -101,6 +101,76 @@ func (h *Handler) Google(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) Methods(w http.ResponseWriter, r *http.Request) {
+	user, ok := UserFromContext(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	}
+
+	status, err := h.service.AuthMethods(r.Context(), user)
+	switch {
+	case errors.Is(err, ErrUnauthorized):
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	case errors.Is(err, ErrInactiveUser):
+		response.Error(w, http.StatusForbidden, "user account is inactive")
+		return
+	case err != nil:
+		h.logger.Error("failed to get authentication methods", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, status)
+}
+
+func (h *Handler) LinkGoogle(w http.ResponseWriter, r *http.Request) {
+	user, ok := UserFromContext(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	}
+
+	var request GoogleLinkRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+
+	status, err := h.service.LinkGoogle(r.Context(), user, request)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		response.Error(w, http.StatusBadRequest, "invalid Google linking request")
+		return
+	case errors.Is(err, ErrInvalidGoogleToken):
+		response.Error(w, http.StatusUnauthorized, "invalid Google identity token")
+		return
+	case errors.Is(err, ErrUnauthorized):
+		response.Error(w, http.StatusUnauthorized, "missing or invalid token")
+		return
+	case errors.Is(err, ErrInactiveUser):
+		response.Error(w, http.StatusForbidden, "user account is inactive")
+		return
+	case errors.Is(err, ErrGoogleAuthUnavailable):
+		response.Error(w, http.StatusServiceUnavailable, "Google sign-in is not available")
+		return
+	case errors.Is(err, ErrGoogleEmailMismatch):
+		response.Error(w, http.StatusConflict, "Google account email must match the current Autonexis account email")
+		return
+	case errors.Is(err, ErrGoogleIdentityLinkedToOtherUser):
+		response.Error(w, http.StatusConflict, "this Google account is already linked to another Autonexis account")
+		return
+	case errors.Is(err, ErrUserLinkedToDifferentGoogle):
+		response.Error(w, http.StatusConflict, "this Autonexis account is already linked to a different Google account")
+		return
+	case err != nil:
+		h.logger.Error("failed to link Google account", "error", err)
+		response.Error(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	response.JSON(w, http.StatusOK, status)
+}
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	token, ok := bearerToken(r.Header.Get("Authorization"))
 	if !ok {
