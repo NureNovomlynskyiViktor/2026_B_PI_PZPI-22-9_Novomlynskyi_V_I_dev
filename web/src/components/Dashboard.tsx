@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
+import { messages, defaultLocale } from '../i18n';
 import type {
   Alert,
   CreateDeviceRequest,
@@ -30,9 +31,12 @@ import { VehicleList } from './VehicleList';
 type Props = {
   token: string;
   onLogout: () => void;
+  onOpenAccount: () => void;
 };
 
-export function Dashboard({ token, onLogout }: Props) {
+const accountMessages = messages[defaultLocale].account;
+
+export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
   const [user, setUser] = useState<User | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -280,6 +284,9 @@ export function Dashboard({ token, onLogout }: Props) {
         <div className="user-card">
           <span>{user?.email ?? 'Loading user...'}</span>
           <strong>{user?.role ?? '-'}</strong>
+          <button className="secondary-button" type="button" onClick={onOpenAccount}>
+            {accountMessages.button}
+          </button>
           <button className="secondary-button" type="button" onClick={onLogout}>
             Logout
           </button>

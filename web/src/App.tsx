@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api/client';
 import type { AuthResponse, User } from './api/types';
 import { AdminDashboard } from './components/AdminDashboard';
+import { AccountMethodsPanel } from './components/account/AccountMethodsPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { Dashboard } from './components/Dashboard';
 import { LandingPage } from './components/public';
@@ -22,6 +23,7 @@ export function App() {
   );
   const [user, setUser] = useState<User | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(false);
+  const [isAccountPanelOpen, setIsAccountPanelOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -86,6 +88,7 @@ export function App() {
 
   function handleLogout() {
     localStorage.removeItem(tokenStorageKey);
+    setIsAccountPanelOpen(false);
     setToken(null);
     setUser(null);
     navigatePublic('/login', { replace: true });
@@ -131,12 +134,59 @@ export function App() {
   }
 
   if (user.role === 'technical_specialist') {
-    return <SpecialistDashboard token={token} user={user} onLogout={handleLogout} />;
+    return (
+      <>
+        <SpecialistDashboard
+          token={token}
+          user={user}
+          onLogout={handleLogout}
+          onOpenAccount={() => setIsAccountPanelOpen(true)}
+        />
+        {isAccountPanelOpen && (
+          <AccountMethodsPanel
+            token={token}
+            user={user}
+            onClose={() => setIsAccountPanelOpen(false)}
+          />
+        )}
+      </>
+    );
   }
 
   if (user.role === 'administrator') {
-    return <AdminDashboard token={token} user={user} onLogout={handleLogout} />;
+    return (
+      <>
+        <AdminDashboard
+          token={token}
+          user={user}
+          onLogout={handleLogout}
+          onOpenAccount={() => setIsAccountPanelOpen(true)}
+        />
+        {isAccountPanelOpen && (
+          <AccountMethodsPanel
+            token={token}
+            user={user}
+            onClose={() => setIsAccountPanelOpen(false)}
+          />
+        )}
+      </>
+    );
   }
 
-  return <Dashboard token={token} onLogout={handleLogout} />;
+  return (
+    <>
+      <Dashboard
+        token={token}
+        onLogout={handleLogout}
+        onOpenAccount={() => setIsAccountPanelOpen(true)}
+      />
+      {isAccountPanelOpen && (
+        <AccountMethodsPanel
+          token={token}
+          user={user}
+          onClose={() => setIsAccountPanelOpen(false)}
+        />
+      )}
+    </>
+  );
 }

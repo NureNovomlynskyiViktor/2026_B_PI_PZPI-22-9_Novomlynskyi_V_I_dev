@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api/client';
+import { messages, defaultLocale } from '../i18n';
 import type {
   Alert,
   MaintenanceRecord,
@@ -28,9 +29,17 @@ type Props = {
   token: string;
   user: User;
   onLogout: () => void;
+  onOpenAccount: () => void;
 };
 
-export function SpecialistDashboard({ token, user, onLogout }: Props) {
+const accountMessages = messages[defaultLocale].account;
+
+export function SpecialistDashboard({
+  token,
+  user,
+  onLogout,
+  onOpenAccount,
+}: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -524,6 +533,9 @@ export function SpecialistDashboard({ token, user, onLogout }: Props) {
         <div className="user-card">
           <span>{user.email}</span>
           <strong>{user.role}</strong>
+          <button className="secondary-button" type="button" onClick={onOpenAccount}>
+            {accountMessages.button}
+          </button>
           <button className="secondary-button" type="button" onClick={onLogout}>
             Logout
           </button>

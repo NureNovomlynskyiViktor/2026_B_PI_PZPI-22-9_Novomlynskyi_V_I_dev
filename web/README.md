@@ -5,6 +5,7 @@ React + TypeScript + Vite dashboard for the basic functional version of Autonexi
 The dashboard supports:
 
 - user registration and login;
+- authenticated account sign-in-method status with optional Google account linking;
 - storing the JWT access token in `localStorage` for local demonstration;
 - loading the current authenticated user;
 - role-aware workspace rendering for `vehicle_owner`, `technical_specialist`, and `administrator`;
@@ -63,6 +64,21 @@ VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 
 Local `.env` files should not be committed.
 
+## Account Sign-In Methods
+
+Authenticated users can open `Account / Sign-in methods` from the owner,
+technical specialist, or administrator dashboard header. The panel shows whether
+password sign-in is enabled and whether a Google account is already connected.
+
+Google linking requires an existing authenticated Autonexis account and the same
+Google Web Client ID configuration used by public Google Sign-In. Users must
+connect a Google account that uses the same email address as the current
+Autonexis account. Linking adds another sign-in method only: it does not replace
+the current JWT, change the account role, change account data, or sign the user
+out of the current dashboard.
+
+Unlinking Google, creating a password for Google-only accounts, password reset,
+and password change are intentionally unsupported in this Web step.
 ## Install
 
 From the `web` directory:

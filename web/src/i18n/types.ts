@@ -27,7 +27,30 @@ export type LocaleMessages = {
     googleNotConfigured: string;
     googleRolePolicy: string;
   };
-  landing: {
+  account: {
+    button: string;
+    heading: string;
+    close: string;
+    emailLabel: string;
+    roleLabel: string;
+    passwordMethod: string;
+    googleMethod: string;
+    enabled: string;
+    notEnabled: string;
+    connected: string;
+    notConnected: string;
+    loading: string;
+    refreshError: string;
+    linkHeading: string;
+    linkExplanation: string;
+    linkNotConfigured: string;
+    linkSuccess: string;
+    googleRegionLabel: string;
+    googleLoading: string;
+    googleExchangeInProgress: string;
+    googleUnavailable: string;
+    googleInvalidCredential: string;
+  };  landing: {
     navigation: {
       ariaLabel: string;
       menu: string;

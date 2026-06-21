@@ -3,6 +3,7 @@ import type {
   AdminAuditListResponse,
   AdminUserFilters,
   Alert,
+  AuthenticationMethods,
   AuthResponse,
   CreateDeviceRequest,
   CreateMaintenanceRecordRequest,
@@ -11,6 +12,7 @@ import type {
   CreateVehicleActivationRequest,
   DeactivateUserRequest,
   Device,
+  GoogleLinkRequest,
   GoogleLoginRequest,
   LoginRequest,
   MaintenanceRecord,
@@ -159,6 +161,24 @@ export const api = {
 
   me(token: string): Promise<User> {
     return apiRequest<User>('/api/v1/auth/me', {}, token);
+  },
+
+  getAuthenticationMethods(token: string): Promise<AuthenticationMethods> {
+    return apiRequest<AuthenticationMethods>('/api/v1/auth/methods', {}, token);
+  },
+
+  linkGoogleAccount(
+    token: string,
+    request: GoogleLinkRequest,
+  ): Promise<AuthenticationMethods> {
+    return apiRequest<AuthenticationMethods>(
+      '/api/v1/auth/google/link',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
   },
 
   listVehicles(token: string): Promise<Vehicle[]> {

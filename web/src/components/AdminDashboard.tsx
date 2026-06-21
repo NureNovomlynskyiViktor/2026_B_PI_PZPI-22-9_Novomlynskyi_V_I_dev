@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api } from '../api/client';
+import { messages, defaultLocale } from '../i18n';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import type {
   SpecialistAssignment,
@@ -16,7 +17,10 @@ type Props = {
   token: string;
   user: User;
   onLogout: () => void;
+  onOpenAccount: () => void;
 };
+
+const accountMessages = messages[defaultLocale].account;
 
 const supportedCompetencies = [
   { code: 'engine_diagnostics', name: 'Engine diagnostics' },
@@ -86,7 +90,7 @@ const emptyAdminUserFilters: AdminUserFilterState = {
   status: '',
 };
 
-export function AdminDashboard({ token, user, onLogout }: Props) {
+export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
@@ -916,6 +920,9 @@ export function AdminDashboard({ token, user, onLogout }: Props) {
         <div className="user-card">
           <span>{user.email}</span>
           <strong>{user.role}</strong>
+          <button className="secondary-button" type="button" onClick={onOpenAccount}>
+            {accountMessages.button}
+          </button>
           <button className="secondary-button" type="button" onClick={onLogout}>
             Logout
           </button>

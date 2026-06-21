@@ -231,6 +231,15 @@ export type GoogleLoginRequest = {
   id_token: string;
 };
 
+export type AuthenticationMethods = {
+  password_enabled: boolean;
+  google_linked: boolean;
+};
+
+export type GoogleLinkRequest = {
+  id_token: string;
+};
+
 export type CreateVehicleRequest = {
   vin: string;
   brand: string;
