@@ -30,6 +30,8 @@ import ua.autonexis.mobile.ui.auth.AuthRoot
 import ua.autonexis.mobile.ui.auth.AuthViewModel
 import ua.autonexis.mobile.ui.auth.loginValidationError
 import ua.autonexis.mobile.ui.auth.registrationValidationError
+import ua.autonexis.mobile.ui.owner.OwnerRoot
+import ua.autonexis.mobile.ui.owner.OwnerViewModel
 import ua.autonexis.mobile.ui.theme.AutonexisTheme
 import java.util.concurrent.Executors
 
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var pendingActivationCode: String = ""
     private var isScannerLaunching: Boolean = false
     private val authViewModel = AuthViewModel()
+    private val ownerViewModel = OwnerViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -281,11 +284,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadOwnerDashboard(token: String, useComposeLoading: Boolean = false) {
-        if (useComposeLoading) {
-            showSessionRestorationScreen("Restoring session...")
-        } else {
-            showLoading("Loading owner dashboard...")
-        }
+        ownerViewModel.showInitialLoading(
+            if (useComposeLoading) "Restoring session..." else "Loading owner dashboard...",
+        )
+        showOwnerContent()
         runAsync(
             task = {
                 val user = apiClient.currentUser(token)
@@ -304,8 +306,7 @@ class MainActivity : ComponentActivity() {
                 showVehiclesScreen(user, vehicles)
             },
             onError = { error ->
-                sessionStore.clearToken()
-                showLoginScreen(error.userMessage())
+                ownerViewModel.failRefresh(error.userMessage())
             },
         )
     }
@@ -314,41 +315,14 @@ class MainActivity : ComponentActivity() {
         authViewModel.showUnsupportedRole(user)
         showAuthContent()
     }
+
     private fun showVehiclesScreen(user: User, ownerVehicles: List<Vehicle>) {
-        val content = verticalLayout()
-        content.addView(title("Owner Vehicles"))
-        content.addView(text(user.email))
-        content.addView(text("Role: ${user.role}"))
-        content.addView(button("Refresh").apply {
-            setOnClickListener { sessionStore.token?.let(::loadOwnerDashboard) }
-        })
-        content.addView(button("Connect vehicle").apply {
-            setOnClickListener { showConnectVehicleScreen() }
-        })
-        content.addView(button(notificationButtonLabel()).apply {
-            setOnClickListener { showNotifications() }
-        })
-        content.addView(button("Log out").apply {
-            setOnClickListener { logOutToLogin() }
-        })
-
-        if (ownerVehicles.isEmpty()) {
-            content.addView(info("No vehicles connected yet. Use Connect vehicle and enter the activation code from an administrator."))
-        } else {
-            ownerVehicles.forEach { vehicle ->
-                content.addView(card {
-                    addView(subtitle("${vehicle.brand} ${vehicle.model}"))
-                    addView(text("Year: ${vehicle.year ?: "n/a"}"))
-                    addView(text("Plate: ${vehicle.licensePlate ?: "n/a"}"))
-                    addView(text("ID: ${vehicle.id}", small = true))
-                    addView(button("Open status").apply {
-                        setOnClickListener { showVehicleDetails(vehicle.id) }
-                    })
-                })
-            }
-        }
-
-        setContentView(scroll(content))
+        ownerViewModel.showVehicles(
+            user = user,
+            vehicles = ownerVehicles,
+            notificationUnreadCount = notificationUnreadCount,
+        )
+        showOwnerContent()
     }
 
     private fun showConnectVehicleScreen(
@@ -356,71 +330,93 @@ class MainActivity : ComponentActivity() {
         activationCode: String = pendingActivationCode,
         isError: Boolean = false,
     ) {
-        val content = verticalLayout()
-        content.addView(title("Connect Vehicle"))
-        content.addView(subtitle("Enter your one-time activation code or scan a QR code"))
+        pendingActivationCode = activationCode
+        ownerViewModel.showConnectVehicle(message, activationCode, isError)
+        showOwnerContent()
+    }
 
-        val codeInput = input("Activation code", activationCode)
-        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
-        val connectButton = button("Connect")
-        val scanButton = button("Scan QR code")
-
-        if (!message.isNullOrBlank()) {
-            statusView.setTextColor(
-                if (isError) Color.rgb(180, 35, 24) else Color.rgb(34, 139, 92),
-            )
-        }
-
-        content.addView(label("Activation code"))
-        content.addView(codeInput)
-        content.addView(connectButton)
-        content.addView(scanButton)
-        content.addView(button("Back to vehicles").apply {
-            setOnClickListener {
-                currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+    private fun showOwnerContent() {
+        setContent {
+            AutonexisTheme {
+                OwnerRoot(
+                    state = ownerViewModel.uiState,
+                    onRefresh = ::refreshOwnerVehicles,
+                    onVehicleSelected = ::showVehicleDetails,
+                    onConnectVehicle = { showConnectVehicleScreen() },
+                    onNotifications = { showNotifications() },
+                    onLogout = ::logOutToLogin,
+                    onBackToVehicles = {
+                        currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+                    },
+                    onActivationCodeChange = { value ->
+                        ownerViewModel.updateActivationCode(value)
+                        pendingActivationCode = ownerViewModel.uiState.activationCode
+                    },
+                    onScanQr = {
+                        pendingActivationCode = ownerViewModel.uiState.activationCode
+                        startActivationQrScan()
+                    },
+                    onClaimVehicle = ::claimVehicleActivationFromOwnerScreen,
+                )
             }
-        })
-        content.addView(statusView)
-
-        scanButton.setOnClickListener {
-            pendingActivationCode = codeInput.text.toString()
-            startActivationQrScan()
         }
+    }
 
-        connectButton.setOnClickListener {
-            val activationCode = codeInput.text.toString().trim()
-            val normalizedCode = ActivationCodeParser.normalizeManualCode(activationCode)
-            if (normalizedCode == null) {
-                statusView.text = "Enter an activation code like AX7K-29QP."
-                statusView.setTextColor(Color.rgb(180, 35, 24))
-                return@setOnClickListener
-            }
-
-            pendingActivationCode = normalizedCode
-            val token = sessionStore.token ?: return@setOnClickListener showLoginScreen()
-            connectButton.isEnabled = false
-            scanButton.isEnabled = false
-            statusView.text = "Connecting vehicle..."
-            statusView.setTextColor(Color.rgb(80, 80, 80))
-
-            runAsync(
-                task = {
-                    apiClient.claimVehicleActivation(token, normalizedCode)
-                },
-                onSuccess = {
-                    pendingActivationCode = ""
-                    loadOwnerDashboard(token)
-                },
-                onError = { error ->
-                    connectButton.isEnabled = true
-                    scanButton.isEnabled = true
-                    statusView.text = error.userMessage()
-                    statusView.setTextColor(Color.rgb(180, 35, 24))
-                },
-            )
+    private fun refreshOwnerVehicles() {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!ownerViewModel.startRefresh()) {
+            return
         }
+        runAsync(
+            task = {
+                val user = apiClient.currentUser(token)
+                val ownerVehicles = apiClient.listOwnerVehicles(token)
+                Pair(user, ownerVehicles)
+            },
+            onSuccess = { result ->
+                val user = result.first
+                currentUser = user
+                if (user.role != "vehicle_owner") {
+                    showUnsupportedRoleScreen(user)
+                    return@runAsync
+                }
+                vehicles = result.second
+                ownerViewModel.finishRefresh(user, vehicles)
+            },
+            onError = { error ->
+                ownerViewModel.failRefresh(error.userMessage())
+            },
+        )
+    }
 
-        setContentView(scroll(content))
+    private fun claimVehicleActivationFromOwnerScreen() {
+        val normalizedCode = ActivationCodeParser.normalizeManualCode(ownerViewModel.uiState.activationCode)
+        if (normalizedCode == null) {
+            ownerViewModel.failConnect("Enter an activation code like AX7K-29QP.")
+            return
+        }
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!ownerViewModel.startConnect()) {
+            return
+        }
+        pendingActivationCode = normalizedCode
+        runAsync(
+            task = {
+                apiClient.claimVehicleActivation(token, normalizedCode)
+                val user = currentUser ?: apiClient.currentUser(token)
+                val ownerVehicles = apiClient.listOwnerVehicles(token)
+                Pair(user, ownerVehicles)
+            },
+            onSuccess = { result ->
+                pendingActivationCode = ""
+                currentUser = result.first
+                vehicles = result.second
+                ownerViewModel.finishConnect(result.first, result.second)
+            },
+            onError = { error ->
+                ownerViewModel.failConnect(error.userMessage())
+            },
+        )
     }
 
     private fun startActivationQrScan() {
@@ -464,6 +460,7 @@ class MainActivity : ComponentActivity() {
             },
             onSuccess = { items ->
                 notificationUnreadCount = items.count { !it.isRead }
+                ownerViewModel.updateNotificationUnreadCount(notificationUnreadCount)
                 showNotificationsScreen(items, successMessage)
             },
             onError = { error ->

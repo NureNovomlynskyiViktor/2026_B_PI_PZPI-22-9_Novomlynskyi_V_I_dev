@@ -4,16 +4,18 @@ This directory contains the initial native Android Kotlin foundation for the Aut
 
 The app is intentionally simple at this stage. It is meant to demonstrate the owner-facing flow of the basic functional version while the web dashboard remains focused on technical specialist and administrator workflows.
 
-## Compose Authentication Foundation
+## Compose Application Foundation
 
-The application shell and authentication flow now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+The application shell, authentication flow, owner vehicle list, and vehicle activation entry now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
 
 - session restoration/loading;
 - Login;
 - Register;
-- unsupported-role notice for authenticated staff accounts.
+- unsupported-role notice for authenticated staff accounts;
+- Owner Vehicles;
+- Connect Vehicle with manual activation-code entry and QR scanner bridge.
 
-After a vehicle owner authenticates successfully, the app bridges back to the existing View-based owner workflow. Vehicle lists, vehicle details, activation and QR scanning, notifications, service requests, telemetry, maintenance history, and alert lifecycle screens remain View-based until later migration steps.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list and Connect Vehicle flow. Vehicle Details, Notifications, Alerts, Telemetry, Thresholds, Service Requests, and Maintenance History remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -23,8 +25,8 @@ Compose uses the canonical Autonexis emblem as an Android vector asset and a lig
 - Compose Register screen.
 - Compose session-restoration loading screen.
 - Compose unsupported-role screen for staff accounts.
-- View-based owner vehicles screen.
-- View-based Connect vehicle screen with manual activation-code entry and QR scanning.
+- Compose Owner Vehicles screen with branded loading, refresh, empty, and error states.
+- Compose Connect Vehicle screen with manual activation-code entry and the existing QR scanner bridge.
 - View-based Notifications screen for in-app vehicle alerts and service-request updates.
 - View-based vehicle status/details screen.
 - View-based service request screens for creating and tracking owner diagnostic requests.
@@ -59,7 +61,7 @@ The app uses the existing backend endpoints:
 - `GET /api/v1/me/notifications`
 - `PATCH /api/v1/me/notifications/{notification_id}/read`
 
-The JWT access token is stored in local `SharedPreferences` for this foundation step. A later production-oriented step should replace this with encrypted token storage.
+The JWT access token is encrypted at rest as described in Session Storage Security below. The backend URL remains normal local configuration and is not treated as a secret.
 
 
 ## Session Storage Security
@@ -147,9 +149,34 @@ The QR code contains the same sensitive one-time activation credential as the di
 POST /api/v1/me/vehicle-activations/claim
 ```
 
+The Connect Vehicle screen is Compose-based, but QR scanning itself remains the existing Activity-managed bridge. Compose triggers scanning through a callback; MainActivity keeps responsibility for camera permission, `IntentIntegrator`, QR parsing through `ActivationCodeParser`, and returning the scanned code or safe error message to Compose state. Activation codes are never persisted to disk.
+
+## Compose/View Bridge
+
+The app is intentionally transitional:
+
+```text
+Compose:
+- Auth
+- Session restoration
+- Unsupported role
+- Owner Vehicles
+- Connect Vehicle
+
+Legacy View screens:
+- Vehicle Details
+- Notifications
+- Alerts
+- Telemetry
+- Thresholds
+- Service Requests
+- Maintenance History
+```
+
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card still transitions to the existing View-based Vehicle Details screen, and legacy Back buttons return through `showVehiclesScreen(...)`, which now hosts the Compose Owner Vehicles screen.
 ## Google Sign-In
 
-The app supports explicit Sign in with Google through Android Credential Manager and the backend endpoint:
+The Compose Login screen supports explicit Sign in with Google through Android Credential Manager and the backend endpoint:
 
 ```http
 POST /api/v1/auth/google
