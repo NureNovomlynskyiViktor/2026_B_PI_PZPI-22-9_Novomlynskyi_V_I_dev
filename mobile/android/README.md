@@ -4,14 +4,30 @@ This directory contains the initial native Android Kotlin foundation for the Aut
 
 The app is intentionally simple at this stage. It is meant to demonstrate the owner-facing flow of the basic functional version while the web dashboard remains focused on technical specialist and administrator workflows.
 
+## Compose Authentication Foundation
+
+The application shell and authentication flow now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+
+- session restoration/loading;
+- Login;
+- Register;
+- unsupported-role notice for authenticated staff accounts.
+
+After a vehicle owner authenticates successfully, the app bridges back to the existing View-based owner workflow. Vehicle lists, vehicle details, activation and QR scanning, notifications, service requests, telemetry, maintenance history, and alert lifecycle screens remain View-based until later migration steps.
+
+Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
+
 ## Implemented Screens
 
-- Login screen.
-- Owner vehicles screen.
-- Connect vehicle screen with manual activation-code entry and QR scanning.
-- Notifications screen for in-app vehicle alerts and service-request updates.
-- Vehicle status/details screen.
-- Service request screens for creating and tracking owner diagnostic requests.
+- Compose Login screen.
+- Compose Register screen.
+- Compose session-restoration loading screen.
+- Compose unsupported-role screen for staff accounts.
+- View-based owner vehicles screen.
+- View-based Connect vehicle screen with manual activation-code entry and QR scanning.
+- View-based Notifications screen for in-app vehicle alerts and service-request updates.
+- View-based vehicle status/details screen.
+- View-based service request screens for creating and tracking owner diagnostic requests.
 
 The vehicle details screen shows:
 
@@ -212,7 +228,7 @@ go run ./cmd/server
 1. Open Android Studio.
 2. Select `Open`.
 3. Choose `mobile/android`.
-4. Let Android Studio sync Gradle.
+4. Let Android Studio sync Gradle. Compose dependencies are part of the app module and should resolve during sync.
 5. Start an Android Emulator.
 6. Run the `app` configuration.
 
@@ -226,8 +242,8 @@ Then log in as `owner@example.com` with password `DemoPass123!`.
 
 ## Planned Next Steps
 
-- Improve secure token storage.
-- Add owner registration if the product flow requires it.
+- Continue migrating owner workflows from View-based screens to Compose when the product flow is ready.
+- Keep authentication and session flows covered by focused unit tests as the UI evolves.
 - Add push-notification foundation for critical alerts.
 - Add better offline/error states.
 - Add vehicle and device creation flows only if they are needed in the mobile client.
