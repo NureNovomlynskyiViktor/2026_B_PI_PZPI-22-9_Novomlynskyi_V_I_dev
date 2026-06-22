@@ -32,24 +32,14 @@ import ua.autonexis.mobile.ui.auth.loginValidationError
 import ua.autonexis.mobile.ui.auth.registrationValidationError
 import ua.autonexis.mobile.ui.owner.OwnerRoot
 import ua.autonexis.mobile.ui.owner.OwnerViewModel
+import ua.autonexis.mobile.ui.vehicle.VehicleDetailsData
+import ua.autonexis.mobile.ui.vehicle.VehicleDetailsRoot
+import ua.autonexis.mobile.ui.vehicle.VehicleDetailsViewModel
 import ua.autonexis.mobile.ui.theme.AutonexisTheme
 import java.util.concurrent.Executors
 
 private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
 
-private data class VehicleDetailData(
-    val status: VehicleStatus,
-    val thresholds: List<ThresholdRule>,
-    val alerts: List<Alert>,
-    val serviceRequests: List<ServiceRequest>,
-)
-
-private enum class AlertIncidentSection {
-    ACTIVE,
-    CLEARED,
-    RESOLVED,
-    OTHER,
-}
 
 class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -68,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var isScannerLaunching: Boolean = false
     private val authViewModel = AuthViewModel()
     private val ownerViewModel = OwnerViewModel()
+    private val vehicleDetailsViewModel = VehicleDetailsViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -613,17 +604,11 @@ class MainActivity : ComponentActivity() {
 
     private fun showVehicleDetails(vehicleId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Loading vehicle status...")
+        vehicleDetailsViewModel.showInitialLoading(vehicleId)
+        showVehicleDetailsContent()
 
         runAsync(
-            task = {
-                val status = apiClient.getVehicleStatus(token, vehicleId)
-                val thresholds = apiClient.listVehicleThresholds(token, vehicleId)
-                val alerts = apiClient.listVehicleAlerts(token, vehicleId, 50)
-                val serviceRequests = apiClient.listServiceRequests(token)
-                    .filter { request -> request.vehicleId == vehicleId }
-                VehicleDetailData(status, thresholds, alerts, serviceRequests)
-            },
+            task = { loadVehicleDetailsData(token, vehicleId) },
             onSuccess = { result ->
                 showVehicleStatusScreen(
                     result.status,
@@ -633,18 +618,78 @@ class MainActivity : ComponentActivity() {
                 )
             },
             onError = { error ->
-                showErrorScreen(error.userMessage()) {
-                    val user = currentUser
-                    if (user == null) {
-                        showLoginScreen()
-                    } else {
-                        showVehiclesScreen(user, vehicles)
-                    }
-                }
+                vehicleDetailsViewModel.failInitialLoad(vehicleId, error.userMessage())
             },
         )
     }
 
+    private fun refreshVehicleDetails() {
+        val vehicleId = vehicleDetailsViewModel.uiState.vehicleId
+        if (vehicleId.isBlank()) {
+            return
+        }
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (vehicleDetailsViewModel.uiState.data == null) {
+            showVehicleDetails(vehicleId)
+            return
+        }
+        if (!vehicleDetailsViewModel.startRefresh()) {
+            return
+        }
+
+        runAsync(
+            task = { loadVehicleDetailsData(token, vehicleId) },
+            onSuccess = { result ->
+                showVehicleStatusScreen(
+                    result.status,
+                    result.thresholds,
+                    result.alerts,
+                    result.serviceRequests,
+                )
+            },
+            onError = { error ->
+                vehicleDetailsViewModel.failRefresh(error.userMessage())
+            },
+        )
+    }
+
+    private fun loadVehicleDetailsData(token: String, vehicleId: String): VehicleDetailsData {
+        val status = apiClient.getVehicleStatus(token, vehicleId)
+        val thresholds = apiClient.listVehicleThresholds(token, vehicleId)
+        val alerts = apiClient.listVehicleAlerts(token, vehicleId, 50)
+        val serviceRequests = apiClient.listServiceRequests(token)
+            .filter { request -> request.vehicleId == vehicleId }
+        return VehicleDetailsData(status, thresholds, alerts, serviceRequests)
+    }
+
+    private fun showVehicleDetailsContent() {
+        setContent {
+            AutonexisTheme {
+                VehicleDetailsRoot(
+                    state = vehicleDetailsViewModel.uiState,
+                    notificationUnreadCount = notificationUnreadCount,
+                    onBackToVehicles = {
+                        currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+                    },
+                    onRefresh = ::refreshVehicleDetails,
+                    onNotifications = { showNotifications() },
+                    onRecentTelemetry = ::showTelemetryHistory,
+                    onMaintenanceHistory = ::showMaintenanceHistory,
+                    onServiceRequests = { vehicleId -> showServiceRequests(vehicleId) },
+                    onCreateManualServiceRequest = { vehicleId, draft -> showServiceRequestForm(vehicleId, draft) },
+                    onCreateServiceRequestForAlert = { vehicleId, draft -> showServiceRequestForm(vehicleId, draft) },
+                    onShowResolvedHistory = {
+                        vehicleDetailsViewModel.showResolvedHistory()
+                        showVehicleDetailsContent()
+                    },
+                    onBackToOverview = {
+                        vehicleDetailsViewModel.showOverview()
+                        showVehicleDetailsContent()
+                    },
+                )
+            }
+        }
+    }
     private fun showTelemetryHistory(vehicleId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
         showLoading("Loading recent telemetry...")
@@ -930,277 +975,10 @@ class MainActivity : ComponentActivity() {
         alerts: List<Alert>,
         serviceRequests: List<ServiceRequest>,
     ) {
-        val vehicle = status.vehicle
-        val alertGroups = AlertLifecyclePresentation.group(alerts)
-        val inspectionAlert =
-            AlertLifecyclePresentation.latestClearedCriticalWhenInspectionRecommended(
-                status.overallStatus,
-                alerts,
-            )
-        val content = verticalLayout()
-        content.addView(title("${vehicle.brand} ${vehicle.model}"))
-        content.addView(text("Vehicle ID: ${vehicle.id}", small = true))
-        content.addView(statusBlock(status.overallStatus))
-        inspectionAlert?.let { alert ->
-            content.addInspectionRecommendedBanner(alert)
-        }
-        content.addView(button("Back to vehicles").apply {
-            setOnClickListener { currentUser?.let { showVehiclesScreen(it, vehicles) } }
-        })
-        content.addView(button("Refresh status").apply {
-            setOnClickListener { showVehicleDetails(vehicle.id) }
-        })
-        content.addView(button(notificationButtonLabel()).apply {
-            setOnClickListener { showNotifications() }
-        })
-
-        content.addView(card {
-            addView(subtitle("Assigned Device"))
-            val device = status.device
-            if (device == null) {
-                addView(info("No assigned device found."))
-            } else {
-                addView(text(device.name ?: "Unnamed device"))
-                addView(text("UID: ${device.deviceUid}"))
-                addView(text("Status: ${device.status}"))
-                addView(text("Last seen: ${device.lastSeenAt ?: "n/a"}"))
-            }
-        })
-
-        content.addView(card {
-            addView(subtitle("Latest Telemetry"))
-            val telemetry = status.latestTelemetry
-            if (telemetry == null) {
-                addView(emptyState("No latest telemetry yet. Start the simulator or wait for the device to send its first record."))
-            } else {
-                addView(text("Measured at: ${telemetry.measuredAt}", small = true))
-                addTelemetryMetrics(telemetry)
-            }
-        })
-
-        content.addView(card {
-            addView(subtitle("Recent Telemetry"))
-            addView(info("View the latest telemetry records received for this vehicle."))
-            addView(button("Load recent telemetry").apply {
-                setOnClickListener { showTelemetryHistory(vehicle.id) }
-            })
-        })
-
-        content.addView(card {
-            addView(subtitle("Maintenance History"))
-            addView(info("View service and inspection records for this vehicle."))
-            addView(button("Load maintenance history").apply {
-                setOnClickListener { showMaintenanceHistory(vehicle.id) }
-            })
-        })
-
-        content.addView(card {
-            addView(subtitle("Service Requests"))
-            addView(info("Create diagnostic requests for this vehicle and track current work status."))
-            addView(button("View requests").apply {
-                setOnClickListener { showServiceRequests(vehicle.id) }
-            })
-            addView(button("Create manual request").apply {
-                setOnClickListener {
-                    showServiceRequestForm(
-                        vehicle.id,
-                        ServiceRequestDraft(
-                            title = "",
-                            description = "",
-                            priority = "normal",
-                        ),
-                    )
-                }
-            })
-        })
-
-        content.addAlertIncidentSection(
-            vehicle.id,
-            "Active conditions",
-            "Condition is currently detected.",
-            alertGroups.active,
-            "No active conditions. The vehicle is currently within configured monitoring limits.",
-            AlertIncidentSection.ACTIVE,
-            serviceRequests,
-        )
-        content.addAlertIncidentSection(
-            vehicle.id,
-            "Cleared - awaiting inspection",
-            "Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required.",
-            alertGroups.cleared,
-            "No cleared incidents are awaiting inspection.",
-            AlertIncidentSection.CLEARED,
-            serviceRequests,
-        )
-        content.addAlertIncidentSection(
-            vehicle.id,
-            "Resolved incidents",
-            "Specialist-confirmed incident history.",
-            alertGroups.resolved,
-            "No resolved incidents are recorded for this vehicle.",
-            AlertIncidentSection.RESOLVED,
-            serviceRequests,
-        )
-        if (alertGroups.historicalOther.isNotEmpty()) {
-            content.addAlertIncidentSection(
-                vehicle.id,
-                "Other incidents",
-                "Historical incidents with a newer lifecycle status.",
-                alertGroups.historicalOther,
-                "No other incidents are recorded for this vehicle.",
-                AlertIncidentSection.OTHER,
-                serviceRequests,
-            )
-        }
-
-        content.addView(card {
-            addView(subtitle("Read-only Thresholds"))
-            if (thresholds.isEmpty()) {
-                addView(emptyState("No thresholds configured for this vehicle yet."))
-            } else {
-                thresholds.forEach { threshold ->
-                    addView(text("${threshold.metric} / ${threshold.severity}: ${threshold.value} ${threshold.unit}"))
-                    if (threshold.description.isNotBlank()) {
-                        addView(text(threshold.description, small = true))
-                    }
-                }
-            }
-            addView(info("Threshold values are technical monitoring limits and are not editable in the owner mobile app."))
-        })
-
-        setContentView(scroll(content))
+        val data = VehicleDetailsData(status, thresholds, alerts, serviceRequests)
+        vehicleDetailsViewModel.showDetails(status.vehicle.id, data)
+        showVehicleDetailsContent()
     }
-
-    private fun LinearLayout.addInspectionRecommendedBanner(alert: Alert) {
-        addView(card {
-            setBackgroundColor(Color.rgb(255, 247, 237))
-            addView(subtitle("Current telemetry is normal, but inspection is still recommended.").apply {
-                setTextColor(Color.rgb(154, 52, 18))
-            })
-            addView(text("Incident: ${AlertLifecyclePresentation.readableParameter(alert.type)}"))
-            addView(text("Occurrences: ${alert.occurrenceCount}", small = true))
-            addView(text("Last triggered: ${AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)}", small = true))
-            addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)}", small = true))
-        })
-    }
-
-    private fun LinearLayout.addAlertIncidentSection(
-        vehicleId: String,
-        title: String,
-        description: String,
-        alerts: List<Alert>,
-        emptyMessage: String,
-        section: AlertIncidentSection,
-        serviceRequests: List<ServiceRequest>,
-    ) {
-        addView(card {
-            addView(subtitle(title))
-            addView(info(description))
-
-            if (alerts.isEmpty()) {
-                addView(emptyState(emptyMessage))
-            } else {
-                alerts.forEach { alert ->
-                    addIncidentBlock(vehicleId, alert, section, serviceRequests)
-                }
-            }
-        })
-    }
-
-    private fun LinearLayout.addIncidentBlock(
-        vehicleId: String,
-        alert: Alert,
-        section: AlertIncidentSection,
-        serviceRequests: List<ServiceRequest>,
-    ) {
-        val block = verticalLayout().apply {
-            setBackgroundColor(Color.rgb(248, 251, 255))
-            val margin = 6.dp()
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                setMargins(0, margin, 0, margin)
-            }
-            setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
-
-            addView(subtitle(AlertLifecyclePresentation.readableParameter(alert.type)))
-            addView(text("Status: ${alert.status.replace('_', ' ').uppercase()}"))
-            addView(text("Maximum severity: ${alert.severity.uppercase()}"))
-            if (section == AlertIncidentSection.ACTIVE) {
-                addView(text("Current severity: ${(alert.currentSeverity ?: "n/a").uppercase()}"))
-            }
-            addView(text("Occurrence count: ${alert.occurrenceCount}"))
-            addView(text(alert.message))
-            alert.recommendation?.let { addView(info("Recommendation: $it")) }
-            addView(text("Created: ${AlertLifecyclePresentation.displayTimestamp(alert.createdAt)}", small = true))
-            addView(text("Last triggered: ${AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)}", small = true))
-
-            if (section == AlertIncidentSection.CLEARED || section == AlertIncidentSection.RESOLVED) {
-                addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)}", small = true))
-            }
-            if (section == AlertIncidentSection.RESOLVED) {
-                addView(text("Resolved: ${AlertLifecyclePresentation.displayTimestamp(alert.resolvedAt)}", small = true))
-            }
-            if (section == AlertIncidentSection.OTHER) {
-                alert.clearedAt?.let {
-                    addView(text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(it)}", small = true))
-                }
-                alert.resolvedAt?.let {
-                    addView(text("Resolved: ${AlertLifecyclePresentation.displayTimestamp(it)}", small = true))
-                }
-            }
-
-            if (alert.recoveryStreak > 0) {
-                addView(info("Stabilization progress: ${alert.recoveryStreak} recovery sample${if (alert.recoveryStreak == 1) "" else "s"} in a row."))
-            }
-
-            if (section == AlertIncidentSection.CLEARED) {
-                addView(info("Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required."))
-            }
-
-            if (section == AlertIncidentSection.ACTIVE || section == AlertIncidentSection.CLEARED) {
-                if (alert.isServiceRequestEligible()) {
-                    val openLinkedRequest =
-                        AlertLifecyclePresentation.openLinkedServiceRequest(
-                            alert,
-                            serviceRequests,
-                        )
-                    if (openLinkedRequest == null) {
-                        addView(button("Create service request").apply {
-                            setOnClickListener {
-                                showServiceRequestForm(
-                                    vehicleId,
-                                    ServiceRequestDefaults.fromAlert(alert),
-                                )
-                            }
-                        })
-                    } else {
-                        addView(info("Open linked service request: ${openLinkedRequest.status.replace('_', ' ').uppercase()}"))
-                    }
-                }
-            }
-
-            if (section == AlertIncidentSection.RESOLVED) {
-                addView(info(AlertLifecyclePresentation.resolvedHistoryLabel(alert)))
-                alert.resolutionNote?.let { note ->
-                    addView(info("Resolution note: $note"))
-                }
-                AlertLifecyclePresentation
-                    .linkedResolutionServiceRequest(alert, serviceRequests)
-                    ?.let { request ->
-                        addView(info("Linked request: ${request.title}"))
-                        addView(info("Request status: ${request.status.replace('_', ' ').uppercase()}"))
-                        request.resultSummary?.let { result ->
-                            addView(info("Result: $result"))
-                        }
-                    }
-            }
-        }
-
-        addView(block)
-    }
-
     private fun showLoading(message: String) {
         val content = verticalLayout()
         content.gravity = android.view.Gravity.CENTER
@@ -1302,9 +1080,6 @@ class MainActivity : ComponentActivity() {
         return Regex("^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$").matches(normalized)
     }
 
-    private fun Alert.isServiceRequestEligible(): Boolean {
-        return AlertLifecyclePresentation.isWarningOrCritical(this)
-    }
 
     private fun LinearLayout.addServiceRequestTimestamps(request: ServiceRequest) {
         addView(text("Created: ${request.createdAt}", small = true))

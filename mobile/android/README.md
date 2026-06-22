@@ -6,16 +6,20 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 
 ## Compose Application Foundation
 
-The application shell, authentication flow, owner vehicle list, and vehicle activation entry now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, and alert lifecycle presentation now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
 
 - session restoration/loading;
 - Login;
 - Register;
 - unsupported-role notice for authenticated staff accounts;
 - Owner Vehicles;
-- Connect Vehicle with manual activation-code entry and QR scanner bridge.
+- Connect Vehicle with manual activation-code entry and QR scanner bridge;
+- Vehicle Details overview;
+- alert lifecycle presentation;
+- latest telemetry summary;
+- Resolved incident history screen.
 
-After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list and Connect Vehicle flow. Vehicle Details, Notifications, Alerts, Telemetry, Thresholds, Service Requests, and Maintenance History remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list and Connect Vehicle flow. Recent Telemetry history, Maintenance History, Service Requests, Service Request forms/details, and Notifications remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -31,7 +35,7 @@ Compose uses the canonical Autonexis emblem as an Android vector asset and a lig
 - View-based vehicle status/details screen.
 - View-based service request screens for creating and tracking owner diagnostic requests.
 
-The vehicle details screen shows:
+The Compose vehicle details overview shows:
 
 - current user-owned vehicle data;
 - assigned device information if available;
@@ -98,7 +102,7 @@ Vehicle details load the current status and a separate all-alert list from:
 GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50
 ```
 
-The app groups incidents into:
+The Compose vehicle details overview groups incidents into:
 
 - `Active conditions`: ongoing warning or critical conditions. The owner can create a service request, but cannot manually resolve the incident while it is active.
 - `Cleared - awaiting inspection`: telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required. The owner can still create a service request unless an open linked request already exists.
@@ -106,7 +110,7 @@ The app groups incidents into:
 
 The backend `severity` field is the maximum severity reached during an incident. `current_severity` is shown only for active incidents. The app also displays occurrence count, recovery progress, last-triggered time, cleared time, and resolved time when available.
 
-Resolved incidents may include `resolved_by_user_id`, `resolution_note`, and `resolution_service_request_id`. When the linked service request is present in the owner's request list, the app displays its title, status, and result summary.
+Resolved incidents may include `resolved_by_user_id`, `resolution_note`, and `resolution_service_request_id`. The Vehicle Details overview shows a compact resolved-incident preview, while `View all resolved incidents` opens a dedicated Compose history screen using the already loaded data. When the linked service request is present in the owner's request list, the full history screen displays its title, status, and result summary.
 
 If current telemetry is `NORMAL`, no active condition exists, and a cleared critical incident remains, the app shows:
 
@@ -162,18 +166,21 @@ Compose:
 - Unsupported role
 - Owner Vehicles
 - Connect Vehicle
+- Vehicle Details overview
+- Alert lifecycle presentation
+- Latest telemetry summary
+- Resolved incident history
 
 Legacy View screens:
-- Vehicle Details
-- Notifications
-- Alerts
-- Telemetry
-- Thresholds
-- Service Requests
+- Recent Telemetry history
 - Maintenance History
+- Service Requests
+- Service Request form/detail
+- Notifications
 ```
 
-The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card still transitions to the existing View-based Vehicle Details screen, and legacy Back buttons return through `showVehiclesScreen(...)`, which now hosts the Compose Owner Vehicles screen.
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card now transitions to the Compose Vehicle Details overview. From there, Recent Telemetry, Maintenance History, Service Requests, Service Request creation, and Notifications still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
+
 ## Google Sign-In
 
 The Compose Login screen supports explicit Sign in with Google through Android Credential Manager and the backend endpoint:
