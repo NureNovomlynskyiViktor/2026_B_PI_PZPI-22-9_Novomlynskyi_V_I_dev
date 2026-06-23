@@ -16,16 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -104,7 +108,7 @@ private fun OwnerVehiclesScreen(
         },
         bottomBar = {
             OwnerNavigationBar(
-                selected = OwnerDestination.VEHICLES,
+                selected = OwnerNavigationTab.VEHICLES,
                 notificationUnreadCount = state.notificationUnreadCount,
                 onVehicles = {},
                 onNotifications = onNotifications,
@@ -114,9 +118,12 @@ private fun OwnerVehiclesScreen(
             if (state.vehicles.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = onConnectVehicle,
+                    containerColor = AutonexisColors.ElectricBlue,
+                    contentColor = AutonexisColors.White,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.semantics { contentDescription = "Connect vehicle with activation code" },
                 ) {
-                    Text("Connect vehicle")
+                    ConnectVehicleButtonContent()
                 }
             }
         },
@@ -224,7 +231,7 @@ private fun ConnectVehicleScreen(
                     }
                 }
                 OwnerNavigationBar(
-                    selected = OwnerDestination.CONNECT_VEHICLE,
+                    selected = OwnerNavigationTab.VEHICLES,
                     notificationUnreadCount = state.notificationUnreadCount,
                     onVehicles = onBackToVehicles,
                     onNotifications = onNotifications,
@@ -343,23 +350,46 @@ private fun OwnerTopBar(
 }
 
 @Composable
-private fun OwnerNavigationBar(
-    selected: OwnerDestination,
+internal fun OwnerNavigationBar(
+    selected: OwnerNavigationTab,
     notificationUnreadCount: Int,
     onVehicles: () -> Unit,
     onNotifications: () -> Unit,
 ) {
-    NavigationBar {
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = AutonexisColors.ElectricBlue,
+        selectedTextColor = AutonexisColors.DeepNavy,
+        indicatorColor = AutonexisColors.ElectricBlue.copy(alpha = 0.12f),
+        unselectedIconColor = AutonexisColors.TextSecondary,
+        unselectedTextColor = AutonexisColors.TextSecondary,
+    )
+
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = AutonexisColors.DeepNavy,
+        tonalElevation = 8.dp,
+    ) {
         NavigationBarItem(
-            selected = selected == OwnerDestination.VEHICLES,
+            selected = selected == OwnerNavigationTab.VEHICLES,
             onClick = onVehicles,
-            icon = { Text("V") },
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_owner_vehicle),
+                    contentDescription = null,
+                )
+            },
             label = { Text("Vehicles") },
+            colors = itemColors,
         )
         NavigationBarItem(
-            selected = false,
+            selected = selected == OwnerNavigationTab.NOTIFICATIONS,
             onClick = onNotifications,
-            icon = { Text("N") },
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_owner_notifications),
+                    contentDescription = null,
+                )
+            },
             label = {
                 Text(
                     if (notificationUnreadCount > 0) "Notifications ($notificationUnreadCount)" else "Notifications",
@@ -367,6 +397,7 @@ private fun OwnerNavigationBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
+            colors = itemColors,
         )
     }
 }
@@ -446,16 +477,36 @@ private fun EmptyVehiclesState(onConnectVehicle: () -> Unit) {
             )
             Button(
                 onClick = onConnectVehicle,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AutonexisColors.ElectricBlue,
+                    contentColor = AutonexisColors.White,
+                ),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text("Connect vehicle")
+                ConnectVehicleButtonContent()
             }
         }
     }
 }
 
+
+@Composable
+private fun ConnectVehicleButtonContent() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_owner_vehicle),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+        Text("Connect vehicle")
+    }
+}
 @Composable
 private fun BrandedLoadingState(message: String) {
     Column(

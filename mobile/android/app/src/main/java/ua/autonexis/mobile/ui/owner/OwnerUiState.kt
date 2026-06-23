@@ -11,6 +11,11 @@ internal enum class OwnerDestination {
     CONNECT_VEHICLE,
 }
 
+internal enum class OwnerNavigationTab {
+    VEHICLES,
+    NOTIFICATIONS,
+}
+
 internal data class OwnerUiState(
     val user: User? = null,
     val vehicles: List<Vehicle> = emptyList(),

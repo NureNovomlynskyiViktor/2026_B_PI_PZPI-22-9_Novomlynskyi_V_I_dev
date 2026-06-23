@@ -6,7 +6,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 
 ## Compose Application Foundation
 
-The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, alert lifecycle presentation, and owner service-request flow now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, alert lifecycle presentation, owner service-request flow, and notification center now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
 
 - session restoration/loading;
 - Login;
@@ -21,8 +21,9 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 - Service Requests list;
 - Service Request details;
 - Service Request creation form.
+- Notifications center.
 
-After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, and Service Requests flow. Recent Telemetry history, Maintenance History, and Notifications remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, and Notifications flow. Recent Telemetry history and Maintenance History remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations. The owner bottom navigation uses branded vehicle and notification icons with Autonexis blue selected-state styling.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -34,9 +35,9 @@ Compose uses the canonical Autonexis emblem as an Android vector asset and a lig
 - Compose unsupported-role screen for staff accounts.
 - Compose Owner Vehicles screen with branded loading, refresh, empty, and error states.
 - Compose Connect Vehicle screen with manual activation-code entry and the existing QR scanner bridge.
-- View-based Notifications screen for in-app vehicle alerts and service-request updates.
-- View-based vehicle status/details screen.
-- View-based service request screens for creating and tracking owner diagnostic requests.
+- Compose Notifications screen for in-app vehicle alerts and service-request updates.
+- Compose vehicle status/details overview.
+- Compose service request screens for creating and tracking owner diagnostic requests.
 
 The Compose vehicle details overview shows:
 
@@ -134,9 +135,9 @@ The Notifications screen reads provider-neutral in-app notification records from
 - `service_request_started`
 - `service_request_completed`
 
-Vehicle-alert notifications can include `alert_id` and show severity when it is available from the notification title or message. Service-request notifications can include `service_request_id`; the app shows `View service request`, loads the owner's service requests, and opens a focused detail view with title, description, priority, status, assigned specialist state, timestamps, and result summary.
+Vehicle-alert notifications can include `alert_id` and show severity when it is available from the notification title or message. Service-request notifications can include `service_request_id`; the app shows `View service request`, loads the owner's service requests, and opens the existing Compose service-request detail view with title, description, priority, status, assigned specialist state, timestamps, and result summary. Back from a request opened through Notifications returns to the Notifications screen.
 
-The app does not use Firebase Cloud Messaging, background polling, or Android system push notifications in this step. Notifications remain an authenticated in-app screen, and `Mark as read` uses the existing backend endpoint.
+The unread count is synced best-effort when the owner dashboard is entered, refreshed, or updated after connecting a vehicle. The Notifications screen includes a local `Hide read notifications` filter; when unread-only mode is active, marking a notification as read removes it from the visible list immediately while preserving the backend state update. The app does not use Firebase Cloud Messaging, background polling, or Android system push notifications in this step. Notifications remain an authenticated in-app screen, and `Mark as read` uses the existing backend endpoint.
 
 ## Vehicle Activation QR Codes
 
@@ -175,14 +176,15 @@ Compose:
 - Alert lifecycle presentation
 - Latest telemetry summary
 - Resolved incident history
+- Service Requests
+- Notifications
 
 Legacy View screens:
 - Recent Telemetry history
 - Maintenance History
-- Notifications
 ```
 
-The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card now transitions to the Compose Vehicle Details overview. From there, Service Requests and Service Request creation stay in Compose, while Recent Telemetry, Maintenance History, and Notifications still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. Both destinations now stay in Compose, use icon-based navigation items, and keep the selected state aligned with the Autonexis deep navy/electric blue palette. Opening a notification-linked service request uses the same Compose service-request detail UI as the normal owner request flow, with an explicit return path back to Notifications. Opening a vehicle card transitions to the Compose Vehicle Details overview. From there, Service Requests and Service Request creation stay in Compose, while Recent Telemetry and Maintenance History still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
 
 ## Google Sign-In
 

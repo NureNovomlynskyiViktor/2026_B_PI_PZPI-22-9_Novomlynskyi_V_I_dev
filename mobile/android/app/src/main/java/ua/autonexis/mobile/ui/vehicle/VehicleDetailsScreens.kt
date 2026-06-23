@@ -21,8 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -44,6 +42,8 @@ import ua.autonexis.mobile.ServiceRequestDraft
 import ua.autonexis.mobile.TelemetryRecord
 import ua.autonexis.mobile.ThresholdRule
 import ua.autonexis.mobile.VehicleStatus
+import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
+import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
 
@@ -84,26 +84,12 @@ internal fun VehicleDetailsRoot(
             )
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = onBackToVehicles,
-                    icon = { Text("V") },
-                    label = { Text("Vehicles") },
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onNotifications,
-                    icon = { Text("N") },
-                    label = {
-                        Text(
-                            if (notificationUnreadCount > 0) "Notifications ($notificationUnreadCount)" else "Notifications",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                )
-            }
+            OwnerNavigationBar(
+                selected = OwnerNavigationTab.VEHICLES,
+                notificationUnreadCount = notificationUnreadCount,
+                onVehicles = onBackToVehicles,
+                onNotifications = onNotifications,
+            )
         },
     ) { padding ->
         Box(

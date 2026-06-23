@@ -26,8 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.ServiceRequest
 import ua.autonexis.mobile.ServiceRequestDraft
+import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
+import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
 import java.util.Locale
@@ -59,6 +59,7 @@ internal fun ServiceRequestsRoot(
     onNotifications: () -> Unit,
     onOpenDetails: (String) -> Unit,
     onBackToList: () -> Unit,
+    onBackFromDetails: () -> Unit,
     onCreateManualRequest: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
@@ -84,33 +85,19 @@ internal fun ServiceRequestsRoot(
                 isBusy = state.isLoading || state.isRefreshing || state.isSubmitting || state.cancellingRequestId != null,
                 onBack = when (state.destination) {
                     ServiceRequestsDestination.LIST -> onBackToVehicleDetails
-                    ServiceRequestsDestination.DETAILS -> onBackToList
+                    ServiceRequestsDestination.DETAILS -> onBackFromDetails
                     ServiceRequestsDestination.CREATE -> onBackFromCreate
                 },
                 onRefresh = if (state.destination == ServiceRequestsDestination.CREATE) null else onRefresh,
             )
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onBackToVehicleDetails,
-                    icon = { Text("V") },
-                    label = { Text("Vehicle") },
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onNotifications,
-                    icon = { Text("N") },
-                    label = {
-                        Text(
-                            if (notificationUnreadCount > 0) "Notifications ($notificationUnreadCount)" else "Notifications",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                )
-            }
+            OwnerNavigationBar(
+                selected = OwnerNavigationTab.VEHICLES,
+                notificationUnreadCount = notificationUnreadCount,
+                onVehicles = onBackToVehicleDetails,
+                onNotifications = onNotifications,
+            )
         },
         floatingActionButton = {
             if (
@@ -147,7 +134,7 @@ internal fun ServiceRequestsRoot(
                 state.destination == ServiceRequestsDestination.DETAILS -> ServiceRequestDetailsContent(
                     request = selectedRequest,
                     state = state,
-                    onBackToList = onBackToList,
+                    onBackToList = onBackFromDetails,
                     onRequestCancel = onRequestCancel,
                 )
                 state.destination == ServiceRequestsDestination.CREATE -> ServiceRequestFormContent(

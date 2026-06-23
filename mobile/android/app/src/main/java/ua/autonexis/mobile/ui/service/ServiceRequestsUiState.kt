@@ -18,12 +18,18 @@ internal enum class ServiceRequestFormOrigin {
     DETAILS,
 }
 
+internal enum class ServiceRequestDetailsOrigin {
+    LIST,
+    NOTIFICATIONS,
+}
+
 internal data class ServiceRequestsUiState(
     val vehicleId: String = "",
     val vehicleLabel: String = "Selected vehicle",
     val destination: ServiceRequestsDestination = ServiceRequestsDestination.LIST,
     val requests: List<ServiceRequest> = emptyList(),
     val selectedRequestId: String? = null,
+    val detailsOrigin: ServiceRequestDetailsOrigin = ServiceRequestDetailsOrigin.LIST,
     val draft: ServiceRequestDraft = ServiceRequestDraft(title = "", description = "", priority = "normal"),
     val formOrigin: ServiceRequestFormOrigin = ServiceRequestFormOrigin.VEHICLE_DETAILS,
     val isLoading: Boolean = false,
@@ -112,10 +118,11 @@ internal class ServiceRequestsViewModel {
         )
     }
 
-    fun openDetails(requestId: String) {
+    fun openDetails(requestId: String, origin: ServiceRequestDetailsOrigin = ServiceRequestDetailsOrigin.LIST) {
         uiState = uiState.copy(
             destination = ServiceRequestsDestination.DETAILS,
             selectedRequestId = requestId,
+            detailsOrigin = origin,
             message = null,
             isError = false,
         )

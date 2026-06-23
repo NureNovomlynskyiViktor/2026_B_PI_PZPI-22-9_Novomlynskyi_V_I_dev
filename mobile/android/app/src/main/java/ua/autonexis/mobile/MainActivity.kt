@@ -30,8 +30,11 @@ import ua.autonexis.mobile.ui.auth.AuthRoot
 import ua.autonexis.mobile.ui.auth.AuthViewModel
 import ua.autonexis.mobile.ui.auth.loginValidationError
 import ua.autonexis.mobile.ui.auth.registrationValidationError
+import ua.autonexis.mobile.ui.notification.NotificationsRoot
+import ua.autonexis.mobile.ui.notification.NotificationsViewModel
 import ua.autonexis.mobile.ui.owner.OwnerRoot
 import ua.autonexis.mobile.ui.owner.OwnerViewModel
+import ua.autonexis.mobile.ui.service.ServiceRequestDetailsOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
 import ua.autonexis.mobile.ui.service.ServiceRequestsRoot
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val ownerViewModel = OwnerViewModel()
     private val vehicleDetailsViewModel = VehicleDetailsViewModel()
     private val serviceRequestsViewModel = ServiceRequestsViewModel()
+    private val notificationsViewModel = NotificationsViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -300,6 +304,7 @@ class MainActivity : ComponentActivity() {
 
                 vehicles = result.second
                 showVehiclesScreen(user, vehicles)
+                syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
                 ownerViewModel.failRefresh(error.userMessage())
@@ -307,6 +312,19 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+
+    private fun syncNotificationUnreadCountBestEffort(token: String) {
+        runAsync(
+            task = { apiClient.listNotifications(token).count { notification -> !notification.isRead } },
+            onSuccess = { count ->
+                notificationUnreadCount = count
+                ownerViewModel.updateNotificationUnreadCount(count)
+            },
+            onError = {
+                // Notification count is best-effort and must not block owner dashboard entry.
+            },
+        )
+    }
     private fun showUnsupportedRoleScreen(user: User) {
         authViewModel.showUnsupportedRole(user)
         showAuthContent()
@@ -378,6 +396,7 @@ class MainActivity : ComponentActivity() {
                 }
                 vehicles = result.second
                 ownerViewModel.finishRefresh(user, vehicles)
+                syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
                 ownerViewModel.failRefresh(error.userMessage())
@@ -408,6 +427,7 @@ class MainActivity : ComponentActivity() {
                 currentUser = result.first
                 vehicles = result.second
                 ownerViewModel.finishConnect(result.first, result.second)
+                syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
                 ownerViewModel.failConnect(error.userMessage())
@@ -448,21 +468,17 @@ class MainActivity : ComponentActivity() {
 
     private fun showNotifications(successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Loading notifications...")
+        notificationsViewModel.showInitialLoading()
+        showNotificationsContent()
 
         runAsync(
-            task = {
-                apiClient.listNotifications(token)
-            },
+            task = { apiClient.listNotifications(token) },
             onSuccess = { items ->
-                notificationUnreadCount = items.count { !it.isRead }
-                ownerViewModel.updateNotificationUnreadCount(notificationUnreadCount)
                 showNotificationsScreen(items, successMessage)
             },
             onError = { error ->
-                showErrorScreen("Could not load notifications: ${error.userMessage()}") {
-                    currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
-                }
+                notificationsViewModel.failInitialLoad(error.userMessage())
+                showNotificationsContent()
             },
         )
     }
@@ -471,75 +487,72 @@ class MainActivity : ComponentActivity() {
         items: List<OwnerNotification>,
         successMessage: String? = null,
     ) {
-        val content = verticalLayout()
-        content.addView(title("Notifications"))
-        content.addView(button("Back to vehicles").apply {
-            setOnClickListener {
-                currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
-            }
-        })
-        content.addView(button("Refresh notifications").apply {
-            setOnClickListener { showNotifications() }
-        })
+        notificationsViewModel.showNotifications(items, successMessage)
+        updateNotificationUnreadCountFromState()
+        showNotificationsContent()
+    }
 
-        if (!successMessage.isNullOrBlank()) {
-            content.addView(info(successMessage).apply {
-                setTextColor(Color.rgb(34, 139, 92))
-            })
-        }
-
-        if (items.isEmpty()) {
-            content.addView(emptyState("No notifications yet. Vehicle alerts and service-request updates will appear here."))
-        } else {
-            items.forEach { item ->
-                content.addView(card {
-                    addView(text(if (item.isRead) "Read" else "Unread").apply {
-                        setTextColor(if (item.isRead) Color.rgb(92, 104, 120) else Color.rgb(180, 35, 24))
-                    })
-                    addView(subtitle(item.title.ifBlank { "Notification" }))
-                    addView(text("Type: ${NotificationPresentation.typeLabel(item.notificationType)}", small = true))
-                    NotificationPresentation.severityLabel(item)?.let { severity ->
-                        addView(text("Severity: $severity", small = true))
-                    }
-                    addView(text(item.message))
-                    addView(text("Created: ${item.createdAt}", small = true))
-                    item.alertId?.let { alertId ->
-                        addView(text("Alert ID: $alertId", small = true))
-                    }
-                    if (NotificationPresentation.canViewServiceRequest(item)) {
-                        addView(button("View service request").apply {
-                            setOnClickListener {
-                                showNotificationServiceRequest(item.serviceRequestId.orEmpty())
-                            }
-                        })
-                    }
-                    if (!item.isRead) {
-                        addView(button("Mark as read").apply {
-                            setOnClickListener { markNotificationRead(item.id) }
-                        })
-                    }
-                })
+    private fun showNotificationsContent() {
+        setContent {
+            AutonexisTheme {
+                NotificationsRoot(
+                    state = notificationsViewModel.uiState,
+                    onBackToVehicles = {
+                        currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+                    },
+                    onRefresh = ::refreshNotifications,
+                    onRetry = { showNotifications() },
+                    onToggleUnreadOnly = {
+                        notificationsViewModel.toggleUnreadOnly()
+                        showNotificationsContent()
+                    },
+                    onMarkRead = ::markNotificationRead,
+                    onViewServiceRequest = ::showNotificationServiceRequest,
+                )
             }
         }
+    }
 
-        setContentView(scroll(content))
+    private fun refreshNotifications() {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!notificationsViewModel.startRefresh()) {
+            return
+        }
+        showNotificationsContent()
+
+        runAsync(
+            task = { apiClient.listNotifications(token) },
+            onSuccess = { items ->
+                notificationsViewModel.finishRefresh(items)
+                updateNotificationUnreadCountFromState()
+                showNotificationsContent()
+            },
+            onError = { error ->
+                notificationsViewModel.failRefresh(error.userMessage())
+                updateNotificationUnreadCountFromState()
+                showNotificationsContent()
+            },
+        )
     }
 
     private fun markNotificationRead(notificationId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Marking notification as read...")
+        if (!notificationsViewModel.startMarkRead(notificationId)) {
+            return
+        }
+        showNotificationsContent()
 
         runAsync(
-            task = {
-                apiClient.markNotificationRead(token, notificationId)
-            },
-            onSuccess = {
-                showNotifications("Notification marked as read.")
+            task = { apiClient.markNotificationRead(token, notificationId) },
+            onSuccess = { notification ->
+                notificationsViewModel.finishMarkRead(notification)
+                updateNotificationUnreadCountFromState()
+                showNotificationsContent()
             },
             onError = { error ->
-                showErrorScreen("Could not update notification: ${error.userMessage()}") {
-                    showNotifications()
-                }
+                notificationsViewModel.failMarkRead(notificationId, error.userMessage())
+                updateNotificationUnreadCountFromState()
+                showNotificationsContent()
             },
         )
     }
@@ -547,66 +560,49 @@ class MainActivity : ComponentActivity() {
     private fun showNotificationServiceRequest(requestId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
         if (requestId.isBlank()) {
-            showErrorScreen("This notification does not reference a service request.") {
-                showNotifications()
-            }
+            notificationsViewModel.failRefresh("The referenced service request is no longer available.")
+            showNotificationsContent()
             return
         }
+        if (!notificationsViewModel.startRefresh()) {
+            return
+        }
+        showNotificationsContent()
 
-        showLoading("Loading service request...")
         runAsync(
             task = {
-                apiClient.listServiceRequests(token)
-                    .firstOrNull { request -> request.id == requestId }
+                val requests = apiClient.listServiceRequests(token)
+                val request = requests.firstOrNull { item -> item.id == requestId }
+                Pair(request, requests)
             },
-            onSuccess = { request ->
+            onSuccess = { result ->
+                val request = result.first
                 if (request == null) {
-                    showErrorScreen("The referenced service request is no longer available.") {
-                        showNotifications()
-                    }
-                } else {
-                    showNotificationServiceRequestScreen(request)
+                    notificationsViewModel.failRefresh("The referenced service request is no longer available.")
+                    showNotificationsContent()
+                    return@runAsync
                 }
+
+                notificationsViewModel.finishRefresh(notificationsViewModel.uiState.items)
+                serviceRequestsViewModel.showList(
+                    vehicleId = request.vehicleId,
+                    vehicleLabel = vehicleLabelFor(request.vehicleId),
+                    requests = result.second.filter { item -> item.vehicleId == request.vehicleId },
+                )
+                serviceRequestsViewModel.openDetails(request.id, ServiceRequestDetailsOrigin.NOTIFICATIONS)
+                showServiceRequestsContent()
             },
             onError = { error ->
-                showErrorScreen("Could not load service request: ${error.userMessage()}") {
-                    showNotifications()
-                }
+                notificationsViewModel.failRefresh(error.userMessage())
+                showNotificationsContent()
             },
         )
     }
 
-    private fun showNotificationServiceRequestScreen(request: ServiceRequest) {
-        val content = verticalLayout()
-        content.addView(title("Service Request"))
-        content.addView(button("Back to notifications").apply {
-            setOnClickListener { showNotifications() }
-        })
-        content.addView(button("Open vehicle status").apply {
-            setOnClickListener { showVehicleDetails(request.vehicleId) }
-        })
-        content.addView(card {
-            addView(subtitle(request.title))
-            addView(text("Priority: ${request.priority.uppercase()}"))
-            addView(text("Status: ${request.status.replace('_', ' ').uppercase()}"))
-            addView(text(request.description))
-            if (request.sourceAlertId != null) {
-                addView(info("Created from vehicle alert"))
-            }
-            if (request.assignedSpecialistId != null) {
-                addView(info("Technical specialist assigned"))
-            } else {
-                addView(info("No specialist assigned yet"))
-            }
-            request.resultSummary?.let { result ->
-                addView(info("Result: $result"))
-            }
-            addServiceRequestTimestamps(request)
-        })
-
-        setContentView(scroll(content))
+    private fun updateNotificationUnreadCountFromState() {
+        notificationUnreadCount = notificationsViewModel.uiState.unreadCount
+        ownerViewModel.updateNotificationUnreadCount(notificationUnreadCount)
     }
-
     private fun showVehicleDetails(vehicleId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
         vehicleDetailsViewModel.showInitialLoading(vehicleId)
@@ -848,6 +844,7 @@ class MainActivity : ComponentActivity() {
                         serviceRequestsViewModel.backToList()
                         showServiceRequestsContent()
                     },
+                    onBackFromDetails = ::backFromServiceRequestDetails,
                     onCreateManualRequest = {
                         serviceRequestsViewModel.openCreate(
                             draft = ServiceRequestDraft(title = "", description = "", priority = "normal"),
@@ -942,6 +939,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun backFromServiceRequestDetails() {
+        if (serviceRequestsViewModel.uiState.detailsOrigin == ServiceRequestDetailsOrigin.NOTIFICATIONS) {
+            showNotificationsContent()
+            return
+        }
+        serviceRequestsViewModel.backToList()
+        showServiceRequestsContent()
+    }
     private fun backFromServiceRequestForm() {
         val vehicleId = serviceRequestsViewModel.uiState.vehicleId
         val origin = serviceRequestsViewModel.backFromCreate()
