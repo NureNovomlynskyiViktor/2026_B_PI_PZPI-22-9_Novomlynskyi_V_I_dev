@@ -278,11 +278,10 @@ private fun VehicleIdentityCard(status: VehicleStatus) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        val details = VehicleDetailsPresentation.vehicleMetadata(
+        VehicleDetailsPresentation.vehicleMetadata(
             vehicle.year,
             vehicle.licensePlate,
-        )
-        if (details.isNotBlank()) {
+        )?.let { details ->
             Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

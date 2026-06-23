@@ -4,6 +4,7 @@ import ua.autonexis.mobile.Alert
 import ua.autonexis.mobile.AlertLifecyclePresentation
 import ua.autonexis.mobile.ServiceRequest
 import ua.autonexis.mobile.TelemetryRecord
+import ua.autonexis.mobile.ui.VehiclePresentation
 import java.util.Locale
 
 internal data class ResolvedIncidentPreview(
@@ -39,12 +40,7 @@ internal object VehicleDetailsPresentation {
         "Fuel level" to formatOneDecimal(record.fuelLevel, "%"),
     )
 
-    fun vehicleMetadata(year: Int?, licensePlate: String?): String {
-        return listOfNotNull(
-            year?.toString(),
-            licensePlate?.takeIf { it.isNotBlank() },
-        ).joinToString(" \u2022 ")
-    }
+    fun vehicleMetadata(year: Int?, licensePlate: String?): String? = VehiclePresentation.metadata(year, licensePlate)
 
     fun resolvedIncidentsNewestFirst(alerts: List<Alert>): List<Alert> {
         return alerts.sortedWith(
@@ -80,8 +76,8 @@ internal object VehicleDetailsPresentation {
 
     fun ownerCanResolveAlert(@Suppress("UNUSED_PARAMETER") alert: Alert): Boolean = false
 
-    fun hasReplacementCharacter(value: String): Boolean {
-        return value.contains('\uFFFD')
+    fun hasReplacementCharacter(value: String?): Boolean {
+        return value?.contains('\uFFFD') == true
     }
 
     private fun resolvedSortTimestamp(alert: Alert): String {

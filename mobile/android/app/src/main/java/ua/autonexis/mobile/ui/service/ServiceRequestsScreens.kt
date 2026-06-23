@@ -1,0 +1,687 @@
+package ua.autonexis.mobile.ui.service
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ua.autonexis.mobile.ServiceRequest
+import ua.autonexis.mobile.ServiceRequestDraft
+import ua.autonexis.mobile.ui.theme.AutonexisColors
+import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import java.util.Locale
+
+@Composable
+internal fun ServiceRequestsRoot(
+    state: ServiceRequestsUiState,
+    notificationUnreadCount: Int,
+    onBackToVehicleDetails: () -> Unit,
+    onRefresh: () -> Unit,
+    onNotifications: () -> Unit,
+    onOpenDetails: (String) -> Unit,
+    onBackToList: () -> Unit,
+    onCreateManualRequest: () -> Unit,
+    onTitleChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onPriorityChange: (String) -> Unit,
+    onSubmitCreate: () -> Unit,
+    onBackFromCreate: () -> Unit,
+    onRequestCancel: (String) -> Unit,
+    onDismissCancel: () -> Unit,
+    onConfirmCancel: (String) -> Unit,
+) {
+    val selectedRequest = state.requests.firstOrNull { it.id == state.selectedRequestId }
+    val title = when (state.destination) {
+        ServiceRequestsDestination.LIST -> "Service requests"
+        ServiceRequestsDestination.DETAILS -> "Request details"
+        ServiceRequestsDestination.CREATE -> "Create request"
+    }
+
+    Scaffold(
+        topBar = {
+            ServiceRequestsTopBar(
+                title = title,
+                subtitle = state.vehicleLabel,
+                isBusy = state.isLoading || state.isRefreshing || state.isSubmitting || state.cancellingRequestId != null,
+                onBack = when (state.destination) {
+                    ServiceRequestsDestination.LIST -> onBackToVehicleDetails
+                    ServiceRequestsDestination.DETAILS -> onBackToList
+                    ServiceRequestsDestination.CREATE -> onBackFromCreate
+                },
+                onRefresh = if (state.destination == ServiceRequestsDestination.CREATE) null else onRefresh,
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onBackToVehicleDetails,
+                    icon = { Text("V") },
+                    label = { Text("Vehicle") },
+                )
+                NavigationBarItem(
+                    selected = false,
+                    onClick = onNotifications,
+                    icon = { Text("N") },
+                    label = {
+                        Text(
+                            if (notificationUnreadCount > 0) "Notifications ($notificationUnreadCount)" else "Notifications",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (
+                state.destination == ServiceRequestsDestination.LIST &&
+                state.requests.isNotEmpty() &&
+                !state.isLoading
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = onCreateManualRequest,
+                    modifier = Modifier.semantics { contentDescription = "Create manual service request" },
+                ) {
+                    Text("Create request")
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when {
+                state.isLoading && state.requests.isEmpty() -> LoadingState(state.message ?: "Loading service requests...")
+                state.isError && state.requests.isEmpty() && state.destination == ServiceRequestsDestination.LIST -> InitialErrorState(
+                    message = state.message ?: "Could not load service requests.",
+                    onRetry = onRefresh,
+                    onBack = onBackToVehicleDetails,
+                )
+                state.destination == ServiceRequestsDestination.LIST -> ServiceRequestsListContent(
+                    state = state,
+                    onOpenDetails = onOpenDetails,
+                    onCreateManualRequest = onCreateManualRequest,
+                )
+                state.destination == ServiceRequestsDestination.DETAILS -> ServiceRequestDetailsContent(
+                    request = selectedRequest,
+                    state = state,
+                    onBackToList = onBackToList,
+                    onRequestCancel = onRequestCancel,
+                )
+                state.destination == ServiceRequestsDestination.CREATE -> ServiceRequestFormContent(
+                    state = state,
+                    onTitleChange = onTitleChange,
+                    onDescriptionChange = onDescriptionChange,
+                    onPriorityChange = onPriorityChange,
+                    onSubmitCreate = onSubmitCreate,
+                )
+            }
+
+            val pendingRequest = state.pendingCancelRequestId?.let { pendingId ->
+                state.requests.firstOrNull { it.id == pendingId }
+            }
+            if (pendingRequest != null) {
+                CancelConfirmationDialog(
+                    request = pendingRequest,
+                    onDismiss = onDismissCancel,
+                    onConfirm = { onConfirmCancel(pendingRequest.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRequestsListContent(
+    state: ServiceRequestsUiState,
+    onOpenDetails: (String) -> Unit,
+    onCreateManualRequest: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AutonexisSpacing.lg,
+            top = AutonexisSpacing.lg,
+            end = AutonexisSpacing.lg,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+    ) {
+        item { SummaryCard(state.requests) }
+        if (!state.message.isNullOrBlank()) {
+            item { StateMessage(state.message, state.isError) }
+        }
+        if (state.isRefreshing) {
+            item { InlineProgress("Refreshing service requests...") }
+        }
+        if (state.requests.isEmpty()) {
+            item { EmptyRequestsState(onCreateManualRequest) }
+        } else {
+            items(state.requests, key = { it.id }) { request ->
+                ServiceRequestListCard(
+                    request = request,
+                    onClick = { onOpenDetails(request.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRequestDetailsContent(
+    request: ServiceRequest?,
+    state: ServiceRequestsUiState,
+    onBackToList: () -> Unit,
+    onRequestCancel: (String) -> Unit,
+) {
+    if (request == null) {
+        InitialErrorState(
+            message = "The selected service request is no longer available.",
+            onRetry = onBackToList,
+            onBack = onBackToList,
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AutonexisSpacing.lg,
+            top = AutonexisSpacing.lg,
+            end = AutonexisSpacing.lg,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+    ) {
+        if (!state.message.isNullOrBlank()) {
+            item { StateMessage(state.message, state.isError) }
+        }
+        item {
+            InfoCard {
+                Text(request.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                StatusAndPriorityRow(request)
+                Text(request.description)
+                if (ServiceRequestsPresentation.createdFromAlert(request)) {
+                    InfoText("Created from vehicle alert")
+                } else {
+                    InfoText("Manual owner request")
+                }
+                InfoText(ServiceRequestsPresentation.specialistAssignmentLabel(request))
+                request.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
+                    DetailBlock("Result summary", result)
+                }
+            }
+        }
+        item {
+            InfoCard {
+                SectionHeader("Timeline")
+                TimestampLine("Created", request.createdAt)
+                TimestampLine("Updated", request.updatedAt)
+                TimestampLine("Assigned", request.assignedAt)
+                TimestampLine("Started", request.startedAt)
+                TimestampLine("Completed", request.completedAt)
+                TimestampLine("Cancelled", request.cancelledAt)
+            }
+        }
+        item {
+            InfoCard {
+                SectionHeader("Actions")
+                if (ServiceRequestsPresentation.canCancel(request)) {
+                    Button(
+                        onClick = { onRequestCancel(request.id) },
+                        enabled = state.cancellingRequestId == null && !state.isSubmitting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                    ) {
+                        Text(if (state.cancellingRequestId == request.id) "Cancelling..." else "Cancel request")
+                    }
+                } else {
+                    EmptyText("No owner actions are available for this request state.")
+                }
+                OutlinedButton(
+                    onClick = onBackToList,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    Text("Back to requests")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRequestFormContent(
+    state: ServiceRequestsUiState,
+    onTitleChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onPriorityChange: (String) -> Unit,
+    onSubmitCreate: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(AutonexisSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+    ) {
+        InfoCard {
+            SectionHeader("Service request")
+            Text(
+                text = "Describe what should be checked by a technical specialist.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!state.draft.sourceAlertId.isNullOrBlank()) {
+                InfoText("Linked to a vehicle alert")
+                InfoText("Creating this request will not resolve the alert automatically.")
+            } else {
+                InfoText("Manual request. It is not linked to an alert.")
+            }
+        }
+        InfoCard {
+            OutlinedTextField(
+                value = state.draft.title,
+                onValueChange = onTitleChange,
+                enabled = !state.isSubmitting,
+                label = { Text("Title") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = state.draft.description,
+                onValueChange = onDescriptionChange,
+                enabled = !state.isSubmitting,
+                label = { Text("Description") },
+                minLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("Priority", style = MaterialTheme.typography.labelLarge)
+            PrioritySelector(
+                selectedPriority = state.draft.priority,
+                enabled = !state.isSubmitting,
+                onPriorityChange = onPriorityChange,
+            )
+            if (!state.message.isNullOrBlank()) {
+                StateMessage(state.message, state.isError)
+            }
+            Button(
+                onClick = onSubmitCreate,
+                enabled = !state.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                Text(if (state.isSubmitting) "Creating..." else "Create request")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRequestsTopBar(
+    title: String,
+    subtitle: String,
+    isBusy: Boolean,
+    onBack: () -> Unit,
+    onRefresh: (() -> Unit)?,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AutonexisSpacing.lg, vertical = AutonexisSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack, enabled = !isBusy) { Text("Back") }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            onRefresh?.let {
+                TextButton(onClick = it, enabled = !isBusy) { Text("Refresh") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(requests: List<ServiceRequest>) {
+    val openCount = requests.count(ServiceRequestsPresentation::isOpen)
+    val completedCount = requests.count { it.status.equals("completed", ignoreCase = true) }
+    val cancelledCount = requests.count { it.status.equals("cancelled", ignoreCase = true) }
+    InfoCard {
+        SectionHeader("Vehicle service requests")
+        Text(
+            text = "Track diagnostics and repair work for this vehicle.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
+            MetricTile("Open", openCount.toString(), Modifier.weight(1f))
+            MetricTile("Completed", completedCount.toString(), Modifier.weight(1f))
+            MetricTile("Cancelled", cancelledCount.toString(), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun EmptyRequestsState(onCreateManualRequest: () -> Unit) {
+    InfoCard {
+        SectionHeader("No service requests yet")
+        Text(
+            text = "Create a manual request when you want a technical specialist to inspect this vehicle.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = onCreateManualRequest,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+        ) {
+            Text("Create request")
+        }
+    }
+}
+
+@Composable
+private fun ServiceRequestListCard(request: ServiceRequest, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Open service request ${request.title}" }
+            .clickable(role = Role.Button, onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(AutonexisSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+        ) {
+            Text(request.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            StatusAndPriorityRow(request)
+            Text(request.description, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (ServiceRequestsPresentation.createdFromAlert(request)) {
+                InfoText("Created from vehicle alert")
+            }
+            InfoText(ServiceRequestsPresentation.specialistAssignmentLabel(request))
+            request.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
+                Text("Result: $result", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+            DetailLine("Created", displayTimestamp(request.createdAt))
+        }
+    }
+}
+
+@Composable
+private fun StatusAndPriorityRow(request: ServiceRequest) {
+    Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
+        Badge(
+            label = ServiceRequestsPresentation.statusLabel(request.status),
+            color = statusTone(request.status),
+        )
+        Badge(
+            label = ServiceRequestsPresentation.priorityLabel(request.priority),
+            color = priorityTone(request.priority),
+        )
+    }
+}
+
+@Composable
+private fun PrioritySelector(
+    selectedPriority: String,
+    enabled: Boolean,
+    onPriorityChange: (String) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
+        listOf("low", "normal", "high").forEach { priority ->
+            val selected = ServiceRequestsPresentation.normalizedPriority(selectedPriority) == priority
+            val label = ServiceRequestsPresentation.priorityLabel(priority)
+            if (selected) {
+                Button(
+                    onClick = { onPriorityChange(priority) },
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                ) { Text(label) }
+            } else {
+                OutlinedButton(
+                    onClick = { onPriorityChange(priority) },
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                ) { Text(label) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CancelConfirmationDialog(
+    request: ServiceRequest,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cancel this service request?") },
+        text = {
+            Text(
+                "The request \"${request.title}\" is still pending. Cancelling it cannot be undone from the mobile app.",
+            )
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text("Cancel request") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Keep request") }
+        },
+    )
+}
+
+@Composable
+private fun LoadingState(message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(AutonexisSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator()
+        Spacer(modifier = Modifier.height(AutonexisSpacing.md))
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InitialErrorState(message: String, onRetry: () -> Unit, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(AutonexisSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("Could not load service requests", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
+        Text(message, color = MaterialTheme.colorScheme.error)
+        Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
+        TextButton(onClick = onBack) { Text("Back to vehicle details") }
+    }
+}
+
+@Composable
+private fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(AutonexisSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(AutonexisSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(value, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun InfoText(message: String) {
+    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun EmptyText(message: String) {
+    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun DetailBlock(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Text(value)
+    }
+}
+
+@Composable
+private fun TimestampLine(label: String, value: String?) {
+    if (!value.isNullOrBlank()) {
+        DetailLine(label, displayTimestamp(value))
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Text("$label: $value", color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun StateMessage(message: String, isError: Boolean) {
+    Text(
+        text = message,
+        color = if (isError) MaterialTheme.colorScheme.error else AutonexisColors.EmeraldGreen,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun InlineProgress(message: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Badge(label: String, color: Color) {
+    Text(
+        text = label,
+        color = color,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+            .padding(horizontal = AutonexisSpacing.sm, vertical = AutonexisSpacing.xs),
+    )
+}
+
+private fun statusTone(status: String): Color {
+    return when (status.trim().lowercase(Locale.US)) {
+        "pending" -> AutonexisColors.Amber
+        "assigned" -> AutonexisColors.ElectricBlue
+        "in_progress" -> AutonexisColors.LightBlue
+        "completed" -> AutonexisColors.EmeraldGreen
+        "cancelled" -> AutonexisColors.TextSecondary
+        else -> AutonexisColors.TextSecondary
+    }
+}
+
+private fun priorityTone(priority: String): Color {
+    return when (priority.trim().lowercase(Locale.US)) {
+        "high" -> AutonexisColors.CriticalRed
+        "normal" -> AutonexisColors.ElectricBlue
+        "low" -> AutonexisColors.TextSecondary
+        else -> AutonexisColors.TextSecondary
+    }
+}
+
+private fun displayTimestamp(value: String): String {
+    return value
+        .replace("T", " ")
+        .removeSuffix("Z")
+        .substringBefore(".")
+}

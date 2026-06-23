@@ -6,7 +6,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 
 ## Compose Application Foundation
 
-The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, and alert lifecycle presentation now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, alert lifecycle presentation, and owner service-request flow now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
 
 - session restoration/loading;
 - Login;
@@ -17,9 +17,12 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 - Vehicle Details overview;
 - alert lifecycle presentation;
 - latest telemetry summary;
-- Resolved incident history screen.
+- Resolved incident history screen;
+- Service Requests list;
+- Service Request details;
+- Service Request creation form.
 
-After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list and Connect Vehicle flow. Recent Telemetry history, Maintenance History, Service Requests, Service Request forms/details, and Notifications remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, and Service Requests flow. Recent Telemetry history, Maintenance History, and Notifications remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -88,11 +91,13 @@ The secure-session SharedPreferences file is excluded from Android cloud backup 
 This protects the token at rest for normal device and backup scenarios. It does not claim protection against a fully compromised running application, a rooted device, memory inspection, or malware with control of the user session.
 ## Service Requests
 
-On the vehicle status screen, owners can open `Service Requests` to view diagnostic/service requests for the selected vehicle. They can create a manual request for vehicles in any state, including `NORMAL`, `UNKNOWN`, `WARNING`, and `CRITICAL`.
+On the vehicle status screen, owners can open the Compose `Service Requests` flow to view diagnostic/service requests for the selected vehicle. They can create a manual request for vehicles in any state, including `NORMAL`, `UNKNOWN`, `WARNING`, and `CRITICAL`.
 
 Each warning or critical alert incident in the active or cleared lifecycle sections also offers `Create service request`. The app opens an editable form prefilled from the alert type, message, and recommendation. Critical alerts default to `high` priority; warning alerts default to `normal` priority. The request is linked to the alert through `source_alert_id`, but creating the request does not resolve the alert.
 
-Only pending service requests can be cancelled from the owner app. Completed requests display the specialist result summary when available.
+Requests are sorted newest-first by creation time, with updated time used as a fallback. The list uses an inline full-width create button only when the vehicle has no requests; otherwise it uses a bottom-reachable create action. Details hide raw internal IDs, show whether a technical specialist has been assigned, and display lifecycle timestamps and result summaries when available.
+
+Only pending service requests can be cancelled from the owner app. Cancellation uses a confirmation dialog and updates the local request state with the backend response. Completed requests display the specialist result summary when available.
 
 ## Alert Lifecycle
 
@@ -174,12 +179,10 @@ Compose:
 Legacy View screens:
 - Recent Telemetry history
 - Maintenance History
-- Service Requests
-- Service Request form/detail
 - Notifications
 ```
 
-The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card now transitions to the Compose Vehicle Details overview. From there, Recent Telemetry, Maintenance History, Service Requests, Service Request creation, and Notifications still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. `Vehicles` stays in Compose; `Notifications` opens the existing View-based notification flow. Opening a vehicle card now transitions to the Compose Vehicle Details overview. From there, Service Requests and Service Request creation stay in Compose, while Recent Telemetry, Maintenance History, and Notifications still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
 
 ## Google Sign-In
 

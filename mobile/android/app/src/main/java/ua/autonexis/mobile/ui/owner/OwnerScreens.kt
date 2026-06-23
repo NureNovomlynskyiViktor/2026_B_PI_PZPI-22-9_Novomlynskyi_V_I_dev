@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.R
 import ua.autonexis.mobile.Vehicle
+import ua.autonexis.mobile.ui.VehiclePresentation
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
 
@@ -410,11 +411,7 @@ private fun VehicleCard(vehicle: Vehicle, onClick: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            val details = listOfNotNull(
-                vehicle.year?.toString(),
-                vehicle.licensePlate?.takeIf { it.isNotBlank() },
-            ).joinToString(" • ")
-            if (details.isNotBlank()) {
+            VehiclePresentation.metadata(vehicle.year, vehicle.licensePlate)?.let { details ->
                 Text(
                     text = details,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

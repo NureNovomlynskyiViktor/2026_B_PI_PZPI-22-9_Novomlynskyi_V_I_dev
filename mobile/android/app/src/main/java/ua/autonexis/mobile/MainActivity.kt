@@ -32,6 +32,10 @@ import ua.autonexis.mobile.ui.auth.loginValidationError
 import ua.autonexis.mobile.ui.auth.registrationValidationError
 import ua.autonexis.mobile.ui.owner.OwnerRoot
 import ua.autonexis.mobile.ui.owner.OwnerViewModel
+import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
+import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
+import ua.autonexis.mobile.ui.service.ServiceRequestsRoot
+import ua.autonexis.mobile.ui.service.ServiceRequestsViewModel
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsData
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsRoot
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsViewModel
@@ -59,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private val authViewModel = AuthViewModel()
     private val ownerViewModel = OwnerViewModel()
     private val vehicleDetailsViewModel = VehicleDetailsViewModel()
+    private val serviceRequestsViewModel = ServiceRequestsViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -780,20 +785,17 @@ class MainActivity : ComponentActivity() {
 
     private fun showServiceRequests(vehicleId: String, successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Loading service requests...")
+        val label = vehicleLabelFor(vehicleId)
+        serviceRequestsViewModel.showInitialLoading(vehicleId, label)
+        showServiceRequestsContent()
 
         runAsync(
-            task = {
-                apiClient.listServiceRequests(token)
-                    .filter { request -> request.vehicleId == vehicleId }
-            },
+            task = { loadServiceRequestsForVehicle(token, vehicleId) },
             onSuccess = { requests ->
                 showServiceRequestsScreen(vehicleId, requests, successMessage)
             },
             onError = { error ->
-                showErrorScreen("Could not load service requests: ${error.userMessage()}") {
-                    showVehicleDetails(vehicleId)
-                }
+                serviceRequestsViewModel.failInitialLoad(vehicleId, label, error.userMessage())
             },
         )
     }
@@ -803,62 +805,13 @@ class MainActivity : ComponentActivity() {
         requests: List<ServiceRequest>,
         successMessage: String? = null,
     ) {
-        val content = verticalLayout()
-        content.addView(title("Service Requests"))
-        content.addView(button("Back to status").apply {
-            setOnClickListener { showVehicleDetails(vehicleId) }
-        })
-        content.addView(button("Refresh requests").apply {
-            setOnClickListener { showServiceRequests(vehicleId) }
-        })
-        content.addView(button("Create manual request").apply {
-            setOnClickListener {
-                showServiceRequestForm(
-                    vehicleId,
-                    ServiceRequestDraft(
-                        title = "",
-                        description = "",
-                        priority = "normal",
-                    ),
-                )
-            }
-        })
-
-        if (!successMessage.isNullOrBlank()) {
-            content.addView(info(successMessage).apply {
-                setTextColor(Color.rgb(34, 139, 92))
-            })
-        }
-
-        if (requests.isEmpty()) {
-            content.addView(emptyState("No service requests for this vehicle yet."))
-        } else {
-            requests.forEach { request ->
-                content.addView(card {
-                    addView(subtitle(request.title))
-                    addView(text("Priority: ${request.priority.uppercase()}"))
-                    addView(text("Status: ${request.status.replace('_', ' ').uppercase()}"))
-                    addView(text(request.description))
-                    if (request.sourceAlertId != null) {
-                        addView(info("Created from vehicle alert"))
-                    }
-                    if (request.assignedSpecialistId != null) {
-                        addView(info("Technical specialist assigned"))
-                    }
-                    request.resultSummary?.let { result ->
-                        addView(info("Result: $result"))
-                    }
-                    addServiceRequestTimestamps(request)
-                    if (request.status == "pending") {
-                        addView(button("Cancel request").apply {
-                            setOnClickListener { cancelServiceRequest(vehicleId, request.id) }
-                        })
-                    }
-                })
-            }
-        }
-
-        setContentView(scroll(content))
+        serviceRequestsViewModel.showList(
+            vehicleId = vehicleId,
+            vehicleLabel = vehicleLabelFor(vehicleId),
+            requests = requests,
+            message = successMessage,
+        )
+        showServiceRequestsContent()
     }
 
     private fun showServiceRequestForm(
@@ -867,108 +820,168 @@ class MainActivity : ComponentActivity() {
         message: String? = null,
         isError: Boolean = false,
     ) {
-        val content = verticalLayout()
-        content.addView(title("Create Service Request"))
-        content.addView(subtitle("Describe what should be checked by a technical specialist."))
-
-        val titleInput = input("Title", draft.title)
-        val descriptionInput = multilineInput("Description", draft.description)
-        val priorityInput = prioritySpinner(draft.priority)
-        val statusView = text(message.orEmpty(), muted = message.isNullOrBlank())
-        val createButton = button("Create request")
-
-        if (!message.isNullOrBlank()) {
-            statusView.setTextColor(
-                if (isError) Color.rgb(180, 35, 24) else Color.rgb(34, 139, 92),
-            )
-        }
-
-        if (draft.sourceAlertId != null) {
-            content.addView(info("Linked to vehicle alert: ${draft.sourceAlertId}"))
-            content.addView(info("Creating this request will not resolve the alert automatically."))
-        } else {
-            content.addView(info("Manual request. It is not linked to an alert."))
-        }
-
-        content.addView(label("Title"))
-        content.addView(titleInput)
-        content.addView(label("Description"))
-        content.addView(descriptionInput)
-        content.addView(label("Priority"))
-        content.addView(priorityInput)
-        content.addView(createButton)
-        content.addView(button("Back to status").apply {
-            setOnClickListener { showVehicleDetails(vehicleId) }
-        })
-        content.addView(button("View requests").apply {
-            setOnClickListener { showServiceRequests(vehicleId) }
-        })
-        content.addView(statusView)
-
-        createButton.setOnClickListener {
-            val title = titleInput.text.toString().trim()
-            val description = descriptionInput.text.toString().trim()
-            val priority = priorityInput.selectedItem?.toString() ?: "normal"
-
-            if (title.isBlank() || description.isBlank()) {
-                statusView.text = "Title and description are required."
-                statusView.setTextColor(Color.rgb(180, 35, 24))
-                return@setOnClickListener
-            }
-
-            val token = sessionStore.token ?: return@setOnClickListener showLoginScreen()
-            val request = ServiceRequestDraft(
-                title = title,
-                description = description,
-                priority = priority,
-                sourceAlertId = draft.sourceAlertId,
-            )
-            createButton.isEnabled = false
-            statusView.text = "Creating service request..."
-            statusView.setTextColor(Color.rgb(80, 80, 80))
-
-            runAsync(
-                task = {
-                    apiClient.createServiceRequest(token, vehicleId, request)
-                },
-                onSuccess = {
-                    showServiceRequests(vehicleId, "Service request created.")
-                },
-                onError = { error ->
-                    createButton.isEnabled = true
-                    val duplicateHint = if (error is ApiException && error.statusCode == 409) {
-                        " An open service request already exists for this alert."
-                    } else {
-                        ""
-                    }
-                    statusView.text = error.userMessage() + duplicateHint
-                    statusView.setTextColor(Color.rgb(180, 35, 24))
-                },
-            )
-        }
-
-        setContentView(scroll(content))
+        serviceRequestsViewModel.openCreate(
+            vehicleId = vehicleId,
+            vehicleLabel = vehicleLabelFor(vehicleId),
+            draft = draft,
+            origin = ServiceRequestFormOrigin.VEHICLE_DETAILS,
+            message = message,
+            isError = isError,
+        )
+        showServiceRequestsContent()
     }
 
-    private fun cancelServiceRequest(vehicleId: String, requestId: String) {
+    private fun showServiceRequestsContent() {
+        setContent {
+            AutonexisTheme {
+                ServiceRequestsRoot(
+                    state = serviceRequestsViewModel.uiState,
+                    notificationUnreadCount = notificationUnreadCount,
+                    onBackToVehicleDetails = { showVehicleDetails(serviceRequestsViewModel.uiState.vehicleId) },
+                    onRefresh = ::refreshServiceRequests,
+                    onNotifications = { showNotifications() },
+                    onOpenDetails = { requestId ->
+                        serviceRequestsViewModel.openDetails(requestId)
+                        showServiceRequestsContent()
+                    },
+                    onBackToList = {
+                        serviceRequestsViewModel.backToList()
+                        showServiceRequestsContent()
+                    },
+                    onCreateManualRequest = {
+                        serviceRequestsViewModel.openCreate(
+                            draft = ServiceRequestDraft(title = "", description = "", priority = "normal"),
+                            origin = ServiceRequestFormOrigin.LIST,
+                        )
+                        showServiceRequestsContent()
+                    },
+                    onTitleChange = { value ->
+                        serviceRequestsViewModel.updateDraftTitle(value)
+                    },
+                    onDescriptionChange = { value ->
+                        serviceRequestsViewModel.updateDraftDescription(value)
+                    },
+                    onPriorityChange = { value ->
+                        serviceRequestsViewModel.updateDraftPriority(value)
+                    },
+                    onSubmitCreate = ::submitServiceRequestFromCompose,
+                    onBackFromCreate = ::backFromServiceRequestForm,
+                    onRequestCancel = { requestId ->
+                        serviceRequestsViewModel.requestCancel(requestId)
+                        showServiceRequestsContent()
+                    },
+                    onDismissCancel = {
+                        serviceRequestsViewModel.dismissCancel()
+                        showServiceRequestsContent()
+                    },
+                    onConfirmCancel = { requestId ->
+                        cancelServiceRequest(serviceRequestsViewModel.uiState.vehicleId, requestId)
+                    },
+                )
+            }
+        }
+    }
+
+    private fun refreshServiceRequests() {
+        val vehicleId = serviceRequestsViewModel.uiState.vehicleId
+        if (vehicleId.isBlank()) {
+            return
+        }
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Cancelling service request...")
+        if (!serviceRequestsViewModel.startRefresh()) {
+            return
+        }
+        showServiceRequestsContent()
 
         runAsync(
-            task = {
-                apiClient.cancelServiceRequest(token, requestId)
-            },
-            onSuccess = {
-                showServiceRequests(vehicleId, "Service request cancelled.")
+            task = { loadServiceRequestsForVehicle(token, vehicleId) },
+            onSuccess = { requests ->
+                serviceRequestsViewModel.finishRefresh(requests)
+                showServiceRequestsContent()
             },
             onError = { error ->
-                showErrorScreen("Could not cancel service request: ${error.userMessage()}") {
-                    showServiceRequests(vehicleId)
-                }
+                serviceRequestsViewModel.failRefresh(error.userMessage())
+                showServiceRequestsContent()
             },
         )
     }
 
+    private fun submitServiceRequestFromCompose() {
+        val vehicleId = serviceRequestsViewModel.uiState.vehicleId
+        val validationError = ServiceRequestsPresentation.validateDraft(serviceRequestsViewModel.uiState.draft)
+        if (validationError != null) {
+            serviceRequestsViewModel.failCreate(validationError)
+            showServiceRequestsContent()
+            return
+        }
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!serviceRequestsViewModel.startCreate()) {
+            return
+        }
+        showServiceRequestsContent()
+
+        val request = ServiceRequestsPresentation.sanitizedDraft(serviceRequestsViewModel.uiState.draft)
+        runAsync(
+            task = {
+                apiClient.createServiceRequest(token, vehicleId, request)
+                loadServiceRequestsForVehicle(token, vehicleId)
+            },
+            onSuccess = { requests ->
+                serviceRequestsViewModel.finishCreate(requests)
+                showServiceRequestsContent()
+            },
+            onError = { error ->
+                val message = if (error is ApiException && error.statusCode == 409) {
+                    ServiceRequestsPresentation.duplicateAlertRequestMessage(error.userMessage())
+                } else {
+                    error.userMessage()
+                }
+                serviceRequestsViewModel.failCreate(message)
+                showServiceRequestsContent()
+            },
+        )
+    }
+
+    private fun backFromServiceRequestForm() {
+        val vehicleId = serviceRequestsViewModel.uiState.vehicleId
+        val origin = serviceRequestsViewModel.backFromCreate()
+        if (origin == ServiceRequestFormOrigin.VEHICLE_DETAILS) {
+            showVehicleDetails(vehicleId)
+        } else {
+            showServiceRequestsContent()
+        }
+    }
+
+    private fun cancelServiceRequest(vehicleId: String, requestId: String) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!serviceRequestsViewModel.startCancel(requestId)) {
+            return
+        }
+        showServiceRequestsContent()
+
+        runAsync(
+            task = { apiClient.cancelServiceRequest(token, requestId) },
+            onSuccess = { request ->
+                serviceRequestsViewModel.finishCancel(request)
+                showServiceRequestsContent()
+            },
+            onError = { error ->
+                serviceRequestsViewModel.failCancel(error.userMessage())
+                showServiceRequestsContent()
+            },
+        )
+    }
+
+    private fun loadServiceRequestsForVehicle(token: String, vehicleId: String): List<ServiceRequest> {
+        return apiClient.listServiceRequests(token)
+            .filter { request -> request.vehicleId == vehicleId }
+    }
+
+    private fun vehicleLabelFor(vehicleId: String): String {
+        val vehicle = vehicleDetailsViewModel.uiState.data?.status?.vehicle?.takeIf { it.id == vehicleId }
+            ?: vehicles.firstOrNull { it.id == vehicleId }
+        return vehicle?.let { "${it.brand} ${it.model}".trim().ifBlank { "Selected vehicle" } } ?: "Selected vehicle"
+    }
     private fun showVehicleStatusScreen(
         status: VehicleStatus,
         thresholds: List<ThresholdRule>,
@@ -1007,7 +1020,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Exception.userMessage(): String {
-        return message ?: "Unexpected error"
+        return UserFacingErrorMapper.messageFor(this)
     }
 
     private fun scroll(content: LinearLayout): ScrollView {
