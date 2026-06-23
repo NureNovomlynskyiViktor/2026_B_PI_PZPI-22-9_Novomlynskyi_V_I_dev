@@ -22,8 +22,9 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 - Service Request details;
 - Service Request creation form.
 - Notifications center.
+- Recent Telemetry history.
 
-After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, and Notifications flow. Recent Telemetry history and Maintenance History remain View-based until later migration steps. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations. The owner bottom navigation uses branded vehicle and notification icons with Autonexis blue selected-state styling.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, Notifications flow, and Recent Telemetry history. Maintenance History remains View-based until the next migration step. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations. The owner bottom navigation uses branded vehicle and notification icons with Autonexis blue selected-state styling.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -62,6 +63,7 @@ The app uses the existing backend endpoints:
 - `POST /api/v1/me/vehicle-activations/claim`
 - `GET /api/v1/me/vehicles/{vehicle_id}/status`
 - `GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50`
+- `GET /api/v1/me/vehicles/{vehicle_id}/telemetry?limit=20`
 - `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
 - `GET /api/v1/me/service-requests`
 - `POST /api/v1/me/vehicles/{vehicle_id}/service-requests`
@@ -178,13 +180,13 @@ Compose:
 - Resolved incident history
 - Service Requests
 - Notifications
+- Recent Telemetry history
 
 Legacy View screens:
-- Recent Telemetry history
 - Maintenance History
 ```
 
-The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. Both destinations now stay in Compose, use icon-based navigation items, and keep the selected state aligned with the Autonexis deep navy/electric blue palette. Opening a notification-linked service request uses the same Compose service-request detail UI as the normal owner request flow, with an explicit return path back to Notifications. Opening a vehicle card transitions to the Compose Vehicle Details overview. From there, Service Requests and Service Request creation stay in Compose, while Recent Telemetry and Maintenance History still bridge to existing View-based screens. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. Both destinations now stay in Compose, use icon-based navigation items, and keep the selected state aligned with the Autonexis deep navy/electric blue palette. Opening a notification-linked service request uses the same Compose service-request detail UI as the normal owner request flow, with an explicit return path back to Notifications. Opening a vehicle card transitions to the Compose Vehicle Details overview. From there, Recent Telemetry, Service Requests, and Service Request creation stay in Compose, while Maintenance History still bridges to the existing View-based screen. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
 
 ## Google Sign-In
 

@@ -39,6 +39,8 @@ import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
 import ua.autonexis.mobile.ui.service.ServiceRequestsRoot
 import ua.autonexis.mobile.ui.service.ServiceRequestsViewModel
+import ua.autonexis.mobile.ui.telemetry.RecentTelemetryRoot
+import ua.autonexis.mobile.ui.telemetry.RecentTelemetryViewModel
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsData
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsRoot
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsViewModel
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private val vehicleDetailsViewModel = VehicleDetailsViewModel()
     private val serviceRequestsViewModel = ServiceRequestsViewModel()
     private val notificationsViewModel = NotificationsViewModel()
+    private val recentTelemetryViewModel = RecentTelemetryViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -271,6 +274,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun handleExpiredAutonexisSession() {
+        sessionStore.clearToken()
+        currentUser = null
+        vehicles = emptyList()
+        notificationUnreadCount = 0
+        pendingActivationCode = ""
+        ownerViewModel.updateNotificationUnreadCount(0)
+        showLoginScreen(SessionRecoveryPolicy.EXPIRED_SESSION_MESSAGE)
+    }
+
+    private fun handleAuthenticatedRequestError(error: Exception, onTransientError: (Exception) -> Unit) {
+        if (SessionRecoveryPolicy.isExpiredSession(error)) {
+            handleExpiredAutonexisSession()
+        } else {
+            onTransientError(error)
+        }
+    }
     private fun logOutToLogin() {
         sessionStore.clearToken()
         activityScope.launch {
@@ -307,7 +328,9 @@ class MainActivity : ComponentActivity() {
                 syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
-                ownerViewModel.failRefresh(error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    ownerViewModel.failRefresh(transientError.userMessage())
+                }
             },
         )
     }
@@ -399,7 +422,9 @@ class MainActivity : ComponentActivity() {
                 syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
-                ownerViewModel.failRefresh(error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    ownerViewModel.failRefresh(transientError.userMessage())
+                }
             },
         )
     }
@@ -693,45 +718,68 @@ class MainActivity : ComponentActivity() {
     }
     private fun showTelemetryHistory(vehicleId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Loading recent telemetry...")
+        val label = vehicleLabelFor(vehicleId)
+        recentTelemetryViewModel.showInitialLoading(vehicleId, label)
+        showTelemetryHistoryContent()
 
         runAsync(
-            task = {
-                apiClient.listVehicleTelemetry(token, vehicleId)
-            },
+            task = { apiClient.listVehicleTelemetry(token, vehicleId) },
             onSuccess = { records ->
                 showTelemetryHistoryScreen(vehicleId, records)
             },
             onError = { error ->
-                showErrorScreen("Could not load recent telemetry: ${error.userMessage()}") {
-                    showVehicleDetails(vehicleId)
-                }
+                recentTelemetryViewModel.failInitialLoad(vehicleId, label, error.userMessage())
+                showTelemetryHistoryContent()
             },
         )
     }
 
     private fun showTelemetryHistoryScreen(vehicleId: String, records: List<TelemetryRecord>) {
-        val content = verticalLayout()
-        content.addView(title("Recent Telemetry"))
-        content.addView(button("Back to status").apply {
-            setOnClickListener { showVehicleDetails(vehicleId) }
-        })
-        content.addView(button("Refresh telemetry").apply {
-            setOnClickListener { showTelemetryHistory(vehicleId) }
-        })
+        recentTelemetryViewModel.showTelemetry(
+            vehicleId = vehicleId,
+            vehicleLabel = vehicleLabelFor(vehicleId),
+            records = records,
+        )
+        showTelemetryHistoryContent()
+    }
 
-        if (records.isEmpty()) {
-            content.addView(emptyState("No telemetry history yet. New records will appear here after the vehicle device sends data."))
-        } else {
-            records.forEach { telemetry ->
-                content.addView(card {
-                    addView(text("Measured at: ${telemetry.measuredAt}", small = true))
-                    addTelemetryMetrics(telemetry)
-                })
+    private fun showTelemetryHistoryContent() {
+        setContent {
+            AutonexisTheme {
+                RecentTelemetryRoot(
+                    state = recentTelemetryViewModel.uiState,
+                    notificationUnreadCount = notificationUnreadCount,
+                    onBackToVehicleDetails = { showVehicleDetails(recentTelemetryViewModel.uiState.vehicleId) },
+                    onRefresh = ::refreshTelemetryHistory,
+                    onRetry = { showTelemetryHistory(recentTelemetryViewModel.uiState.vehicleId) },
+                    onNotifications = { showNotifications() },
+                )
             }
         }
+    }
 
-        setContentView(scroll(content))
+    private fun refreshTelemetryHistory() {
+        val vehicleId = recentTelemetryViewModel.uiState.vehicleId
+        if (vehicleId.isBlank()) {
+            return
+        }
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!recentTelemetryViewModel.startRefresh()) {
+            return
+        }
+        showTelemetryHistoryContent()
+
+        runAsync(
+            task = { apiClient.listVehicleTelemetry(token, vehicleId) },
+            onSuccess = { records ->
+                recentTelemetryViewModel.finishRefresh(records)
+                showTelemetryHistoryContent()
+            },
+            onError = { error ->
+                recentTelemetryViewModel.failRefresh(error.userMessage())
+                showTelemetryHistoryContent()
+            },
+        )
     }
 
     private fun showMaintenanceHistory(vehicleId: String) {
@@ -1105,33 +1153,6 @@ class MainActivity : ComponentActivity() {
         request.startedAt?.let { addView(text("Started: $it", small = true)) }
         request.completedAt?.let { addView(text("Completed: $it", small = true)) }
         request.cancelledAt?.let { addView(text("Cancelled: $it", small = true)) }
-    }
-
-    private fun LinearLayout.addTelemetryMetrics(telemetry: TelemetryRecord) {
-        addView(metricRow("Engine temperature", "${telemetry.engineTemperature} C"))
-        addView(metricRow("Battery voltage", "${telemetry.batteryVoltage} V"))
-        addView(metricRow("Vibration level", telemetry.vibrationLevel.toString()))
-        addView(metricRow("RPM", telemetry.rpm.toString()))
-        addView(metricRow("Speed", "${telemetry.speed} km/h"))
-        addView(metricRow("Fuel level", "${telemetry.fuelLevel}%"))
-    }
-
-    private fun metricRow(name: String, value: String): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 6.dp(), 0, 6.dp())
-
-            addView(text(name, small = true).apply {
-                setTextColor(Color.rgb(92, 104, 120))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(text(value).apply {
-                gravity = Gravity.END
-                setTextColor(Color.rgb(23, 32, 51))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-        }
     }
 
     private fun emptyState(message: String): TextView {
