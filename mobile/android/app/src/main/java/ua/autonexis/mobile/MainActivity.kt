@@ -755,6 +755,14 @@ class MainActivity : ComponentActivity() {
                     onBackToVehicleDetails = { showVehicleDetails(recentTelemetryViewModel.uiState.vehicleId) },
                     onRefresh = ::refreshTelemetryHistory,
                     onRetry = { showTelemetryHistory(recentTelemetryViewModel.uiState.vehicleId) },
+                    onMetricSelected = { metricKey ->
+                        recentTelemetryViewModel.selectMetric(metricKey)
+                        showTelemetryHistoryContent()
+                    },
+                    onToggleHistoryExpanded = {
+                        recentTelemetryViewModel.toggleHistoryExpanded()
+                        showTelemetryHistoryContent()
+                    },
                     onNotifications = { showNotifications() },
                 )
             }

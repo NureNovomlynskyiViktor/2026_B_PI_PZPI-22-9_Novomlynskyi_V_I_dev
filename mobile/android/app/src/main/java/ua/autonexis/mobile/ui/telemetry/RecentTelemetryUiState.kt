@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.telemetry
+package ua.autonexis.mobile.ui.telemetry
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +9,8 @@ internal data class RecentTelemetryUiState(
     val vehicleId: String = "",
     val vehicleLabel: String = "Selected vehicle",
     val records: List<TelemetryRecord> = emptyList(),
+    val selectedMetricKey: String = RecentTelemetryPresentation.DEFAULT_METRIC_KEY,
+    val isHistoryExpanded: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val message: String? = null,
@@ -54,6 +56,17 @@ internal class RecentTelemetryViewModel {
             message = message,
             isError = true,
         )
+    }
+
+    fun selectMetric(metricKey: String) {
+        if (!RecentTelemetryPresentation.isKnownMetricKey(metricKey)) {
+            return
+        }
+        uiState = uiState.copy(selectedMetricKey = metricKey)
+    }
+
+    fun toggleHistoryExpanded() {
+        uiState = uiState.copy(isHistoryExpanded = !uiState.isHistoryExpanded)
     }
 
     fun startRefresh(): Boolean {

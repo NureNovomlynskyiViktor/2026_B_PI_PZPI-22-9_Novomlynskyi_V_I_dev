@@ -40,7 +40,7 @@ Compose uses the canonical Autonexis emblem as an Android vector asset and a lig
 - Compose Notifications screen for in-app vehicle alerts and service-request updates.
 - Compose vehicle status/details overview.
 - Compose service request screens for creating and tracking owner diagnostic requests.
-- Compose Recent Telemetry history screen.
+- Compose Recent Telemetry dashboard with real-data summaries and native trend visualization.
 - Compose Maintenance History timeline screen.
 
 The Compose vehicle details overview shows:
@@ -132,6 +132,15 @@ Current telemetry is normal, but inspection is still recommended.
 
 Unknown future alert statuses are shown in a neutral historical section rather than crashing the UI.
 
+## Recent Telemetry Dashboard
+
+The Recent Telemetry screen is a Compose dashboard backed only by records returned from:
+
+```http
+GET /api/v1/me/vehicles/{vehicle_id}/telemetry?limit=20
+```
+
+It shows the latest telemetry snapshot, factual data overview, a local metric selector, native Compose Canvas trend visualization, selected-metric current/minimum/average/maximum statistics, and a compact recent-measurements history. The chart uses equal sample spacing and does not infer real-time sampling intervals, vehicle health, threshold status, predictions, recommendations, or online/offline state.
 ## In-app Notifications
 
 The Notifications screen reads provider-neutral in-app notification records from PostgreSQL through the backend. It supports vehicle-alert notifications and service-request lifecycle updates:
