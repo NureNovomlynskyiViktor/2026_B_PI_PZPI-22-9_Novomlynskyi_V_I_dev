@@ -30,6 +30,8 @@ import ua.autonexis.mobile.ui.auth.AuthRoot
 import ua.autonexis.mobile.ui.auth.AuthViewModel
 import ua.autonexis.mobile.ui.auth.loginValidationError
 import ua.autonexis.mobile.ui.auth.registrationValidationError
+import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryRoot
+import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryViewModel
 import ua.autonexis.mobile.ui.notification.NotificationsRoot
 import ua.autonexis.mobile.ui.notification.NotificationsViewModel
 import ua.autonexis.mobile.ui.owner.OwnerRoot
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private val serviceRequestsViewModel = ServiceRequestsViewModel()
     private val notificationsViewModel = NotificationsViewModel()
     private val recentTelemetryViewModel = RecentTelemetryViewModel()
+    private val maintenanceHistoryViewModel = MaintenanceHistoryViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -784,47 +787,68 @@ class MainActivity : ComponentActivity() {
 
     private fun showMaintenanceHistory(vehicleId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
-        showLoading("Loading maintenance history...")
+        val label = vehicleLabelFor(vehicleId)
+        maintenanceHistoryViewModel.showInitialLoading(vehicleId, label)
+        showMaintenanceHistoryContent()
 
         runAsync(
-            task = {
-                apiClient.listMaintenanceRecords(token, vehicleId)
-            },
+            task = { apiClient.listMaintenanceRecords(token, vehicleId) },
             onSuccess = { records ->
                 showMaintenanceHistoryScreen(vehicleId, records)
             },
             onError = { error ->
-                showErrorScreen("Could not load maintenance history: ${error.userMessage()}") {
-                    showVehicleDetails(vehicleId)
-                }
+                maintenanceHistoryViewModel.failInitialLoad(vehicleId, label, error.userMessage())
+                showMaintenanceHistoryContent()
             },
         )
     }
 
     private fun showMaintenanceHistoryScreen(vehicleId: String, records: List<MaintenanceRecord>) {
-        val content = verticalLayout()
-        content.addView(title("Maintenance History"))
-        content.addView(button("Back to status").apply {
-            setOnClickListener { showVehicleDetails(vehicleId) }
-        })
-        content.addView(button("Refresh maintenance").apply {
-            setOnClickListener { showMaintenanceHistory(vehicleId) }
-        })
+        maintenanceHistoryViewModel.showMaintenance(
+            vehicleId = vehicleId,
+            vehicleLabel = vehicleLabelFor(vehicleId),
+            records = records,
+        )
+        showMaintenanceHistoryContent()
+    }
 
-        if (records.isEmpty()) {
-            content.addView(emptyState("No maintenance records found for this vehicle yet."))
-        } else {
-            records.forEach { record ->
-                content.addView(card {
-                    addView(subtitle(record.title))
-                    addView(text("Service date: ${record.serviceDate}", small = true))
-                    addView(text(record.description))
-                    addView(text("Created: ${record.createdAt}", small = true))
-                })
+    private fun showMaintenanceHistoryContent() {
+        setContent {
+            AutonexisTheme {
+                MaintenanceHistoryRoot(
+                    state = maintenanceHistoryViewModel.uiState,
+                    notificationUnreadCount = notificationUnreadCount,
+                    onBackToVehicleDetails = { showVehicleDetails(maintenanceHistoryViewModel.uiState.vehicleId) },
+                    onRefresh = ::refreshMaintenanceHistory,
+                    onRetry = { showMaintenanceHistory(maintenanceHistoryViewModel.uiState.vehicleId) },
+                    onNotifications = { showNotifications() },
+                )
             }
         }
+    }
 
-        setContentView(scroll(content))
+    private fun refreshMaintenanceHistory() {
+        val vehicleId = maintenanceHistoryViewModel.uiState.vehicleId
+        if (vehicleId.isBlank()) {
+            return
+        }
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!maintenanceHistoryViewModel.startRefresh()) {
+            return
+        }
+        showMaintenanceHistoryContent()
+
+        runAsync(
+            task = { apiClient.listMaintenanceRecords(token, vehicleId) },
+            onSuccess = { records ->
+                maintenanceHistoryViewModel.finishRefresh(records)
+                showMaintenanceHistoryContent()
+            },
+            onError = { error ->
+                maintenanceHistoryViewModel.failRefresh(error.userMessage())
+                showMaintenanceHistoryContent()
+            },
+        )
     }
 
     private fun showServiceRequests(vehicleId: String, successMessage: String? = null) {

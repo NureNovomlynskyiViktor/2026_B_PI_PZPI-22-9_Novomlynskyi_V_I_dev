@@ -1,5 +1,11 @@
 package ua.autonexis.mobile
 
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
 data class AlertLifecycleGroups(
     val active: List<Alert>,
     val cleared: List<Alert>,
@@ -9,6 +15,7 @@ data class AlertLifecycleGroups(
 
 object AlertLifecyclePresentation {
     private val openServiceRequestStatuses = setOf("pending", "assigned", "in_progress")
+    private val timestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     fun group(alerts: List<Alert>): AlertLifecycleGroups {
         return AlertLifecycleGroups(
@@ -46,10 +53,20 @@ object AlertLifecyclePresentation {
             return "n/a"
         }
 
-        return value
-            .replace('T', ' ')
-            .removeSuffix("Z")
-            .substringBeforeLast('.', value.replace('T', ' ').removeSuffix("Z"))
+        val trimmed = value.trim()
+        return runCatching {
+            Instant.parse(trimmed).atOffset(ZoneOffset.UTC).format(timestampFormatter)
+        }.getOrNull()
+            ?: runCatching {
+                OffsetDateTime.parse(trimmed).toInstant().atOffset(ZoneOffset.UTC).format(timestampFormatter)
+            }.getOrNull()
+            ?: runCatching {
+                LocalDateTime.parse(trimmed).format(timestampFormatter)
+            }.getOrNull()
+            ?: trimmed
+                .replace('T', ' ')
+                .removeSuffix("Z")
+                .substringBeforeLast('.', trimmed.replace('T', ' ').removeSuffix("Z"))
     }
 
     fun isWarningOrCritical(alert: Alert): Boolean {

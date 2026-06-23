@@ -6,7 +6,7 @@ The app is intentionally simple at this stage. It is meant to demonstrate the ow
 
 ## Compose Application Foundation
 
-The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, alert lifecycle presentation, owner service-request flow, and notification center now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
+The application shell, authentication flow, owner vehicle list, vehicle activation entry, vehicle details overview, latest telemetry summary, alert lifecycle presentation, owner service-request flow, notification center, telemetry history, and maintenance history now use Jetpack Compose with a focused Autonexis Material 3 theme. The migrated Compose screens are:
 
 - session restoration/loading;
 - Login;
@@ -23,8 +23,9 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 - Service Request creation form.
 - Notifications center.
 - Recent Telemetry history.
+- Maintenance History.
 
-After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, Notifications flow, and Recent Telemetry history. Maintenance History remains View-based until the next migration step. MainActivity safely switches between Compose setContent and the existing setContentView screens for those legacy destinations. The owner bottom navigation uses branded vehicle and notification icons with Autonexis blue selected-state styling.
+After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, Notifications flow, Recent Telemetry history, and Maintenance History. The owner bottom navigation uses branded vehicle and notification icons with Autonexis blue selected-state styling.
 
 Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
 
@@ -39,6 +40,8 @@ Compose uses the canonical Autonexis emblem as an Android vector asset and a lig
 - Compose Notifications screen for in-app vehicle alerts and service-request updates.
 - Compose vehicle status/details overview.
 - Compose service request screens for creating and tracking owner diagnostic requests.
+- Compose Recent Telemetry history screen.
+- Compose Maintenance History timeline screen.
 
 The Compose vehicle details overview shows:
 
@@ -64,6 +67,7 @@ The app uses the existing backend endpoints:
 - `GET /api/v1/me/vehicles/{vehicle_id}/status`
 - `GET /api/v1/me/vehicles/{vehicle_id}/alerts?limit=50`
 - `GET /api/v1/me/vehicles/{vehicle_id}/telemetry?limit=20`
+- `GET /api/v1/me/vehicles/{vehicle_id}/maintenance-records`
 - `GET /api/v1/me/vehicles/{vehicle_id}/thresholds`
 - `GET /api/v1/me/service-requests`
 - `POST /api/v1/me/vehicles/{vehicle_id}/service-requests`
@@ -163,12 +167,11 @@ POST /api/v1/me/vehicle-activations/claim
 
 The Connect Vehicle screen is Compose-based, but QR scanning itself remains the existing Activity-managed bridge. Compose triggers scanning through a callback; MainActivity keeps responsibility for camera permission, `IntentIntegrator`, QR parsing through `ActivationCodeParser`, and returning the scanned code or safe error message to Compose state. Activation codes are never persisted to disk.
 
-## Compose/View Bridge
+## Compose Owner Flow
 
-The app is intentionally transitional:
+All owner-facing screens are now Compose-based:
 
 ```text
-Compose:
 - Auth
 - Session restoration
 - Unsupported role
@@ -181,15 +184,12 @@ Compose:
 - Service Requests
 - Notifications
 - Recent Telemetry history
-
-Legacy View screens:
 - Maintenance History
 ```
 
-The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. Both destinations now stay in Compose, use icon-based navigation items, and keep the selected state aligned with the Autonexis deep navy/electric blue palette. Opening a notification-linked service request uses the same Compose service-request detail UI as the normal owner request flow, with an explicit return path back to Notifications. Opening a vehicle card transitions to the Compose Vehicle Details overview. From there, Recent Telemetry, Service Requests, and Service Request creation stay in Compose, while Maintenance History still bridges to the existing View-based screen. Legacy Back buttons reload the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
+The Owner Vehicles bottom navigation exposes only working destinations: `Vehicles` and `Notifications`. Both destinations stay in Compose, use icon-based navigation items, and keep the selected state aligned with the Autonexis deep navy/electric blue palette. Opening a notification-linked service request uses the same Compose service-request detail UI as the normal owner request flow, with an explicit return path back to Notifications. Opening a vehicle card transitions to the Compose Vehicle Details overview. From there, Recent Telemetry, Maintenance History, Service Requests, and Service Request creation stay in Compose. Navigation back to vehicle details reloads the Compose Vehicle Details overview through `showVehicleDetails(...)`, while `showVehiclesScreen(...)` returns to the Compose Owner Vehicles screen.
 
 ## Google Sign-In
-
 The Compose Login screen supports explicit Sign in with Google through Android Credential Manager and the backend endpoint:
 
 ```http
@@ -283,7 +283,7 @@ Then log in as `owner@example.com` with password `DemoPass123!`.
 
 ## Planned Next Steps
 
-- Continue migrating owner workflows from View-based screens to Compose when the product flow is ready.
+- Add advanced Recent Telemetry visualization polish, such as charts, after the backend data contract and demo needs justify it.
 - Keep authentication and session flows covered by focused unit tests as the UI evolves.
 - Add push-notification foundation for critical alerts.
 - Add better offline/error states.

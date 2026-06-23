@@ -67,6 +67,15 @@ class AlertLifecyclePresentationTest {
             "2026-06-18 10:15:30",
             AlertLifecyclePresentation.displayTimestamp("2026-06-18T10:15:30Z"),
         )
+        assertEquals(
+            "2026-06-18 10:15:30",
+            AlertLifecyclePresentation.displayTimestamp("2026-06-18T12:15:30+02:00"),
+        )
+        assertEquals(
+            "2026-06-18 10:15:30",
+            AlertLifecyclePresentation.displayTimestamp("2026-06-18T10:15:30"),
+        )
+        assertEquals("not-a-timestamp", AlertLifecyclePresentation.displayTimestamp("not-a-timestamp"))
         assertEquals("n/a", AlertLifecyclePresentation.displayTimestamp(null))
     }
 
