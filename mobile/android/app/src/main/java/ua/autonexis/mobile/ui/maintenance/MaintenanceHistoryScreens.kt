@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.maintenance
+﻿package ua.autonexis.mobile.ui.maintenance
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,6 +40,7 @@ import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 @Composable
 internal fun MaintenanceHistoryRoot(
@@ -100,7 +101,7 @@ private fun MaintenanceHistoryTopBar(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -236,14 +237,14 @@ private fun TimelineItem(record: MaintenanceRecord, isLastInSection: Boolean) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
-                    .background(AutonexisColors.ElectricBlue, CircleShape),
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
             if (!isLastInSection) {
                 Box(
                     modifier = Modifier
                         .width(2.dp)
                         .height(84.dp)
-                        .background(AutonexisColors.Border),
+                        .background(MaterialTheme.colorScheme.outline),
                 )
             }
         }

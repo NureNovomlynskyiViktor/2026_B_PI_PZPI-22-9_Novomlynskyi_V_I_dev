@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.telemetry
+﻿package ua.autonexis.mobile.ui.telemetry
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -46,6 +46,7 @@ import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 @Composable
 internal fun RecentTelemetryRoot(
@@ -112,7 +113,7 @@ private fun RecentTelemetryTopBar(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,8 +277,8 @@ private fun MetricSelector(selectedMetricKey: String, onMetricSelected: (String)
             val selected = metric.key == selectedMetricKey
             Surface(
                 modifier = Modifier.clickable { onMetricSelected(metric.key) },
-                color = if (selected) AutonexisColors.ElectricBlue else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (selected) AutonexisColors.White else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 shape = RoundedCornerShape(999.dp),
             ) {
                 Text(
@@ -293,8 +294,9 @@ private fun MetricSelector(selectedMetricKey: String, onMetricSelected: (String)
 
 @Composable
 private fun TelemetryChart(metric: TelemetryMetricSpec, series: List<TelemetryChartPoint>) {
-    val lineColor = AutonexisColors.ElectricBlue
-    val gridColor = AutonexisColors.Border
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outline
+    val pointFillColor = MaterialTheme.colorScheme.surface
     val description = "${metric.label} telemetry chart with ${series.size} loaded reading${if (series.size == 1) "" else "s"}."
     Canvas(
         modifier = Modifier
@@ -354,7 +356,7 @@ private fun TelemetryChart(metric: TelemetryMetricSpec, series: List<TelemetryCh
         }
         drawPath(line, color = lineColor, style = Stroke(width = 3.dp.toPx()))
         points.forEach { point ->
-            drawCircle(color = AutonexisColors.White, radius = 4.8.dp.toPx(), center = point)
+            drawCircle(color = pointFillColor, radius = 4.8.dp.toPx(), center = point)
             drawCircle(color = lineColor, radius = 3.2.dp.toPx(), center = point)
         }
     }

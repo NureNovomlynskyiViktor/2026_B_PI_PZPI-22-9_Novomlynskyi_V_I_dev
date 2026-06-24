@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.vehicle
+﻿package ua.autonexis.mobile.ui.vehicle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +49,7 @@ import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 private enum class VehicleAlertSection {
     ACTIVE,
@@ -239,7 +240,7 @@ private fun VehicleDetailsContent(
 
 @Composable
 private fun VehicleTopBar(title: String, isBusy: Boolean, onBack: () -> Unit, onRefresh: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -283,13 +284,13 @@ private fun VehicleSummaryHeroCard(status: VehicleStatus) {
                 Box(
                     modifier = Modifier
                         .size(52.dp)
-                        .background(AutonexisColors.ElectricBlue.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_owner_vehicle),
                         contentDescription = null,
-                        tint = AutonexisColors.ElectricBlue,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -341,7 +342,7 @@ private fun InspectionRecommendedBanner(alert: Alert) {
         ) {
             Text(
                 text = "Current telemetry is normal, but inspection is still recommended.",
-                color = Color(0xFF9A3412),
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -768,19 +769,21 @@ private fun Badge(label: String, color: Color) {
     )
 }
 
+@Composable
 private fun statusTone(label: String): Color {
     return when (label) {
         "NORMAL" -> AutonexisColors.EmeraldGreen
         "WARNING" -> AutonexisColors.Amber
         "CRITICAL" -> AutonexisColors.CriticalRed
-        else -> AutonexisColors.TextSecondary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 
+@Composable
 private fun severityTone(severity: String?): Color {
     return when (severity?.lowercase()) {
         "warning" -> AutonexisColors.Amber
         "critical" -> AutonexisColors.CriticalRed
-        else -> AutonexisColors.TextSecondary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }

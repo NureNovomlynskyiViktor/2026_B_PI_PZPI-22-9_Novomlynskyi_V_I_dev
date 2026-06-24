@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.owner
+﻿package ua.autonexis.mobile.ui.owner
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +56,7 @@ import ua.autonexis.mobile.Vehicle
 import ua.autonexis.mobile.ui.VehiclePresentation
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 @Composable
 internal fun OwnerRoot(
@@ -130,7 +133,7 @@ private fun OwnerVehiclesScreen(
                 ExtendedFloatingActionButton(
                     onClick = onConnectVehicle,
                     containerColor = AutonexisColors.ElectricBlue,
-                    contentColor = AutonexisColors.White,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.semantics { contentDescription = "Connect vehicle with activation code" },
                 ) {
@@ -319,7 +322,7 @@ private fun OwnerTopBar(
     navigationLabel: String? = null,
     onNavigation: (() -> Unit)? = null,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -374,17 +377,18 @@ internal fun OwnerNavigationBar(
     onAccount: () -> Unit,
 ) {
     val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = AutonexisColors.ElectricBlue,
-        selectedTextColor = AutonexisColors.DeepNavy,
-        indicatorColor = AutonexisColors.ElectricBlue.copy(alpha = 0.12f),
-        unselectedIconColor = AutonexisColors.TextSecondary,
-        unselectedTextColor = AutonexisColors.TextSecondary,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = AutonexisColors.DeepNavy,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 8.dp,
+        windowInsets = WindowInsets.navigationBars,
     ) {
         NavigationBarItem(
             selected = selected == OwnerNavigationTab.VEHICLES,
@@ -431,7 +435,7 @@ internal fun OwnerNavigationBar(
                     if (notificationUnreadCount > 0) {
                         Text(
                             text = badgeLabel,
-                            color = AutonexisColors.White,
+                            color = MaterialTheme.colorScheme.onError,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
@@ -543,7 +547,7 @@ private fun EmptyVehiclesState(onConnectVehicle: () -> Unit) {
                 onClick = onConnectVehicle,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AutonexisColors.ElectricBlue,
-                    contentColor = AutonexisColors.White,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

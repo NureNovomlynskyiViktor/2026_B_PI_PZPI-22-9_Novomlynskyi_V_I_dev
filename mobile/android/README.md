@@ -1,4 +1,4 @@
-# Autonexis Android Owner App
+﻿# Autonexis Android Owner App
 
 This directory contains the initial native Android Kotlin foundation for the Autonexis vehicle owner mobile app.
 
@@ -27,7 +27,7 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 
 After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, global Requests tab, Notifications flow, Account Center, Recent Telemetry history, and Maintenance History. The owner bottom navigation exposes four working destinations: Vehicles, Requests, Notifications, and Account. It uses local vector icons and Autonexis blue selected-state styling.
 
-Compose uses the canonical Autonexis emblem as an Android vector asset and a light Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. Dark-theme support can be added later without rewriting the authentication screens.
+Compose uses the canonical Autonexis emblem as an Android vector asset and a Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. The app supports persistent System default, Light, and Dark appearance modes.
 
 ## Implemented Screens
 
@@ -81,6 +81,17 @@ The app uses the existing backend endpoints:
 The JWT access token is encrypted at rest as described in Session Storage Security below. The backend URL remains normal local configuration and is not treated as a secret.
 
 
+## Appearance Settings
+
+The owner app supports three appearance modes:
+
+- `System default`: follows the device light/dark setting.
+- `Light`: always uses the branded light Autonexis theme.
+- `Dark`: always uses the branded dark Autonexis theme.
+
+The setting is available in `Account` under the `Appearance` section. It applies immediately without a Save button, app restart, or navigation reset. The selected mode is stored in ordinary app preferences because it is non-sensitive configuration; it is separate from encrypted JWT storage and remains unchanged after login, logout, process death, and emulator restart. Malformed stored values safely fall back to `System default`.
+
+The dark theme keeps the Autonexis brand direction with deep navy backgrounds, elevated dark-blue surfaces, electric/light-blue primary accents, readable foreground text, visible outlines, and adapted success, warning, critical, and neutral status colors. The app does not use Android dynamic colors so the brand remains consistent across devices.
 ## Session Storage Security
 
 The owner app encrypts the persisted Autonexis JWT with an Android Keystore-managed AES-GCM key:
@@ -298,7 +309,7 @@ Then log in as `owner@example.com` with password `DemoPass123!`.
 
 ## Planned Next Steps
 
-- Add appearance and language settings in later dedicated stages; this step does not include dark-theme or Ukrainian UI controls.
+- Add Ukrainian localization in a later dedicated stage; appearance modes and dark theme are now implemented.
 - Add advanced Recent Telemetry visualization polish, such as charts, after the backend data contract and demo needs justify it.
 - Keep authentication and session flows covered by focused unit tests as the UI evolves.
 - Add push-notification foundation for critical alerts.

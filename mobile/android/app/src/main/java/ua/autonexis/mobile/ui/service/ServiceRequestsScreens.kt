@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.service
+﻿package ua.autonexis.mobile.ui.service
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +51,7 @@ import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 import java.util.Locale
 
 @Composable
@@ -384,7 +385,7 @@ private fun ServiceRequestsTopBar(
     onBack: () -> Unit,
     onRefresh: (() -> Unit)?,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -687,23 +688,25 @@ private fun Badge(label: String, color: Color) {
     )
 }
 
+@Composable
 private fun statusTone(status: String): Color {
     return when (status.trim().lowercase(Locale.US)) {
         "pending" -> AutonexisColors.Amber
-        "assigned" -> AutonexisColors.ElectricBlue
+        "assigned" -> MaterialTheme.colorScheme.primary
         "in_progress" -> AutonexisColors.LightBlue
         "completed" -> AutonexisColors.EmeraldGreen
-        "cancelled" -> AutonexisColors.TextSecondary
-        else -> AutonexisColors.TextSecondary
+        "cancelled" -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 
+@Composable
 private fun priorityTone(priority: String): Color {
     return when (priority.trim().lowercase(Locale.US)) {
         "high" -> AutonexisColors.CriticalRed
-        "normal" -> AutonexisColors.ElectricBlue
-        "low" -> AutonexisColors.TextSecondary
-        else -> AutonexisColors.TextSecondary
+        "normal" -> MaterialTheme.colorScheme.primary
+        "low" -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 

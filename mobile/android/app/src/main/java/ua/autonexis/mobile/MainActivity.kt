@@ -1,4 +1,4 @@
-package ua.autonexis.mobile
+﻿package ua.autonexis.mobile
 
 import android.Manifest
 import androidx.activity.ComponentActivity
@@ -19,6 +19,9 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.google.zxing.integration.android.IntentIntegrator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var sessionStore: SessionStore
     private lateinit var apiClient: ApiClient
     private lateinit var googleSignInManager: GoogleSignInManager
+    private lateinit var appearanceController: AppearanceController
 
     private var currentUser: User? = null
     private var vehicles: List<Vehicle> = emptyList()
@@ -78,12 +82,17 @@ class MainActivity : ComponentActivity() {
     private val recentTelemetryViewModel = RecentTelemetryViewModel()
     private val maintenanceHistoryViewModel = MaintenanceHistoryViewModel()
     private val accountViewModel = AccountViewModel()
+    private var appearanceMode by mutableStateOf(AppearanceMode.SYSTEM)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sessionStore = SessionStore(this)
         apiClient = ApiClient(sessionStore.baseUrl)
         googleSignInManager = GoogleSignInManager(this)
+        appearanceController = AppearanceController(
+            AppearanceStore(SharedPreferencesAppearancePreferenceStorage(this)),
+        )
+        appearanceMode = appearanceController.mode
 
         val token = sessionStore.token
         if (token.isNullOrBlank()) {
@@ -161,7 +170,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showAuthContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 AuthRoot(
                     state = authViewModel.uiState,
                     googleConfigured = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim().isNotBlank(),
@@ -381,7 +390,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showOwnerContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 OwnerRoot(
                     state = ownerViewModel.uiState,
                     onRefresh = ::refreshOwnerVehicles,
@@ -531,9 +540,10 @@ class MainActivity : ComponentActivity() {
 
     private fun showAccountContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 AccountRoot(
                     state = accountViewModel.uiState,
+                    appearanceMode = appearanceMode,
                     notificationUnreadCount = notificationUnreadCount,
                     onVehicles = {
                         currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
@@ -543,6 +553,7 @@ class MainActivity : ComponentActivity() {
                     onRefresh = ::refreshAccountCenter,
                     onRetry = { showAccountCenter() },
                     onConnectGoogle = ::linkGoogleAccount,
+                    onAppearanceModeSelected = ::selectAppearanceMode,
                     onLogout = ::logOutToLogin,
                 )
             }
@@ -602,6 +613,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private fun selectAppearanceMode(mode: AppearanceMode) {
+        appearanceController.select(mode)
+        appearanceMode = appearanceController.mode
+    }
     private fun showNotifications(successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
         notificationsViewModel.showInitialLoading()
@@ -630,7 +645,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showNotificationsContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 NotificationsRoot(
                     state = notificationsViewModel.uiState,
                     onBackToVehicles = {
@@ -803,7 +818,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showVehicleDetailsContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 VehicleDetailsRoot(
                     state = vehicleDetailsViewModel.uiState,
                     notificationUnreadCount = notificationUnreadCount,
@@ -860,7 +875,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showTelemetryHistoryContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 RecentTelemetryRoot(
                     state = recentTelemetryViewModel.uiState,
                     notificationUnreadCount = notificationUnreadCount,
@@ -936,7 +951,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showMaintenanceHistoryContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 MaintenanceHistoryRoot(
                     state = maintenanceHistoryViewModel.uiState,
                     notificationUnreadCount = notificationUnreadCount,
@@ -1070,7 +1085,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showServiceRequestsContent() {
         setContent {
-            AutonexisTheme {
+            AutonexisTheme(appearanceMode = appearanceMode) {
                 ServiceRequestsRoot(
                     state = serviceRequestsViewModel.uiState,
                     notificationUnreadCount = notificationUnreadCount,

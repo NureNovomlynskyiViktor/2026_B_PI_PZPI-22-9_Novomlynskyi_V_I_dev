@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.notification
+﻿package ua.autonexis.mobile.ui.notification
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -43,6 +43,7 @@ import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 @Composable
 internal fun NotificationsRoot(
@@ -107,7 +108,7 @@ private fun NotificationsTopBar(
     onBackToVehicles: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -215,7 +216,7 @@ private fun NotificationCard(
     onViewServiceRequest: (String) -> Unit,
 ) {
     val isUnread = !notification.isRead
-    val borderColor = if (isUnread) AutonexisColors.ElectricBlue.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline
+    val borderColor = if (isUnread) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, borderColor),
@@ -231,7 +232,7 @@ private fun NotificationCard(
                 modifier = Modifier
                     .size(width = 4.dp, height = 64.dp)
                     .background(
-                        color = if (isUnread) AutonexisColors.ElectricBlue else MaterialTheme.colorScheme.outline,
+                        color = if (isUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                         shape = RoundedCornerShape(999.dp),
                     ),
             )
@@ -246,7 +247,7 @@ private fun NotificationCard(
                 ) {
                     Text(
                         text = if (isUnread) "Unread" else "Read",
-                        color = if (isUnread) AutonexisColors.ElectricBlue else AutonexisColors.TextSecondary,
+                        color = if (isUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
@@ -406,10 +407,11 @@ private fun Pill(label: String, color: Color) {
     )
 }
 
+@Composable
 private fun severityTone(severity: String): Color {
     return when (severity.lowercase()) {
         "warning" -> AutonexisColors.Amber
         "critical" -> AutonexisColors.CriticalRed
-        else -> AutonexisColors.TextSecondary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }

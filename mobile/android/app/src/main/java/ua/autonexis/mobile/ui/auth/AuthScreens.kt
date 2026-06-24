@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.auth
+﻿package ua.autonexis.mobile.ui.auth
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -410,7 +410,7 @@ private fun BrandHeader(subtitle: String) {
             Text(
                 text = "Autonexis",
                 style = MaterialTheme.typography.titleLarge,
-                color = AutonexisColors.DeepNavy,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -477,7 +477,7 @@ private fun ErrorMessage(message: String) {
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFFFE8E5), RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
             .padding(AutonexisSpacing.md),
     )
 }

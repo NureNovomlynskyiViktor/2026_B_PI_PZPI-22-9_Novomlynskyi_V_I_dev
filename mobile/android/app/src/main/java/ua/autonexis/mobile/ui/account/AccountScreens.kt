@@ -1,4 +1,4 @@
-package ua.autonexis.mobile.ui.account
+﻿package ua.autonexis.mobile.ui.account
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,18 +33,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ua.autonexis.mobile.AppearanceMode
 import ua.autonexis.mobile.R
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
 import ua.autonexis.mobile.ui.theme.AutonexisSpacing
+import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 
 @Composable
 internal fun AccountRoot(
     state: AccountUiState,
+    appearanceMode: AppearanceMode,
     notificationUnreadCount: Int,
     onVehicles: () -> Unit,
     onRequests: () -> Unit,
@@ -49,6 +56,7 @@ internal fun AccountRoot(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onConnectGoogle: () -> Unit,
+    onAppearanceModeSelected: (AppearanceMode) -> Unit,
     onLogout: () -> Unit,
 ) {
     Scaffold(
@@ -83,7 +91,9 @@ internal fun AccountRoot(
                 )
                 else -> AccountContent(
                     state = state,
+                    appearanceMode = appearanceMode,
                     onConnectGoogle = onConnectGoogle,
+                    onAppearanceModeSelected = onAppearanceModeSelected,
                     onLogout = onLogout,
                 )
             }
@@ -93,7 +103,7 @@ internal fun AccountRoot(
 
 @Composable
 private fun AccountTopBar(isBusy: Boolean, onRefresh: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
+    Surface(modifier = Modifier.autonexisTopBarInsets(), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -124,7 +134,9 @@ private fun AccountTopBar(isBusy: Boolean, onRefresh: () -> Unit) {
 @Composable
 private fun AccountContent(
     state: AccountUiState,
+    appearanceMode: AppearanceMode,
     onConnectGoogle: () -> Unit,
+    onAppearanceModeSelected: (AppearanceMode) -> Unit,
     onLogout: () -> Unit,
 ) {
     LazyColumn(
@@ -145,6 +157,7 @@ private fun AccountContent(
         }
         item { ProfileCard(state) }
         item { AuthenticationMethodsCard(state, onConnectGoogle) }
+        item { AppearanceCard(appearanceMode, onAppearanceModeSelected) }
         item { SessionCard(onLogout) }
     }
 }
@@ -173,12 +186,12 @@ private fun ProfileCard(state: AccountUiState) {
             Box(
                 modifier = Modifier
                     .size(58.dp)
-                    .background(AutonexisColors.ElectricBlue.copy(alpha = 0.12f), RoundedCornerShape(18.dp)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = initials,
-                    color = AutonexisColors.ElectricBlue,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -194,10 +207,10 @@ private fun ProfileCard(state: AccountUiState) {
                 )
                 Text(
                     text = AccountPresentation.roleLabel(state.user),
-                    color = AutonexisColors.ElectricBlue,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .background(AutonexisColors.ElectricBlue.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
                         .padding(horizontal = AutonexisSpacing.sm, vertical = AutonexisSpacing.xs),
                 )
             }
@@ -242,6 +255,51 @@ private fun AuthenticationMethodsCard(state: AccountUiState, onConnectGoogle: ()
     }
 }
 
+@Composable
+private fun AppearanceCard(selectedMode: AppearanceMode, onModeSelected: (AppearanceMode) -> Unit) {
+    InfoCard {
+        SectionHeader("Appearance")
+        Text(
+            text = "Choose how Autonexis looks on this device. The setting is saved locally and applies immediately.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AppearanceMode.entries.forEach { mode ->
+            AppearanceOptionRow(
+                mode = mode,
+                selected = mode == selectedMode,
+                onSelected = { onModeSelected(mode) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceOptionRow(mode: AppearanceMode, selected: Boolean, onSelected: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .selectable(
+                selected = selected,
+                onClick = onSelected,
+                role = Role.RadioButton,
+            )
+            .padding(horizontal = AutonexisSpacing.md, vertical = AutonexisSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelected)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(AccountPresentation.appearanceModeLabel(mode), fontWeight = FontWeight.Bold)
+            Text(
+                AccountPresentation.appearanceModeDescription(mode),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
 @Composable
 private fun SessionCard(onLogout: () -> Unit) {
     InfoCard {
