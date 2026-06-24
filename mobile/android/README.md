@@ -1,4 +1,4 @@
-﻿# Autonexis Android Owner App
+# Autonexis Android Owner App
 
 This directory contains the initial native Android Kotlin foundation for the Autonexis vehicle owner mobile app.
 
@@ -27,7 +27,7 @@ The application shell, authentication flow, owner vehicle list, vehicle activati
 
 After a vehicle owner authenticates successfully, the app stays in the Compose owner shell for the vehicle list, Connect Vehicle flow, Vehicle Details overview, Service Requests flow, global Requests tab, Notifications flow, Account Center, Recent Telemetry history, and Maintenance History. The owner bottom navigation exposes four working destinations: Vehicles, Requests, Notifications, and Account. It uses local vector icons and Autonexis blue selected-state styling.
 
-Compose uses the canonical Autonexis emblem as an Android vector asset and a Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. The app supports persistent System default, Light, and Dark appearance modes.
+Compose uses the canonical Autonexis emblem as an Android vector asset and a Material 3 theme based on deep navy, electric blue, emerald green, amber, critical red, light gray, and white. The app supports persistent System default, Light, and Dark appearance modes plus persistent System default, English, and Ukrainian language modes.
 
 ## Implemented Screens
 
@@ -92,6 +92,18 @@ The owner app supports three appearance modes:
 The setting is available in `Account` under the `Appearance` section. It applies immediately without a Save button, app restart, or navigation reset. The selected mode is stored in ordinary app preferences because it is non-sensitive configuration; it is separate from encrypted JWT storage and remains unchanged after login, logout, process death, and emulator restart. Malformed stored values safely fall back to `System default`.
 
 The dark theme keeps the Autonexis brand direction with deep navy backgrounds, elevated dark-blue surfaces, electric/light-blue primary accents, readable foreground text, visible outlines, and adapted success, warning, critical, and neutral status colors. The app does not use Android dynamic colors so the brand remains consistent across devices.
+
+## Language Settings
+
+The owner app supports three language modes in `Account` under the `Language` section:
+
+- `System default`: follows Android per-app/system locale settings. Unsupported locales fall back to the default English resources.
+- `English`: forces English resources for this app.
+- `Ukrainian`: forces Ukrainian resources for this app.
+
+Language selection uses Android's official per-app locale mechanism through AppCompat so it works across the supported minSdk 26 through target SDK 35 range. The selected language is non-sensitive device preference data stored separately from appearance settings and encrypted JWT session storage. It applies immediately without a Save button, preserves the authenticated session, and returns the user to Account after the locale-triggered Activity recreation.
+
+New owner-facing Compose screens should render user-visible static text through `res/values/strings.xml` and `res/values-uk/strings.xml` with `stringResource` or `pluralStringResource`. Backend-provided data such as vehicle names, alert messages, maintenance titles, service-request descriptions, and API error details remain server/user content and are displayed as received after safe error mapping where applicable.
 ## Session Storage Security
 
 The owner app encrypts the persisted Autonexis JWT with an Android Keystore-managed AES-GCM key:
@@ -309,7 +321,6 @@ Then log in as `owner@example.com` with password `DemoPass123!`.
 
 ## Planned Next Steps
 
-- Add Ukrainian localization in a later dedicated stage; appearance modes and dark theme are now implemented.
 - Add advanced Recent Telemetry visualization polish, such as charts, after the backend data contract and demo needs justify it.
 - Keep authentication and session flows covered by focused unit tests as the UI evolves.
 - Add push-notification foundation for critical alerts.

@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.maintenance
+package ua.autonexis.mobile.ui.maintenance
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,10 +83,10 @@ internal fun MaintenanceHistoryRoot(
         ) {
             when {
                 state.isLoading && state.records.isEmpty() -> BrandedLoadingState(
-                    message = state.message ?: "Loading maintenance history...",
+                    message = state.message ?: stringResource(R.string.loading_maintenance_history),
                 )
                 state.isError && state.records.isEmpty() -> InitialErrorState(
-                    message = state.message ?: "Could not load maintenance history.",
+                    message = state.message ?: stringResource(R.string.could_not_load_maintenance_history_message),
                     onRetry = onRetry,
                     onBack = onBackToVehicleDetails,
                 )
@@ -94,6 +96,14 @@ internal fun MaintenanceHistoryRoot(
     }
 }
 
+@Composable
+private fun localizedMaintenanceValue(value: String): String {
+    return when (value) {
+        MaintenanceHistoryPresentation.DATE_UNKNOWN -> stringResource(R.string.date_unknown)
+        MaintenanceHistoryPresentation.MAINTENANCE_RECORD_FALLBACK -> stringResource(R.string.maintenance_record)
+        else -> value
+    }
+}
 @Composable
 private fun MaintenanceHistoryTopBar(
     vehicleLabel: String,
@@ -109,10 +119,10 @@ private fun MaintenanceHistoryTopBar(
             horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack, enabled = !isBusy) { Text("Back") }
+            TextButton(onClick = onBack, enabled = !isBusy) { Text(stringResource(R.string.back)) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Maintenance history",
+                    text = stringResource(R.string.maintenance_history),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -125,7 +135,7 @@ private fun MaintenanceHistoryTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onRefresh, enabled = !isBusy) { Text("Refresh") }
+            TextButton(onClick = onRefresh, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -149,7 +159,7 @@ private fun MaintenanceHistoryContent(state: MaintenanceHistoryUiState) {
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing maintenance history...") }
+            item { InlineProgress(stringResource(R.string.refreshing_maintenance_history)) }
         }
         if (state.records.isEmpty()) {
             item { EmptyMaintenanceState() }
@@ -166,16 +176,16 @@ private fun MaintenanceHistoryContent(state: MaintenanceHistoryUiState) {
 @Composable
 private fun OverviewCard(summary: MaintenanceSummary) {
     InfoCard {
-        Text("Service overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.service_overview), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-            OverviewTile("Records", summary.totalRecords.toString(), Modifier.weight(1f))
-            OverviewTile("Latest date", summary.latestServiceDate, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.records), summary.totalRecords.toString(), Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.latest_date), localizedMaintenanceValue(summary.latestServiceDate), Modifier.weight(1f))
         }
-        OverviewTile("Latest service", summary.latestServiceTitle, Modifier.fillMaxWidth())
+        OverviewTile(stringResource(R.string.latest_service), localizedMaintenanceValue(summary.latestServiceTitle), Modifier.fillMaxWidth())
         summary.currentYearCount?.let { count ->
             OverviewTile(
-                "This year",
-                "$count record${if (count == 1) "" else "s"}",
+                stringResource(R.string.this_year),
+                pluralStringResource(R.plurals.records_count, count, count),
                 Modifier.fillMaxWidth(),
             )
         }
@@ -209,10 +219,10 @@ private fun OverviewTile(label: String, value: String, modifier: Modifier = Modi
 @Composable
 private fun TimelineCard(sections: List<MaintenanceTimelineSection>) {
     InfoCard {
-        Text("Service timeline", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.service_timeline), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         sections.forEach { section ->
             Text(
-                text = section.label,
+                text = localizedMaintenanceValue(section.label),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -259,7 +269,7 @@ private fun TimelineItem(record: MaintenanceRecord, isLastInSection: Boolean) {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = record.title.ifBlank { "Maintenance record" },
+                text = record.title.ifBlank { stringResource(R.string.maintenance_record) },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -268,7 +278,7 @@ private fun TimelineItem(record: MaintenanceRecord, isLastInSection: Boolean) {
             }
             if (record.createdAt.isNotBlank()) {
                 Text(
-                    text = "Created: ${MaintenanceHistoryPresentation.createdAtLabel(record)}",
+                    text = stringResource(R.string.created_colon_label, MaintenanceHistoryPresentation.createdAtLabel(record)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -288,7 +298,7 @@ private fun BrandedLoadingState(message: String) {
     ) {
         Image(
             painter = painterResource(R.drawable.autonexis_emblem),
-            contentDescription = "Autonexis",
+            contentDescription = stringResource(R.string.brand_name),
             modifier = Modifier.size(72.dp),
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
@@ -308,24 +318,24 @@ private fun InitialErrorState(message: String, onRetry: () -> Unit, onBack: () -
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Could not load maintenance history",
+            text = stringResource(R.string.could_not_load_maintenance_history),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onBack) { Text("Back to vehicle details") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_vehicle_details)) }
     }
 }
 
 @Composable
 private fun EmptyMaintenanceState() {
     InfoCard {
-        Text("No maintenance records", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.no_maintenance_records), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            text = "No maintenance records found for this vehicle yet.",
+            text = stringResource(R.string.no_maintenance_records_message),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

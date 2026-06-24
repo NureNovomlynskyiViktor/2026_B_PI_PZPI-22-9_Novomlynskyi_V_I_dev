@@ -88,9 +88,9 @@ class MaintenanceHistoryStateTest {
             ),
         )
 
-        assertEquals(listOf("2026", "Date unknown"), sections.map { it.label })
+        assertEquals(listOf("2026", MaintenanceHistoryPresentation.DATE_UNKNOWN), sections.map { it.label })
         assertEquals(listOf("a"), sections.first { it.label == "2026" }.records.map { it.id })
-        assertEquals(listOf("b"), sections.first { it.label == "Date unknown" }.records.map { it.id })
+        assertEquals(listOf("b"), sections.first { it.label == MaintenanceHistoryPresentation.DATE_UNKNOWN }.records.map { it.id })
     }
 
     @Test

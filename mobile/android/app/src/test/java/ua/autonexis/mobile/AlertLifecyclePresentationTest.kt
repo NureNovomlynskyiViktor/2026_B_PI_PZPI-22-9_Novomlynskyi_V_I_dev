@@ -1,6 +1,7 @@
 package ua.autonexis.mobile
 
 import kotlin.test.Test
+import ua.autonexis.mobile.ui.UiStringResources
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -59,10 +60,7 @@ class AlertLifecyclePresentationTest {
 
     @Test
     fun formatsReadableParameterAndTimestamp() {
-        assertEquals(
-            "Engine temperature",
-            AlertLifecyclePresentation.readableParameter("engine_temperature"),
-        )
+        assertEquals(R.string.metric_engine_temperature, UiStringResources.metricLabelRes("engine_temperature"))
         assertEquals(
             "2026-06-18 10:15:30",
             AlertLifecyclePresentation.displayTimestamp("2026-06-18T10:15:30Z"),
@@ -155,8 +153,8 @@ class AlertLifecyclePresentationTest {
         )
 
         assertEquals(
-            "Resolved by technical specialist",
-            AlertLifecyclePresentation.resolvedHistoryLabel(alert),
+            R.string.resolved_by_technical_specialist,
+            AlertLifecyclePresentation.resolvedHistoryLabelRes(alert),
         )
         assertEquals(
             request,
@@ -171,8 +169,8 @@ class AlertLifecyclePresentationTest {
         val alert = alert("legacy", "resolved")
 
         assertEquals(
-            "Legacy/manual incident history",
-            AlertLifecyclePresentation.resolvedHistoryLabel(alert),
+            R.string.legacy_manual_incident_history,
+            AlertLifecyclePresentation.resolvedHistoryLabelRes(alert),
         )
         assertNull(AlertLifecyclePresentation.linkedResolutionServiceRequest(alert, emptyList()))
     }

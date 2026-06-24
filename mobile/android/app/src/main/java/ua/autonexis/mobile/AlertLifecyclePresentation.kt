@@ -1,5 +1,6 @@
 package ua.autonexis.mobile
 
+import androidx.annotation.StringRes
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -30,23 +31,6 @@ object AlertLifecyclePresentation {
         )
     }
 
-    fun readableParameter(type: String): String {
-        return when (type) {
-            "engine_temperature" -> "Engine temperature"
-            "battery_voltage" -> "Battery voltage"
-            "vibration_level" -> "Vibration level"
-            "rpm" -> "RPM"
-            "speed" -> "Speed"
-            "fuel_level" -> "Fuel level"
-            else -> type
-                .replace('_', ' ')
-                .trim()
-                .replaceFirstChar { char ->
-                    if (char.isLowerCase()) char.titlecase() else char.toString()
-                }
-                .ifBlank { "Vehicle condition" }
-        }
-    }
 
     fun displayTimestamp(value: String?): String {
         if (value.isNullOrBlank()) {
@@ -97,11 +81,12 @@ object AlertLifecyclePresentation {
         return requests.firstOrNull { request -> request.id == requestId }
     }
 
-    fun resolvedHistoryLabel(alert: Alert): String {
+    @StringRes
+    fun resolvedHistoryLabelRes(alert: Alert): Int {
         return if (alert.resolvedByUserId.isNullOrBlank()) {
-            "Legacy/manual incident history"
+            R.string.legacy_manual_incident_history
         } else {
-            "Resolved by technical specialist"
+            R.string.resolved_by_technical_specialist
         }
     }
 

@@ -33,12 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.NotificationPresentation
 import ua.autonexis.mobile.OwnerNotification
 import ua.autonexis.mobile.R
+import ua.autonexis.mobile.ui.UiStringResources
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
@@ -84,10 +87,10 @@ internal fun NotificationsRoot(
         ) {
             when {
                 state.isLoading && state.items.isEmpty() -> BrandedLoadingState(
-                    message = state.message ?: "Loading notifications...",
+                    message = state.message ?: stringResource(R.string.loading_notifications),
                 )
                 state.isError && state.items.isEmpty() -> InitialErrorState(
-                    message = state.message ?: "Could not load notifications.",
+                    message = state.message ?: stringResource(R.string.could_not_load_notifications_message),
                     onRetry = onRetry,
                     onBackToVehicles = onBackToVehicles,
                 )
@@ -100,6 +103,18 @@ internal fun NotificationsRoot(
             }
         }
     }
+}
+
+@Composable
+private fun localizedNotificationType(notificationType: String): String {
+    return UiStringResources.notificationTypeLabelRes(notificationType)?.let { stringResource(it) }
+        ?: NotificationPresentation.typeLabel(notificationType)
+}
+
+@Composable
+private fun localizedSeverityLabel(severity: String): String {
+    return UiStringResources.statusLabelRes(severity.lowercase())?.let { stringResource(it) }
+        ?: severity
 }
 
 @Composable
@@ -116,23 +131,23 @@ private fun NotificationsTopBar(
             horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBackToVehicles, enabled = !isBusy) { Text("Vehicles") }
+            TextButton(onClick = onBackToVehicles, enabled = !isBusy) { Text(stringResource(R.string.nav_vehicles)) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Notifications",
+                    text = stringResource(R.string.notifications_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Vehicle alerts and service-request updates",
+                    text = stringResource(R.string.notifications_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onRefresh, enabled = !isBusy) { Text("Refresh") }
+            TextButton(onClick = onRefresh, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -167,7 +182,7 @@ private fun NotificationsContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing notifications...") }
+            item { InlineProgress(stringResource(R.string.refreshing_notifications)) }
         }
         if (visibleItems.isEmpty()) {
             item { EmptyNotificationsState(state.showUnreadOnly) }
@@ -192,9 +207,9 @@ private fun SummaryCard(
     onToggleUnreadOnly: () -> Unit,
 ) {
     InfoCard {
-        Text("Notification center", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.notification_center), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            text = "You have $unreadCount unread notification${if (unreadCount == 1) "" else "s"} out of $totalCount.",
+            text = pluralStringResource(R.plurals.notification_summary_count, unreadCount, unreadCount, totalCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(
@@ -203,7 +218,7 @@ private fun SummaryCard(
                 .fillMaxWidth()
                 .height(52.dp),
         ) {
-            Text(if (showUnreadOnly) "Show all notifications" else "Hide read notifications")
+            Text(if (showUnreadOnly) stringResource(R.string.show_all_notifications) else stringResource(R.string.hide_read_notifications))
         }
     }
 }
@@ -246,12 +261,12 @@ private fun NotificationCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (isUnread) "Unread" else "Read",
+                        text = if (isUnread) stringResource(R.string.unread) else stringResource(R.string.read),
                         color = if (isUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
-                        text = "- ${NotificationPresentation.typeLabel(notification.notificationType)}",
+                        text = "- ${localizedNotificationType(notification.notificationType)}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
@@ -259,16 +274,16 @@ private fun NotificationCard(
                     )
                 }
                 Text(
-                    text = notification.title.ifBlank { "Notification" },
+                    text = notification.title.ifBlank { stringResource(R.string.notification_fallback_title) },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 NotificationPresentation.severityLabel(notification)?.let { severity ->
-                    Pill("Severity: $severity", severityTone(severity))
+                    Pill(stringResource(R.string.severity_label, localizedSeverityLabel(severity)), severityTone(severity))
                 }
                 Text(notification.message)
                 Text(
-                    text = "Created: ${NotificationsPresentation.displayTimestamp(notification.createdAt)}",
+                    text = stringResource(R.string.created_colon_label, NotificationsPresentation.displayTimestamp(notification.createdAt)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -279,7 +294,7 @@ private fun NotificationCard(
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
-                        Text("View service request")
+                        Text(stringResource(R.string.view_service_request))
                     }
                 }
                 if (isUnread) {
@@ -290,7 +305,7 @@ private fun NotificationCard(
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
-                        Text(if (isMarkingRead) "Marking..." else "Mark as read")
+                        Text(if (isMarkingRead) stringResource(R.string.marking) else stringResource(R.string.mark_as_read))
                     }
                 }
             }
@@ -309,7 +324,7 @@ private fun BrandedLoadingState(message: String) {
     ) {
         Image(
             painter = painterResource(R.drawable.autonexis_emblem),
-            contentDescription = "Autonexis",
+            contentDescription = stringResource(R.string.brand_name),
             modifier = Modifier.size(72.dp),
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
@@ -332,12 +347,12 @@ private fun InitialErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.could_not_load_notifications), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onBackToVehicles) { Text("Back to vehicles") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onBackToVehicles) { Text(stringResource(R.string.back_to_vehicles)) }
     }
 }
 
@@ -345,15 +360,15 @@ private fun InitialErrorState(
 private fun EmptyNotificationsState(showUnreadOnly: Boolean) {
     InfoCard {
         Text(
-            text = if (showUnreadOnly) "No unread notifications" else "No notifications yet",
+            text = if (showUnreadOnly) stringResource(R.string.no_unread_notifications) else stringResource(R.string.no_notifications_yet),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
         Text(
             text = if (showUnreadOnly) {
-                "Read notifications are hidden. Switch back to show all notifications."
+                stringResource(R.string.read_notifications_hidden)
             } else {
-                "Vehicle alerts and service-request updates will appear here."
+                stringResource(R.string.notifications_empty_message)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

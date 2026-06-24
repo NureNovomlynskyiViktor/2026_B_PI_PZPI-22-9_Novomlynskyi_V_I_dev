@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.service
+package ua.autonexis.mobile.ui.service
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,16 +37,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.R
 import ua.autonexis.mobile.ServiceRequest
 import ua.autonexis.mobile.ServiceRequestDraft
+import ua.autonexis.mobile.ui.UiStringResources
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
@@ -77,10 +81,11 @@ internal fun ServiceRequestsRoot(
     onConfirmCancel: (String) -> Unit,
 ) {
     val selectedRequest = state.requests.firstOrNull { it.id == state.selectedRequestId }
+    val createManualServiceRequestLabel = stringResource(R.string.create_manual_service_request)
     val title = when (state.destination) {
-        ServiceRequestsDestination.LIST -> "Service requests"
-        ServiceRequestsDestination.DETAILS -> "Request details"
-        ServiceRequestsDestination.CREATE -> "Create request"
+        ServiceRequestsDestination.LIST -> stringResource(R.string.service_requests)
+        ServiceRequestsDestination.DETAILS -> stringResource(R.string.request_details)
+        ServiceRequestsDestination.CREATE -> stringResource(R.string.create_request)
     }
 
     Scaffold(
@@ -122,7 +127,7 @@ internal fun ServiceRequestsRoot(
                     containerColor = AutonexisColors.ElectricBlue,
                     contentColor = AutonexisColors.White,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.semantics { contentDescription = "Create manual service request" },
+                    modifier = Modifier.semantics { contentDescription = createManualServiceRequestLabel },
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
@@ -133,7 +138,7 @@ internal fun ServiceRequestsRoot(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
-                        Text("Create request")
+                        Text(stringResource(R.string.create_request))
                     }
                 }
             }
@@ -145,9 +150,9 @@ internal fun ServiceRequestsRoot(
                 .padding(padding),
         ) {
             when {
-                state.isLoading && state.requests.isEmpty() -> LoadingState(state.message ?: "Loading service requests...")
+                state.isLoading && state.requests.isEmpty() -> LoadingState(state.message ?: stringResource(R.string.loading_service_requests))
                 state.isError && state.requests.isEmpty() && state.destination == ServiceRequestsDestination.LIST -> InitialErrorState(
-                    message = state.message ?: "Could not load service requests.",
+                    message = state.message ?: stringResource(R.string.could_not_load_service_requests_message),
                     onRetry = onRefresh,
                     onBack = onBackToVehicleDetails,
                 )
@@ -186,6 +191,27 @@ internal fun ServiceRequestsRoot(
 }
 
 @Composable
+private fun localizedStatusLabel(status: String): String {
+    return UiStringResources.statusLabelRes(status)?.let { stringResource(it) }
+        ?: ServiceRequestsPresentation.statusLabel(status)
+}
+
+@Composable
+private fun localizedPriorityLabel(priority: String): String {
+    return UiStringResources.priorityLabelRes(priority)?.let { stringResource(it) }
+        ?: ServiceRequestsPresentation.priorityLabel(priority)
+}
+
+@Composable
+private fun specialistAssignmentLabel(request: ServiceRequest): String {
+    return if (request.assignedSpecialistId.isNullOrBlank()) {
+        stringResource(R.string.no_specialist_assigned)
+    } else {
+        stringResource(R.string.specialist_assigned)
+    }
+}
+
+@Composable
 private fun ServiceRequestsListContent(
     state: ServiceRequestsUiState,
     onOpenDetails: (String) -> Unit,
@@ -206,7 +232,7 @@ private fun ServiceRequestsListContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing service requests...") }
+            item { InlineProgress(stringResource(R.string.refreshing_service_requests)) }
         }
         if (state.requests.isEmpty()) {
             item { EmptyRequestsState(state.mode, onCreateManualRequest) }
@@ -231,7 +257,7 @@ private fun ServiceRequestDetailsContent(
 ) {
     if (request == null) {
         InitialErrorState(
-            message = "The selected service request is no longer available.",
+            message = stringResource(R.string.selected_request_missing),
             onRetry = onBackToList,
             onBack = onBackToList,
         )
@@ -260,30 +286,30 @@ private fun ServiceRequestDetailsContent(
                     InfoText(ServiceRequestsPresentation.vehicleLabel(request, state.vehicleLabels))
                 }
                 if (ServiceRequestsPresentation.createdFromAlert(request)) {
-                    InfoText("Created from vehicle alert")
+                    InfoText(stringResource(R.string.created_from_vehicle_alert))
                 } else {
-                    InfoText("Manual owner request")
+                    InfoText(stringResource(R.string.manual_owner_request))
                 }
-                InfoText(ServiceRequestsPresentation.specialistAssignmentLabel(request))
+                InfoText(specialistAssignmentLabel(request))
                 request.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
-                    DetailBlock("Result summary", result)
+                    DetailBlock(stringResource(R.string.result_summary), result)
                 }
             }
         }
         item {
             InfoCard {
-                SectionHeader("Timeline")
-                TimestampLine("Created", request.createdAt)
-                TimestampLine("Updated", request.updatedAt)
-                TimestampLine("Assigned", request.assignedAt)
-                TimestampLine("Started", request.startedAt)
-                TimestampLine("Completed", request.completedAt)
-                TimestampLine("Cancelled", request.cancelledAt)
+                SectionHeader(stringResource(R.string.timeline))
+                TimestampLine(stringResource(R.string.created_label), request.createdAt)
+                TimestampLine(stringResource(R.string.updated_label), request.updatedAt)
+                TimestampLine(stringResource(R.string.assigned_label), request.assignedAt)
+                TimestampLine(stringResource(R.string.started_label), request.startedAt)
+                TimestampLine(stringResource(R.string.completed_label), request.completedAt)
+                TimestampLine(stringResource(R.string.cancelled_label), request.cancelledAt)
             }
         }
         item {
             InfoCard {
-                SectionHeader("Actions")
+                SectionHeader(stringResource(R.string.actions))
                 if (ServiceRequestsPresentation.canCancel(request)) {
                     Button(
                         onClick = { onRequestCancel(request.id) },
@@ -292,10 +318,10 @@ private fun ServiceRequestDetailsContent(
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
-                        Text(if (state.cancellingRequestId == request.id) "Cancelling..." else "Cancel request")
+                        Text(if (state.cancellingRequestId == request.id) stringResource(R.string.cancelling) else stringResource(R.string.cancel_request))
                     }
                 } else {
-                    EmptyText("No owner actions are available for this request state.")
+                    EmptyText(stringResource(R.string.no_owner_actions))
                 }
                 OutlinedButton(
                     onClick = onBackToList,
@@ -303,7 +329,7 @@ private fun ServiceRequestDetailsContent(
                         .fillMaxWidth()
                         .height(52.dp),
                 ) {
-                    Text("Back to requests")
+                    Text(stringResource(R.string.back_to_requests))
                 }
             }
         }
@@ -326,16 +352,16 @@ private fun ServiceRequestFormContent(
         verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
     ) {
         InfoCard {
-            SectionHeader("Service request")
+            SectionHeader(stringResource(R.string.service_request))
             Text(
-                text = "Describe what should be checked by a technical specialist.",
+                text = stringResource(R.string.service_request_description),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!state.draft.sourceAlertId.isNullOrBlank()) {
-                InfoText("Linked to a vehicle alert")
-                InfoText("Creating this request will not resolve the alert automatically.")
+                InfoText(stringResource(R.string.linked_to_vehicle_alert))
+                InfoText(stringResource(R.string.request_does_not_resolve_alert))
             } else {
-                InfoText("Manual request. It is not linked to an alert.")
+                InfoText(stringResource(R.string.manual_request_not_linked))
             }
         }
         InfoCard {
@@ -343,7 +369,7 @@ private fun ServiceRequestFormContent(
                 value = state.draft.title,
                 onValueChange = onTitleChange,
                 enabled = !state.isSubmitting,
-                label = { Text("Title") },
+                label = { Text(stringResource(R.string.title_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -351,11 +377,11 @@ private fun ServiceRequestFormContent(
                 value = state.draft.description,
                 onValueChange = onDescriptionChange,
                 enabled = !state.isSubmitting,
-                label = { Text("Description") },
+                label = { Text(stringResource(R.string.description_label)) },
                 minLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text("Priority", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.priority), style = MaterialTheme.typography.labelLarge)
             PrioritySelector(
                 selectedPriority = state.draft.priority,
                 enabled = !state.isSubmitting,
@@ -371,7 +397,7 @@ private fun ServiceRequestFormContent(
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text(if (state.isSubmitting) "Creating..." else "Create request")
+                Text(if (state.isSubmitting) stringResource(R.string.creating) else stringResource(R.string.create_request))
             }
         }
     }
@@ -393,7 +419,7 @@ private fun ServiceRequestsTopBar(
             horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack, enabled = !isBusy) { Text("Back") }
+            TextButton(onClick = onBack, enabled = !isBusy) { Text(stringResource(R.string.back)) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -410,7 +436,7 @@ private fun ServiceRequestsTopBar(
                 )
             }
             onRefresh?.let {
-                TextButton(onClick = it, enabled = !isBusy) { Text("Refresh") }
+                TextButton(onClick = it, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
             }
         }
     }
@@ -422,19 +448,19 @@ private fun SummaryCard(mode: ServiceRequestsMode, requests: List<ServiceRequest
     val completedCount = requests.count { it.status.equals("completed", ignoreCase = true) }
     val cancelledCount = requests.count { it.status.equals("cancelled", ignoreCase = true) }
     InfoCard {
-        SectionHeader(if (mode == ServiceRequestsMode.GLOBAL) "All service requests" else "Vehicle service requests")
+        SectionHeader(if (mode == ServiceRequestsMode.GLOBAL) stringResource(R.string.all_service_requests) else stringResource(R.string.vehicle_service_requests))
         Text(
             text = if (mode == ServiceRequestsMode.GLOBAL) {
-                "Track diagnostics and repair work across your vehicles."
+                stringResource(R.string.global_requests_description)
             } else {
-                "Track diagnostics and repair work for this vehicle."
+                stringResource(R.string.vehicle_requests_description)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-            MetricTile("Open", openCount.toString(), Modifier.weight(1f))
-            MetricTile("Completed", completedCount.toString(), Modifier.weight(1f))
-            MetricTile("Cancelled", cancelledCount.toString(), Modifier.weight(1f))
+            MetricTile(stringResource(R.string.open), openCount.toString(), Modifier.weight(1f))
+            MetricTile(stringResource(R.string.status_completed), completedCount.toString(), Modifier.weight(1f))
+            MetricTile(stringResource(R.string.status_cancelled), cancelledCount.toString(), Modifier.weight(1f))
         }
     }
 }
@@ -442,12 +468,12 @@ private fun SummaryCard(mode: ServiceRequestsMode, requests: List<ServiceRequest
 @Composable
 private fun EmptyRequestsState(mode: ServiceRequestsMode, onCreateManualRequest: () -> Unit) {
     InfoCard {
-        SectionHeader("No service requests yet")
+        SectionHeader(stringResource(R.string.no_service_requests_yet))
         Text(
             text = if (mode == ServiceRequestsMode.GLOBAL) {
-                "Requests from all connected vehicles will appear here. Create a request from a vehicle details screen."
+                stringResource(R.string.global_no_requests_message)
             } else {
-                "Create a manual request when you want a technical specialist to inspect this vehicle."
+                stringResource(R.string.vehicle_no_requests_message)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -458,7 +484,7 @@ private fun EmptyRequestsState(mode: ServiceRequestsMode, onCreateManualRequest:
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
-                Text("Create request")
+                Text(stringResource(R.string.create_request))
             }
         }
     }
@@ -466,10 +492,11 @@ private fun EmptyRequestsState(mode: ServiceRequestsMode, onCreateManualRequest:
 
 @Composable
 private fun ServiceRequestListCard(request: ServiceRequest, vehicleLabel: String?, onClick: () -> Unit) {
+    val openServiceRequestDescription = stringResource(R.string.open_service_request_cd, request.title)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Open service request ${request.title}" }
+            .semantics { contentDescription = openServiceRequestDescription }
             .clickable(role = Role.Button, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -485,13 +512,13 @@ private fun ServiceRequestListCard(request: ServiceRequest, vehicleLabel: String
             StatusAndPriorityRow(request)
             Text(request.description, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (ServiceRequestsPresentation.createdFromAlert(request)) {
-                InfoText("Created from vehicle alert")
+                InfoText(stringResource(R.string.created_from_vehicle_alert))
             }
-            InfoText(ServiceRequestsPresentation.specialistAssignmentLabel(request))
+            InfoText(specialistAssignmentLabel(request))
             request.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
-                Text("Result: $result", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(stringResource(R.string.result_label, result), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
-            DetailLine("Created", displayTimestamp(request.createdAt))
+            DetailLine(stringResource(R.string.created_label), displayTimestamp(request.createdAt))
         }
     }
 }
@@ -500,11 +527,11 @@ private fun ServiceRequestListCard(request: ServiceRequest, vehicleLabel: String
 private fun StatusAndPriorityRow(request: ServiceRequest) {
     Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
         Badge(
-            label = ServiceRequestsPresentation.statusLabel(request.status),
+            label = localizedStatusLabel(request.status),
             color = statusTone(request.status),
         )
         Badge(
-            label = ServiceRequestsPresentation.priorityLabel(request.priority),
+            label = localizedPriorityLabel(request.priority),
             color = priorityTone(request.priority),
         )
     }
@@ -516,25 +543,38 @@ private fun PrioritySelector(
     enabled: Boolean,
     onPriorityChange: (String) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
         listOf("low", "normal", "high").forEach { priority ->
             val selected = ServiceRequestsPresentation.normalizedPriority(selectedPriority) == priority
-            val label = ServiceRequestsPresentation.priorityLabel(priority)
+            val label = localizedPriorityLabel(priority)
             if (selected) {
                 Button(
                     onClick = { onPriorityChange(priority) },
                     enabled = enabled,
                     modifier = Modifier.weight(1f),
-                ) { Text(label) }
+                ) { PriorityButtonLabel(label) }
             } else {
                 OutlinedButton(
                     onClick = { onPriorityChange(priority) },
                     enabled = enabled,
                     modifier = Modifier.weight(1f),
-                ) { Text(label) }
+                ) { PriorityButtonLabel(label) }
             }
         }
     }
+}
+
+
+@Composable
+private fun PriorityButtonLabel(label: String) {
+    Text(
+        text = label,
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+    )
 }
 
 @Composable
@@ -545,17 +585,17 @@ private fun CancelConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cancel this service request?") },
+        title = { Text(stringResource(R.string.cancel_service_request_title)) },
         text = {
             Text(
-                "The request \"${request.title}\" is still pending. Cancelling it cannot be undone from the mobile app.",
+                stringResource(R.string.cancel_service_request_message, request.title),
             )
         },
         confirmButton = {
-            Button(onClick = onConfirm) { Text("Cancel request") }
+            Button(onClick = onConfirm) { Text(stringResource(R.string.cancel_request)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Keep request") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_request)) }
         },
     )
 }
@@ -584,12 +624,12 @@ private fun InitialErrorState(message: String, onRetry: () -> Unit, onBack: () -
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load service requests", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.could_not_load_service_requests), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onBack) { Text("Back to vehicle details") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_vehicle_details)) }
     }
 }
 

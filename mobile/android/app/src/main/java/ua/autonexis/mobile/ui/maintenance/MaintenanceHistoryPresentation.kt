@@ -21,6 +21,8 @@ internal data class MaintenanceTimelineSection(
 )
 
 internal object MaintenanceHistoryPresentation {
+    const val DATE_UNKNOWN = "__date_unknown__"
+    const val MAINTENANCE_RECORD_FALLBACK = "__maintenance_record__"
     fun newestFirst(records: List<MaintenanceRecord>): List<MaintenanceRecord> {
         return records.sortedWith(
             compareByDescending<MaintenanceRecord> { serviceDateSortValue(it.serviceDate) }
@@ -42,7 +44,7 @@ internal object MaintenanceHistoryPresentation {
         return MaintenanceSummary(
             totalRecords = records.size,
             latestServiceDate = serviceDateLabel(latest),
-            latestServiceTitle = latest.title.ifBlank { "Maintenance record" },
+            latestServiceTitle = latest.title.ifBlank { MAINTENANCE_RECORD_FALLBACK },
             currentYearCount = parsedDates
                 .takeIf { it.isNotEmpty() }
                 ?.count { it.year == currentYear },
@@ -52,7 +54,7 @@ internal object MaintenanceHistoryPresentation {
     fun timelineSections(records: List<MaintenanceRecord>): List<MaintenanceTimelineSection> {
         return newestFirst(records)
             .groupBy { record ->
-                parseServiceDate(record.serviceDate)?.year?.toString() ?: "Date unknown"
+                parseServiceDate(record.serviceDate)?.year?.toString() ?: DATE_UNKNOWN
             }
             .map { (label, sectionRecords) ->
                 MaintenanceTimelineSection(label = label, records = sectionRecords)
@@ -62,7 +64,7 @@ internal object MaintenanceHistoryPresentation {
     fun serviceDateLabel(record: MaintenanceRecord): String {
         return parseServiceDate(record.serviceDate)?.toString()
             ?: record.serviceDate.takeIf { it.isNotBlank() }
-            ?: "Date unknown"
+            ?: DATE_UNKNOWN
     }
 
     fun createdAtLabel(record: MaintenanceRecord): String {

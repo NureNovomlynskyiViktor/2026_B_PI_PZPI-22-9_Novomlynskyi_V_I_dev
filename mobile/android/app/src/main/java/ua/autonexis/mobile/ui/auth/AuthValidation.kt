@@ -1,7 +1,10 @@
 package ua.autonexis.mobile.ui.auth
 
+import ua.autonexis.mobile.R
+
 internal data class PasswordRequirement(
     val label: String,
+    val labelRes: Int,
     val isSatisfied: Boolean,
 )
 
@@ -42,11 +45,11 @@ internal fun registrationValidationError(
 }
 
 internal fun passwordRequirements(password: String): List<PasswordRequirement> = listOf(
-    PasswordRequirement("At least 8 characters", password.length >= 8),
-    PasswordRequirement("Uppercase letter", password.any { it.isUpperCase() }),
-    PasswordRequirement("Lowercase letter", password.any { it.isLowerCase() }),
-    PasswordRequirement("Digit", password.any { it.isDigit() }),
-    PasswordRequirement("Special character", password.any { !it.isLetterOrDigit() && !it.isWhitespace() }),
+    PasswordRequirement("At least 8 characters", R.string.password_req_min_length, password.length >= 8),
+    PasswordRequirement("Uppercase letter", R.string.password_req_uppercase, password.any { it.isUpperCase() }),
+    PasswordRequirement("Lowercase letter", R.string.password_req_lowercase, password.any { it.isLowerCase() }),
+    PasswordRequirement("Digit", R.string.password_req_digit, password.any { it.isDigit() }),
+    PasswordRequirement("Special character", R.string.password_req_special, password.any { !it.isLetterOrDigit() && !it.isWhitespace() }),
 )
 
 internal fun isStrongPassword(value: String): Boolean = passwordRequirements(value).all { it.isSatisfied }

@@ -1,5 +1,6 @@
 package ua.autonexis.mobile.ui.vehicle
 
+import androidx.annotation.StringRes
 import ua.autonexis.mobile.Alert
 import ua.autonexis.mobile.AlertLifecyclePresentation
 import ua.autonexis.mobile.ServiceRequest
@@ -12,7 +13,7 @@ internal data class ResolvedIncidentPreview(
     val maximumSeverity: String,
     val resolvedTimestamp: String,
     val occurrenceCount: Int,
-    val resolutionLabel: String,
+    @StringRes val resolutionLabelRes: Int,
 )
 
 internal object VehicleDetailsPresentation {
@@ -23,13 +24,6 @@ internal object VehicleDetailsPresentation {
         return if (normalized in supportedStatuses) normalized.uppercase(Locale.US) else "UNKNOWN"
     }
 
-    fun statusDescription(status: String): String? {
-        return if (statusLabel(status) == "UNKNOWN") {
-            "Waiting for the first telemetry reading."
-        } else {
-            null
-        }
-    }
 
     fun telemetryMetrics(record: TelemetryRecord): List<Pair<String, String>> = listOf(
         "Engine temperature" to formatOneDecimal(record.engineTemperature, "\u00B0C"),
@@ -57,11 +51,11 @@ internal object VehicleDetailsPresentation {
 
     fun resolvedIncidentPreview(alert: Alert): ResolvedIncidentPreview {
         return ResolvedIncidentPreview(
-            parameter = AlertLifecyclePresentation.readableParameter(alert.type),
+            parameter = alert.type,
             maximumSeverity = alert.severity.uppercase(Locale.US),
             resolvedTimestamp = AlertLifecyclePresentation.displayTimestamp(alert.resolvedAt),
             occurrenceCount = alert.occurrenceCount,
-            resolutionLabel = AlertLifecyclePresentation.resolvedHistoryLabel(alert),
+            resolutionLabelRes = AlertLifecyclePresentation.resolvedHistoryLabelRes(alert),
         )
     }
 

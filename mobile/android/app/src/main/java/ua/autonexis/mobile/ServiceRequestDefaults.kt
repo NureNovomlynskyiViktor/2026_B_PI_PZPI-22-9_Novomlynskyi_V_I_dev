@@ -1,14 +1,13 @@
 package ua.autonexis.mobile
 
 object ServiceRequestDefaults {
-    fun fromAlert(alert: Alert): ServiceRequestDraft {
-        val title = "${AlertLifecyclePresentation.readableParameter(alert.type)} alert"
+    fun fromAlert(alert: Alert, title: String, recommendationLabel: String): ServiceRequestDraft {
         val descriptionParts = mutableListOf<String>()
         if (alert.message.isNotBlank()) {
             descriptionParts += alert.message
         }
         if (!alert.recommendation.isNullOrBlank()) {
-            descriptionParts += "Recommendation: ${alert.recommendation}"
+            descriptionParts += "$recommendationLabel: ${alert.recommendation}"
         }
 
         return ServiceRequestDraft(

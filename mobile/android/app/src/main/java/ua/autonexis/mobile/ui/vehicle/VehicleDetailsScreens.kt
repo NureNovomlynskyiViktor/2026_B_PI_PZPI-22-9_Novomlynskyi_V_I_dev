@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.vehicle
+package ua.autonexis.mobile.ui.vehicle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,7 @@ import ua.autonexis.mobile.ServiceRequestDraft
 import ua.autonexis.mobile.TelemetryRecord
 import ua.autonexis.mobile.ThresholdRule
 import ua.autonexis.mobile.VehicleStatus
+import ua.autonexis.mobile.ui.UiStringResources
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
@@ -80,9 +83,9 @@ internal fun VehicleDetailsRoot(
         topBar = {
             VehicleTopBar(
                 title = if (state.destination == VehicleDetailsDestination.RESOLVED_HISTORY) {
-                    "Resolved incidents"
+                    stringResource(R.string.resolved_incidents)
                 } else {
-                    data?.status?.vehicle?.let { "${it.brand} ${it.model}".trim() } ?: "Vehicle details"
+                    data?.status?.vehicle?.let { "${it.brand} ${it.model}".trim() } ?: stringResource(R.string.vehicle_details)
                 },
                 isBusy = state.isLoading || state.isRefreshing,
                 onBack = if (state.destination == VehicleDetailsDestination.RESOLVED_HISTORY) onBackToOverview else onBackToVehicles,
@@ -106,9 +109,9 @@ internal fun VehicleDetailsRoot(
                 .padding(padding),
         ) {
             when {
-                state.isLoading && data == null -> VehicleLoadingState(state.message ?: "Loading vehicle status...")
+                state.isLoading && data == null -> VehicleLoadingState(state.message ?: stringResource(R.string.loading_vehicle_status))
                 state.isError && data == null -> VehicleInitialErrorState(
-                    message = state.message ?: "Could not load vehicle details.",
+                    message = state.message ?: stringResource(R.string.could_not_load_vehicle_details_message),
                     onRetry = onRefresh,
                     onBack = onBackToVehicles,
                 )
@@ -170,7 +173,7 @@ private fun VehicleDetailsContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing status...") }
+            item { InlineProgress(stringResource(R.string.refreshing_status)) }
         }
         inspectionAlert?.let { alert ->
             item { InspectionRecommendedBanner(alert) }
@@ -192,10 +195,10 @@ private fun VehicleDetailsContent(
         }
         item {
             AlertSectionCard(
-                title = "Active conditions",
-                description = "Condition is currently detected.",
+                title = stringResource(R.string.active_conditions),
+                description = stringResource(R.string.active_conditions_description),
                 alerts = groups.active,
-                emptyMessage = "No active conditions. The vehicle is currently within configured monitoring limits.",
+                emptyMessage = stringResource(R.string.active_conditions_empty),
                 section = VehicleAlertSection.ACTIVE,
                 serviceRequests = data.serviceRequests,
                 vehicleId = vehicleId,
@@ -204,10 +207,10 @@ private fun VehicleDetailsContent(
         }
         item {
             AlertSectionCard(
-                title = "Cleared - awaiting inspection",
-                description = "Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required.",
+                title = stringResource(R.string.cleared_awaiting_inspection),
+                description = stringResource(R.string.cleared_awaiting_inspection_description),
                 alerts = groups.cleared,
-                emptyMessage = "No cleared incidents are awaiting inspection.",
+                emptyMessage = stringResource(R.string.cleared_awaiting_inspection_empty),
                 section = VehicleAlertSection.CLEARED,
                 serviceRequests = data.serviceRequests,
                 vehicleId = vehicleId,
@@ -223,10 +226,10 @@ private fun VehicleDetailsContent(
         if (groups.historicalOther.isNotEmpty()) {
             item {
                 AlertSectionCard(
-                    title = "Other incidents",
-                    description = "Historical incidents with a newer lifecycle status.",
+                    title = stringResource(R.string.other_incidents),
+                    description = stringResource(R.string.other_incidents_description),
                     alerts = groups.historicalOther,
-                    emptyMessage = "No other incidents are recorded for this vehicle.",
+                    emptyMessage = stringResource(R.string.other_incidents_empty),
                     section = VehicleAlertSection.OTHER,
                     serviceRequests = data.serviceRequests,
                     vehicleId = vehicleId,
@@ -235,6 +238,29 @@ private fun VehicleDetailsContent(
             }
         }
         item { ThresholdsCard(data.thresholds) }
+    }
+}
+
+@Composable
+private fun localizedMetricLabel(metric: String): String {
+    return UiStringResources.metricLabelRes(metric)?.let { stringResource(it) }
+        ?: metric.replace('_', ' ').replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase() else char.toString() }
+}
+
+@Composable
+private fun localizedStatusLabel(status: String?): String {
+    val raw = status.orEmpty()
+    return UiStringResources.statusLabelRes(raw)?.let { stringResource(it) }
+        ?: raw.replace('_', ' ').replaceFirstChar { char -> if (char.isLowerCase()) char.titlecase() else char.toString() }.ifBlank { stringResource(R.string.unknown) }
+}
+
+@Composable
+private fun localizedTelemetryMetrics(telemetry: TelemetryRecord): List<Pair<String, String>> {
+    val values = VehicleDetailsPresentation.telemetryMetrics(telemetry)
+    val keys = listOf("engine_temperature", "battery_voltage", "vibration_level", "rpm", "speed", "fuel_level")
+    return values.mapIndexed { index, metric ->
+        val label = keys.getOrNull(index)?.let { localizedMetricLabel(it) } ?: metric.first
+        label to metric.second
     }
 }
 
@@ -248,7 +274,7 @@ private fun VehicleTopBar(title: String, isBusy: Boolean, onBack: () -> Unit, on
             horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack, enabled = !isBusy) { Text("Back") }
+            TextButton(onClick = onBack, enabled = !isBusy) { Text(stringResource(R.string.back)) }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
@@ -257,7 +283,7 @@ private fun VehicleTopBar(title: String, isBusy: Boolean, onBack: () -> Unit, on
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            TextButton(onClick = onRefresh, enabled = !isBusy) { Text("Refresh") }
+            TextButton(onClick = onRefresh, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -265,7 +291,7 @@ private fun VehicleTopBar(title: String, isBusy: Boolean, onBack: () -> Unit, on
 @Composable
 private fun VehicleSummaryHeroCard(status: VehicleStatus) {
     val vehicle = status.vehicle
-    val label = VehicleDetailsPresentation.statusLabel(status.overallStatus)
+    val label = localizedStatusLabel(status.overallStatus)
     val tone = statusTone(label)
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -318,15 +344,15 @@ private fun VehicleSummaryHeroCard(status: VehicleStatus) {
                     .padding(AutonexisSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
             ) {
-                Text("Overall technical status", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.overall_technical_status), style = MaterialTheme.typography.labelLarge)
                 Text(
                     text = label,
                     color = tone,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                VehicleDetailsPresentation.statusDescription(status.overallStatus)?.let { description ->
-                    Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (VehicleDetailsPresentation.statusLabel(status.overallStatus) == "UNKNOWN") {
+                    Text(stringResource(R.string.waiting_first_telemetry_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -341,15 +367,15 @@ private fun InspectionRecommendedBanner(alert: Alert) {
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
         ) {
             Text(
-                text = "Current telemetry is normal, but inspection is still recommended.",
+                text = stringResource(R.string.inspection_recommended_title),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            Text("Incident: ${AlertLifecyclePresentation.readableParameter(alert.type)}")
-            Text("Occurrences: ${alert.occurrenceCount}")
-            Text("Last triggered: ${AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)}")
-            Text("Cleared: ${AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)}")
+            Text(stringResource(R.string.incident_label, localizedMetricLabel(alert.type)))
+            Text(stringResource(R.string.occurrences_label, alert.occurrenceCount))
+            Text(stringResource(R.string.last_triggered_label, AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt)))
+            Text(stringResource(R.string.cleared_label, AlertLifecyclePresentation.displayTimestamp(alert.clearedAt)))
         }
     }
 }
@@ -357,15 +383,15 @@ private fun InspectionRecommendedBanner(alert: Alert) {
 @Composable
 private fun LatestTelemetryCard(telemetry: TelemetryRecord?, onRecentTelemetry: () -> Unit) {
     InfoCard {
-        SectionHeader("Latest telemetry")
+        SectionHeader(stringResource(R.string.latest_telemetry))
         if (telemetry == null) {
-            EmptyText("No latest telemetry yet. Start the simulator or wait for the device to send its first record.")
+            EmptyText(stringResource(R.string.no_latest_telemetry))
         } else {
             Text(
-                text = "Measured at: ${AlertLifecyclePresentation.displayTimestamp(telemetry.measuredAt)}",
+                text = stringResource(R.string.measured_at_label, AlertLifecyclePresentation.displayTimestamp(telemetry.measuredAt)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            VehicleDetailsPresentation.telemetryMetrics(telemetry).chunked(2).forEach { row ->
+            localizedTelemetryMetrics(telemetry).chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
                     row.forEach { metric ->
                         MetricTile(metric.first, metric.second, modifier = Modifier.weight(1f))
@@ -381,22 +407,22 @@ private fun LatestTelemetryCard(telemetry: TelemetryRecord?, onRecentTelemetry: 
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-        ) { Text("View recent telemetry") }
+        ) { Text(stringResource(R.string.view_recent_telemetry)) }
     }
 }
 
 @Composable
 private fun AssignedDeviceCard(status: VehicleStatus) {
     InfoCard {
-        SectionHeader("Assigned device")
+        SectionHeader(stringResource(R.string.assigned_device))
         val device = status.device
         if (device == null) {
-            EmptyText("No monitoring device is assigned.")
+            EmptyText(stringResource(R.string.no_monitoring_device))
         } else {
-            Text(device.name ?: "Unnamed device", fontWeight = FontWeight.Bold)
-            DetailLine("Device UID", device.deviceUid)
-            DetailLine("Status", device.status)
-            DetailLine("Last seen", device.lastSeenAt ?: "n/a")
+            Text(device.name ?: stringResource(R.string.unnamed_device), fontWeight = FontWeight.Bold)
+            DetailLine(stringResource(R.string.device_uid), device.deviceUid)
+            Text(stringResource(R.string.status_label, localizedStatusLabel(device.status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            DetailLine(stringResource(R.string.last_seen), device.lastSeenAt ?: stringResource(R.string.na))
         }
     }
 }
@@ -409,11 +435,11 @@ private fun LegacyActionsCard(
     onCreateManualServiceRequest: () -> Unit,
 ) {
     InfoCard {
-        SectionHeader("Vehicle actions")
-        ActionButton("View recent telemetry", onRecentTelemetry)
-        ActionButton("Maintenance history", onMaintenanceHistory)
-        ActionButton("Service requests", onServiceRequests)
-        ActionButton("Create manual service request", onCreateManualServiceRequest)
+        SectionHeader(stringResource(R.string.vehicle_actions))
+        ActionButton(stringResource(R.string.view_recent_telemetry), onRecentTelemetry)
+        ActionButton(stringResource(R.string.maintenance_history), onMaintenanceHistory)
+        ActionButton(stringResource(R.string.service_requests), onServiceRequests)
+        ActionButton(stringResource(R.string.create_manual_service_request), onCreateManualServiceRequest)
     }
 }
 
@@ -425,13 +451,13 @@ private fun ResolvedOverviewCard(
     val sorted = VehicleDetailsPresentation.resolvedIncidentsNewestFirst(resolvedAlerts)
     val previews = VehicleDetailsPresentation.resolvedIncidentOverviewItems(sorted)
     InfoCard {
-        SectionHeader("Resolved incidents")
+        SectionHeader(stringResource(R.string.resolved_incidents))
         Text(
-            text = "${resolvedAlerts.size} resolved incident${if (resolvedAlerts.size == 1) "" else "s"} recorded.",
+            text = pluralStringResource(R.plurals.resolved_incident_count, resolvedAlerts.size, resolvedAlerts.size),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (previews.isEmpty()) {
-            EmptyText("No resolved incidents are recorded for this vehicle.")
+            EmptyText(stringResource(R.string.no_resolved_incidents))
         } else {
             previews.forEach { preview ->
                 ResolvedPreviewCard(preview)
@@ -442,7 +468,7 @@ private fun ResolvedOverviewCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                ) { Text("View all resolved incidents") }
+                ) { Text(stringResource(R.string.view_all_resolved_incidents)) }
             }
         }
     }
@@ -455,11 +481,11 @@ private fun ResolvedPreviewCard(preview: ResolvedIncidentPreview) {
             modifier = Modifier.padding(AutonexisSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
         ) {
-            Text(preview.parameter, fontWeight = FontWeight.Bold)
-            Badge("Max: ${preview.maximumSeverity}", severityTone(preview.maximumSeverity))
-            DetailLine("Resolved", preview.resolvedTimestamp)
-            DetailLine("Occurrences", preview.occurrenceCount.toString())
-            Text(preview.resolutionLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(localizedMetricLabel(preview.parameter), fontWeight = FontWeight.Bold)
+            Badge(stringResource(R.string.max_label, preview.maximumSeverity), severityTone(preview.maximumSeverity))
+            DetailLine(stringResource(R.string.resolved_label), preview.resolvedTimestamp)
+            Text(stringResource(R.string.occurrence_count_label, preview.occurrenceCount))
+            Text(stringResource(preview.resolutionLabelRes), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -484,9 +510,9 @@ private fun ResolvedHistoryContent(
     ) {
         item {
             InfoCard {
-                SectionHeader("Resolved incident history")
+                SectionHeader(stringResource(R.string.resolved_incident_history))
                 Text(
-                    text = "Specialist-confirmed and legacy resolved incidents are read-only.",
+                    text = stringResource(R.string.resolved_history_readonly),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(
@@ -494,12 +520,12 @@ private fun ResolvedHistoryContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                ) { Text("Back to vehicle details") }
+                ) { Text(stringResource(R.string.back_to_vehicle_details)) }
             }
         }
         if (resolvedAlerts.isEmpty()) {
             item {
-                InfoCard { EmptyText("No resolved incidents are recorded for this vehicle.") }
+                InfoCard { EmptyText(stringResource(R.string.no_resolved_incidents)) }
             }
         } else {
             items(resolvedAlerts, key = { it.id }) { alert ->
@@ -531,12 +557,21 @@ private fun AlertSectionCard(
             EmptyText(emptyMessage)
         } else {
             alerts.forEach { alert ->
+                val requestTitle = stringResource(R.string.alert_request_title, localizedMetricLabel(alert.type))
+                val recommendationLabel = stringResource(R.string.recommendation)
                 IncidentCard(
                     alert = alert,
                     section = section,
                     serviceRequests = serviceRequests,
                     onCreateServiceRequest = {
-                        onCreateServiceRequestForAlert(vehicleId, ServiceRequestDefaults.fromAlert(alert))
+                        onCreateServiceRequestForAlert(
+                            vehicleId,
+                            ServiceRequestDefaults.fromAlert(
+                                alert = alert,
+                                title = requestTitle,
+                                recommendationLabel = recommendationLabel,
+                            ),
+                        )
                     },
                 )
             }
@@ -560,36 +595,36 @@ private fun IncidentCard(
             modifier = Modifier.padding(AutonexisSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
         ) {
-            Text(AlertLifecyclePresentation.readableParameter(alert.type), fontWeight = FontWeight.Bold)
+            Text(localizedMetricLabel(alert.type), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-                Badge("Status: ${alert.status.replace('_', ' ').uppercase()}", MaterialTheme.colorScheme.onSurfaceVariant)
-                Badge("Max: $maxSeverity", severityTone(alert.severity))
+                Badge(stringResource(R.string.status_label, localizedStatusLabel(alert.status)), MaterialTheme.colorScheme.onSurfaceVariant)
+                Badge(stringResource(R.string.max_label, localizedStatusLabel(alert.severity).uppercase()), severityTone(alert.severity))
             }
             if (section == VehicleAlertSection.ACTIVE && VehicleDetailsPresentation.shouldShowCurrentSeverity(alert)) {
-                Badge("Current: ${alert.currentSeverity!!.uppercase()}", severityTone(alert.currentSeverity))
+                Badge(stringResource(R.string.current_label, localizedStatusLabel(alert.currentSeverity).uppercase()), severityTone(alert.currentSeverity))
             }
-            Text("Occurrence count: ${alert.occurrenceCount}")
+            Text(stringResource(R.string.occurrence_count_label, alert.occurrenceCount))
             Text(alert.message)
             alert.recommendation?.takeIf { it.isNotBlank() }?.let { recommendation ->
-                Text("Recommendation: $recommendation", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.recommendation_label, recommendation), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DetailLine("Created", AlertLifecyclePresentation.displayTimestamp(alert.createdAt))
-            DetailLine("Last triggered", AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt))
+            DetailLine(stringResource(R.string.created_label), AlertLifecyclePresentation.displayTimestamp(alert.createdAt))
+            DetailLine(stringResource(R.string.last_seen), AlertLifecyclePresentation.displayTimestamp(alert.lastTriggeredAt))
             if (section == VehicleAlertSection.CLEARED || section == VehicleAlertSection.RESOLVED || section == VehicleAlertSection.OTHER) {
-                alert.clearedAt?.let { DetailLine("Cleared", AlertLifecyclePresentation.displayTimestamp(it)) }
+                alert.clearedAt?.let { Text(stringResource(R.string.cleared_label, AlertLifecyclePresentation.displayTimestamp(it)), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (section == VehicleAlertSection.RESOLVED || section == VehicleAlertSection.OTHER) {
-                alert.resolvedAt?.let { DetailLine("Resolved", AlertLifecyclePresentation.displayTimestamp(it)) }
+                alert.resolvedAt?.let { DetailLine(stringResource(R.string.resolved_label), AlertLifecyclePresentation.displayTimestamp(it)) }
             }
             if (alert.recoveryStreak > 0) {
                 Text(
-                    text = "Stabilization progress: ${alert.recoveryStreak} recovery sample${if (alert.recoveryStreak == 1) "" else "s"} in a row.",
+                    text = stringResource(R.string.stabilization_progress, alert.recoveryStreak),
                     color = AutonexisColors.EmeraldGreen,
                 )
             }
             if (section == VehicleAlertSection.CLEARED) {
                 Text(
-                    text = "Telemetry has stabilized, but the root cause is not confirmed repaired. Technical specialist confirmation is required.",
+                    text = stringResource(R.string.cleared_awaiting_inspection_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -602,22 +637,22 @@ private fun IncidentCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
-                        ) { Text("Create service request") }
+                        ) { Text(stringResource(R.string.create_service_request)) }
                     } else {
-                        Text("Open linked service request: ${openRequest.status.replace('_', ' ').uppercase()}")
+                        Text(stringResource(R.string.open_linked_request_status, localizedStatusLabel(openRequest.status)))
                     }
                 }
             }
             if (section == VehicleAlertSection.RESOLVED) {
-                Text(AlertLifecyclePresentation.resolvedHistoryLabel(alert), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(AlertLifecyclePresentation.resolvedHistoryLabelRes(alert)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 alert.resolutionNote?.takeIf { it.isNotBlank() }?.let { note ->
-                    Text("Resolution note: $note")
+                    Text(stringResource(R.string.resolution_note_label, note))
                 }
                 AlertLifecyclePresentation.linkedResolutionServiceRequest(alert, serviceRequests)?.let { request ->
-                    Text("Linked request: ${request.title}")
-                    Text("Request status: ${request.status.replace('_', ' ').uppercase()}")
+                    Text(stringResource(R.string.linked_request_label, request.title))
+                    Text(stringResource(R.string.request_status_label, localizedStatusLabel(request.status)))
                     request.resultSummary?.takeIf { it.isNotBlank() }?.let { result ->
-                        Text("Result: $result")
+                        Text(stringResource(R.string.result_label, result))
                     }
                 }
             }
@@ -628,10 +663,10 @@ private fun IncidentCard(
 @Composable
 private fun ThresholdsCard(thresholds: List<ThresholdRule>) {
     InfoCard {
-        SectionHeader("Technical thresholds")
-        Text("Thresholds are read-only in the owner mobile app.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionHeader(stringResource(R.string.technical_thresholds))
+        Text(stringResource(R.string.thresholds_readonly), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (thresholds.isEmpty()) {
-            EmptyText("No thresholds configured for this vehicle yet.")
+            EmptyText(stringResource(R.string.no_thresholds))
         } else {
             thresholds.forEach { threshold ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
@@ -640,7 +675,7 @@ private fun ThresholdsCard(thresholds: List<ThresholdRule>) {
                         verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
                     ) {
                         Text(
-                            text = "${AlertLifecyclePresentation.readableParameter(threshold.metric)} / ${threshold.severity.uppercase()}",
+                            text = "${localizedMetricLabel(threshold.metric)} / ${threshold.severity.uppercase()}",
                             fontWeight = FontWeight.Bold,
                         )
                         Text("${threshold.value} ${threshold.unit}")
@@ -676,12 +711,12 @@ private fun VehicleInitialErrorState(message: String, onRetry: () -> Unit, onBac
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load vehicle details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.could_not_load_vehicle_details), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onBack) { Text("Back to vehicles") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_vehicles)) }
     }
 }
 

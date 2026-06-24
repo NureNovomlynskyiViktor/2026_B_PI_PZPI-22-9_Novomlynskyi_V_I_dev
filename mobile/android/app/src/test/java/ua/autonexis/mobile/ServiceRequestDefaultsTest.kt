@@ -23,6 +23,8 @@ class ServiceRequestDefaultsTest {
                 clearedAt = null,
                 resolvedAt = null,
             ),
+            title = "Engine temperature alert",
+            recommendationLabel = "Recommendation",
         )
 
         assertEquals("high", draft.priority)
@@ -50,6 +52,8 @@ class ServiceRequestDefaultsTest {
                 clearedAt = null,
                 resolvedAt = null,
             ),
+            title = "Battery voltage alert",
+            recommendationLabel = "Recommendation",
         )
 
         assertEquals("normal", draft.priority)

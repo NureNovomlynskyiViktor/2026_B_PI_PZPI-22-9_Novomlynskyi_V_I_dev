@@ -70,10 +70,6 @@ class VehicleDetailsStateTest {
         assertEquals("CRITICAL", VehicleDetailsPresentation.statusLabel("critical"))
         assertEquals("UNKNOWN", VehicleDetailsPresentation.statusLabel("unknown"))
         assertEquals("UNKNOWN", VehicleDetailsPresentation.statusLabel("future"))
-        assertEquals(
-            "Waiting for the first telemetry reading.",
-            VehicleDetailsPresentation.statusDescription("unknown"),
-        )
     }
 
     @Test
@@ -240,7 +236,7 @@ class VehicleDetailsStateTest {
 
         assertFalse(preview.contains("Engine temperature is high."))
         assertFalse(preview.contains("Full diagnostic note"))
-        assertTrue(preview.contains("Engine temperature"))
+        assertTrue(preview.contains("engine_temperature"))
     }
 
     @Test

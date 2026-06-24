@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.R
 import ua.autonexis.mobile.TelemetryRecord
+import ua.autonexis.mobile.ui.UiStringResources
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
 import ua.autonexis.mobile.ui.theme.AutonexisColors
@@ -89,10 +91,10 @@ internal fun RecentTelemetryRoot(
         ) {
             when {
                 state.isLoading && state.records.isEmpty() -> BrandedLoadingState(
-                    message = state.message ?: "Loading recent telemetry...",
+                    message = state.message ?: stringResource(R.string.loading_recent_telemetry),
                 )
                 state.isError && state.records.isEmpty() -> InitialErrorState(
-                    message = state.message ?: "Could not load recent telemetry.",
+                    message = state.message ?: stringResource(R.string.could_not_load_recent_telemetry_message),
                     onRetry = onRetry,
                     onBack = onBackToVehicleDetails,
                 )
@@ -103,6 +105,22 @@ internal fun RecentTelemetryRoot(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun localizedMetricLabel(metricKey: String): String {
+    return UiStringResources.metricLabelRes(metricKey)?.let { stringResource(it) }
+        ?: RecentTelemetryPresentation.metricFor(metricKey).label
+}
+
+@Composable
+private fun localizedRecordMetrics(record: TelemetryRecord): List<Pair<String, String>> {
+    val values = RecentTelemetryPresentation.metrics(record)
+    val keys = listOf("engine_temperature", "battery_voltage", "vibration_level", "rpm", "speed", "fuel_level")
+    return values.mapIndexed { index, metric ->
+        val label = keys.getOrNull(index)?.let { localizedMetricLabel(it) } ?: metric.first
+        label to metric.second
     }
 }
 
@@ -121,10 +139,10 @@ private fun RecentTelemetryTopBar(
             horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack, enabled = !isBusy) { Text("Back") }
+            TextButton(onClick = onBack, enabled = !isBusy) { Text(stringResource(R.string.back)) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Recent telemetry",
+                    text = stringResource(R.string.recent_telemetry),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -137,7 +155,7 @@ private fun RecentTelemetryTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onRefresh, enabled = !isBusy) { Text("Refresh") }
+            TextButton(onClick = onRefresh, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -153,7 +171,7 @@ private fun RecentTelemetryContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing telemetry...") }
+            item { InlineProgress(stringResource(R.string.refreshing_telemetry)) }
         }
         if (state.records.isEmpty()) {
             item { EmptyTelemetryState() }
@@ -206,12 +224,12 @@ private fun LazyDashboardColumn(content: androidx.compose.foundation.lazy.LazyLi
 @Composable
 private fun LatestSnapshotCard(record: TelemetryRecord) {
     InfoCard {
-        Text("Latest snapshot", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.latest_snapshot), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            text = "Measured: ${RecentTelemetryPresentation.measuredAtLabel(record)}",
+            text = stringResource(R.string.measured_label, RecentTelemetryPresentation.measuredAtLabel(record)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        RecentTelemetryPresentation.metrics(record).chunked(2).forEach { rowMetrics ->
+        localizedRecordMetrics(record).chunked(2).forEach { rowMetrics ->
             Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
                 rowMetrics.forEach { metric ->
                     MetricTile(metric.first, metric.second, Modifier.weight(1f))
@@ -227,10 +245,10 @@ private fun LatestSnapshotCard(record: TelemetryRecord) {
 @Composable
 private fun DataOverviewCard(overview: TelemetryOverview) {
     InfoCard {
-        Text("Data overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        OverviewRow("Loaded readings", overview.readingCount.toString())
-        OverviewRow("Oldest measurement", overview.oldestTimestamp)
-        OverviewRow("Newest measurement", overview.newestTimestamp)
+        Text(stringResource(R.string.data_overview), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        OverviewRow(stringResource(R.string.loaded_readings), overview.readingCount.toString())
+        OverviewRow(stringResource(R.string.oldest_measurement), overview.oldestTimestamp)
+        OverviewRow(stringResource(R.string.newest_measurement), overview.newestTimestamp)
     }
 }
 
@@ -243,10 +261,10 @@ private fun MetricTrendSection(
     val selectedMetric = RecentTelemetryPresentation.metricFor(selectedMetricKey)
     val series = RecentTelemetryPresentation.chartSeries(records, selectedMetric.key)
     InfoCard {
-        Text("Metric trends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.metric_trends), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         MetricSelector(selectedMetric.key, onMetricSelected)
         Text(
-            text = "${selectedMetric.label} (${selectedMetric.unit})",
+            text = "${localizedMetricLabel(selectedMetric.key)} (${selectedMetric.unit})",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -254,11 +272,11 @@ private fun MetricTrendSection(
         val first = series.firstOrNull()?.timestamp ?: "n/a"
         val last = series.lastOrNull()?.timestamp ?: "n/a"
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-            OverviewTile("Oldest", first, Modifier.weight(1f))
-            OverviewTile("Newest", last, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.oldest), first, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.newest), last, Modifier.weight(1f))
         }
         Text(
-            text = "Chart shows ${selectedMetric.label.lowercase()} values from oldest loaded reading to newest using equal sample spacing.",
+            text = stringResource(R.string.chart_description, localizedMetricLabel(selectedMetric.key).lowercase()),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -282,7 +300,7 @@ private fun MetricSelector(selectedMetricKey: String, onMetricSelected: (String)
                 shape = RoundedCornerShape(999.dp),
             ) {
                 Text(
-                    text = metric.label,
+                    text = localizedMetricLabel(metric.key),
                     modifier = Modifier.padding(horizontal = AutonexisSpacing.md, vertical = AutonexisSpacing.sm),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
@@ -297,7 +315,7 @@ private fun TelemetryChart(metric: TelemetryMetricSpec, series: List<TelemetryCh
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outline
     val pointFillColor = MaterialTheme.colorScheme.surface
-    val description = "${metric.label} telemetry chart with ${series.size} loaded reading${if (series.size == 1) "" else "s"}."
+    val description = stringResource(R.string.telemetry_chart_cd, localizedMetricLabel(metric.key), series.size)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -367,14 +385,14 @@ private fun MetricStatisticsCard(records: List<TelemetryRecord>, selectedMetricK
     val metric = RecentTelemetryPresentation.metricFor(selectedMetricKey)
     val stats = RecentTelemetryPresentation.statistics(records, metric.key) ?: return
     InfoCard {
-        Text("Selected metric statistics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.selected_metric_statistics), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-            OverviewTile("Current", stats.current, Modifier.weight(1f))
-            OverviewTile("Minimum", stats.minimum, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.current), stats.current, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.minimum), stats.minimum, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
-            OverviewTile("Average", stats.average, Modifier.weight(1f))
-            OverviewTile("Maximum", stats.maximum, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.average), stats.average, Modifier.weight(1f))
+            OverviewTile(stringResource(R.string.maximum), stats.maximum, Modifier.weight(1f))
         }
     }
 }
@@ -389,16 +407,16 @@ private fun RecentMeasurementsSection(
     InfoCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Recent measurements", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.recent_measurements), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    text = if (expanded) "Showing all loaded readings." else "Showing newest ${visibleRecords.size} readings.",
+                    text = if (expanded) stringResource(R.string.showing_all_loaded_readings) else stringResource(R.string.showing_newest_readings, visibleRecords.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             if (RecentTelemetryPresentation.canToggleHistory(records)) {
                 TextButton(onClick = onToggleExpanded) {
-                    Text(if (expanded) "Show fewer readings" else "Show all readings")
+                    Text(if (expanded) stringResource(R.string.show_fewer_readings) else stringResource(R.string.show_all_readings))
                 }
             }
         }
@@ -422,7 +440,7 @@ private fun CompactTelemetryRecord(record: TelemetryRecord) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
-        RecentTelemetryPresentation.metrics(record).chunked(2).forEach { rowMetrics ->
+        localizedRecordMetrics(record).chunked(2).forEach { rowMetrics ->
             Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
                 rowMetrics.forEach { metric ->
                     CompactMetricRow(metric.first, metric.second, Modifier.weight(1f))
@@ -517,7 +535,7 @@ private fun BrandedLoadingState(message: String) {
     ) {
         Image(
             painter = painterResource(R.drawable.autonexis_emblem),
-            contentDescription = "Autonexis",
+            contentDescription = stringResource(R.string.brand_name),
             modifier = Modifier.size(72.dp),
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
@@ -536,21 +554,21 @@ private fun InitialErrorState(message: String, onRetry: () -> Unit, onBack: () -
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load recent telemetry", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.could_not_load_recent_telemetry), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onBack) { Text("Back to vehicle details") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_vehicle_details)) }
     }
 }
 
 @Composable
 private fun EmptyTelemetryState() {
     InfoCard {
-        Text("No telemetry history yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.no_telemetry_history_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            text = "No telemetry history yet. New records will appear after the vehicle device sends data.",
+            text = stringResource(R.string.no_telemetry_history_message),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.account
+package ua.autonexis.mobile.ui.account
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.AppearanceMode
+import ua.autonexis.mobile.LanguageMode
 import ua.autonexis.mobile.R
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
 import ua.autonexis.mobile.ui.owner.OwnerNavigationTab
@@ -49,6 +51,7 @@ import ua.autonexis.mobile.ui.theme.autonexisTopBarInsets
 internal fun AccountRoot(
     state: AccountUiState,
     appearanceMode: AppearanceMode,
+    languageMode: LanguageMode,
     notificationUnreadCount: Int,
     onVehicles: () -> Unit,
     onRequests: () -> Unit,
@@ -57,6 +60,7 @@ internal fun AccountRoot(
     onRetry: () -> Unit,
     onConnectGoogle: () -> Unit,
     onAppearanceModeSelected: (AppearanceMode) -> Unit,
+    onLanguageModeSelected: (LanguageMode) -> Unit,
     onLogout: () -> Unit,
 ) {
     Scaffold(
@@ -83,17 +87,19 @@ internal fun AccountRoot(
                 .padding(padding),
         ) {
             when {
-                state.isLoading && state.methods == null -> AccountLoadingState(state.message ?: "Loading account...")
+                state.isLoading && state.methods == null -> AccountLoadingState(state.message ?: stringResource(R.string.loading_account))
                 state.isError && state.methods == null -> AccountInitialErrorState(
-                    message = state.message ?: "Could not load account.",
+                    message = state.message ?: stringResource(R.string.could_not_load_account_message),
                     onRetry = onRetry,
                     onVehicles = onVehicles,
                 )
                 else -> AccountContent(
                     state = state,
                     appearanceMode = appearanceMode,
+                    languageMode = languageMode,
                     onConnectGoogle = onConnectGoogle,
                     onAppearanceModeSelected = onAppearanceModeSelected,
+                    onLanguageModeSelected = onLanguageModeSelected,
                     onLogout = onLogout,
                 )
             }
@@ -113,20 +119,20 @@ private fun AccountTopBar(isBusy: Boolean, onRefresh: () -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Account",
+                    text = stringResource(R.string.account_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Profile and sign-in methods",
+                    text = stringResource(R.string.account_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onRefresh, enabled = !isBusy) { Text("Refresh") }
+            TextButton(onClick = onRefresh, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
         }
     }
 }
@@ -135,8 +141,10 @@ private fun AccountTopBar(isBusy: Boolean, onRefresh: () -> Unit) {
 private fun AccountContent(
     state: AccountUiState,
     appearanceMode: AppearanceMode,
+    languageMode: LanguageMode,
     onConnectGoogle: () -> Unit,
     onAppearanceModeSelected: (AppearanceMode) -> Unit,
+    onLanguageModeSelected: (LanguageMode) -> Unit,
     onLogout: () -> Unit,
 ) {
     LazyColumn(
@@ -153,18 +161,19 @@ private fun AccountContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing account...") }
+            item { InlineProgress(stringResource(R.string.refreshing_account)) }
         }
         item { ProfileCard(state) }
         item { AuthenticationMethodsCard(state, onConnectGoogle) }
         item { AppearanceCard(appearanceMode, onAppearanceModeSelected) }
+        item { LanguageCard(languageMode, onLanguageModeSelected) }
         item { SessionCard(onLogout) }
     }
 }
 
 @Composable
 private fun ProfileCard(state: AccountUiState) {
-    val fullName = state.user?.fullName?.takeIf { it.isNotBlank() } ?: "Vehicle owner"
+    val fullName = state.user?.fullName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.vehicle_owner)
     val initials = fullName
         .split(" ")
         .filter { it.isNotBlank() }
@@ -202,7 +211,7 @@ private fun ProfileCard(state: AccountUiState) {
             ) {
                 Text(fullName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    text = state.user?.email.orEmpty().ifBlank { "Not available" },
+                    text = state.user?.email.orEmpty().ifBlank { stringResource(R.string.not_available) },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -221,12 +230,12 @@ private fun ProfileCard(state: AccountUiState) {
 @Composable
 private fun AuthenticationMethodsCard(state: AccountUiState, onConnectGoogle: () -> Unit) {
     InfoCard {
-        SectionHeader("Sign-in methods")
-        MethodRow("Password", AccountPresentation.passwordMethodLabel(state.methods))
-        MethodRow("Google", AccountPresentation.googleMethodLabel(state.methods))
+        SectionHeader(stringResource(R.string.sign_in_methods))
+        MethodRow(stringResource(R.string.method_password), stringResource(AccountPresentation.passwordMethodLabelRes(state.methods)))
+        MethodRow(stringResource(R.string.method_google), stringResource(AccountPresentation.googleMethodLabelRes(state.methods)))
         when {
-            state.methods?.googleLinked == true -> InfoText("Google is connected to this Autonexis account.")
-            !state.googleConfigured -> InfoText("Google account linking is not configured on this device.")
+            state.methods?.googleLinked == true -> InfoText(stringResource(R.string.google_connected))
+            !state.googleConfigured -> InfoText(stringResource(R.string.google_link_not_configured))
             else -> {
                 Button(
                     onClick = onConnectGoogle,
@@ -244,7 +253,7 @@ private fun AuthenticationMethodsCard(state: AccountUiState, onConnectGoogle: ()
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
-                        Text(if (state.isLinkingGoogle) "Connecting..." else "Connect Google account")
+                        Text(if (state.isLinkingGoogle) stringResource(R.string.google_connecting) else stringResource(R.string.connect_google_account))
                     }
                 }
             }
@@ -258,9 +267,9 @@ private fun AuthenticationMethodsCard(state: AccountUiState, onConnectGoogle: ()
 @Composable
 private fun AppearanceCard(selectedMode: AppearanceMode, onModeSelected: (AppearanceMode) -> Unit) {
     InfoCard {
-        SectionHeader("Appearance")
+        SectionHeader(stringResource(R.string.appearance))
         Text(
-            text = "Choose how Autonexis looks on this device. The setting is saved locally and applies immediately.",
+            text = stringResource(R.string.appearance_intro),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         AppearanceMode.entries.forEach { mode ->
@@ -291,9 +300,54 @@ private fun AppearanceOptionRow(mode: AppearanceMode, selected: Boolean, onSelec
     ) {
         RadioButton(selected = selected, onClick = onSelected)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(AccountPresentation.appearanceModeLabel(mode), fontWeight = FontWeight.Bold)
+            Text(stringResource(AccountPresentation.appearanceModeLabelRes(mode)), fontWeight = FontWeight.Bold)
             Text(
-                AccountPresentation.appearanceModeDescription(mode),
+                stringResource(AccountPresentation.appearanceModeDescriptionRes(mode)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+@Composable
+private fun LanguageCard(selectedMode: LanguageMode, onModeSelected: (LanguageMode) -> Unit) {
+    InfoCard {
+        SectionHeader(stringResource(R.string.language))
+        Text(
+            text = stringResource(R.string.language_intro),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LanguageMode.entries.forEach { mode ->
+            LanguageOptionRow(
+                mode = mode,
+                selected = mode == selectedMode,
+                onSelected = { onModeSelected(mode) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LanguageOptionRow(mode: LanguageMode, selected: Boolean, onSelected: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .selectable(
+                selected = selected,
+                onClick = onSelected,
+                role = Role.RadioButton,
+            )
+            .padding(horizontal = AutonexisSpacing.md, vertical = AutonexisSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelected)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(AccountPresentation.languageModeLabelRes(mode)), fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(AccountPresentation.languageModeDescriptionRes(mode)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -303,9 +357,9 @@ private fun AppearanceOptionRow(mode: AppearanceMode, selected: Boolean, onSelec
 @Composable
 private fun SessionCard(onLogout: () -> Unit) {
     InfoCard {
-        SectionHeader("Session")
+        SectionHeader(stringResource(R.string.session))
         Text(
-            text = "Sign out on this device when you are done.",
+            text = stringResource(R.string.session_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(
@@ -314,7 +368,7 @@ private fun SessionCard(onLogout: () -> Unit) {
                 .fillMaxWidth()
                 .height(52.dp),
         ) {
-            Text("Log out")
+            Text(stringResource(R.string.logout))
         }
     }
 }
@@ -358,12 +412,12 @@ private fun AccountInitialErrorState(message: String, onRetry: () -> Unit, onVeh
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.could_not_load_account), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(AutonexisSpacing.sm))
         Text(message, color = MaterialTheme.colorScheme.error)
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onVehicles) { Text("Back to vehicles") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onVehicles) { Text(stringResource(R.string.back_to_vehicles)) }
     }
 }
 

@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.auth
+package ua.autonexis.mobile.ui.auth
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,7 +72,7 @@ internal fun AuthRoot(
         color = MaterialTheme.colorScheme.background,
     ) {
         when (state.screen) {
-            AuthScreenMode.LOADING -> LoadingSessionScreen(state.statusMessage ?: "Restoring session...")
+            AuthScreenMode.LOADING -> LoadingSessionScreen(state.statusMessage ?: stringResource(R.string.restore_session))
             AuthScreenMode.LOGIN -> LoginScreen(
                 state = state,
                 googleConfigured = googleConfigured,
@@ -106,9 +107,9 @@ private fun LoginScreen(
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     AuthScreenFrame {
-        BrandHeader(subtitle = "Vehicle owner mobile app")
+        BrandHeader(subtitle = stringResource(R.string.auth_subtitle))
         Text(
-            text = "Vehicle technical condition monitoring",
+            text = stringResource(R.string.auth_headline),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -119,16 +120,16 @@ private fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onGoogleSignIn(baseUrl.trim()) },
             ) {
-                Text("Continue with Google")
+                Text(stringResource(R.string.continue_with_google))
             }
             Text(
-                text = "New Google accounts are created as vehicle-owner accounts.",
+                text = stringResource(R.string.google_role_note),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            DividerWithText("or continue with email")
+            DividerWithText(stringResource(R.string.email_divider))
         } else {
-            SupportMessage("Google sign-in is not configured for this local Android build.")
+            SupportMessage(stringResource(R.string.google_not_configured))
         }
 
         OutlinedTextField(
@@ -137,7 +138,7 @@ private fun LoginScreen(
             singleLine = true,
             value = baseUrl,
             onValueChange = { baseUrl = it },
-            label = { Text("Backend URL") },
+            label = { Text(stringResource(R.string.backend_url)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         OutlinedTextField(
@@ -146,7 +147,7 @@ private fun LoginScreen(
             singleLine = true,
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
+            label = { Text(stringResource(R.string.email)) },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -158,11 +159,11 @@ private fun LoginScreen(
             singleLine = true,
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.password)) },
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Text(if (passwordVisible) "Hide" else "Show")
+                    Text(if (passwordVisible) stringResource(R.string.hide) else stringResource(R.string.show))
                 }
             },
             keyboardOptions = KeyboardOptions(
@@ -178,17 +179,17 @@ private fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             onClick = { onLogin(baseUrl.trim(), email.trim(), password) },
         ) {
-            Text(if (state.isAuthInFlight) "Please wait..." else "Login")
+            Text(if (state.isAuthInFlight) stringResource(R.string.please_wait) else stringResource(R.string.login))
         }
         TextButton(
             enabled = !state.isAuthInFlight,
             modifier = Modifier.fillMaxWidth(),
             onClick = { onShowRegister(baseUrl.trim()) },
         ) {
-            Text("Create account")
+            Text(stringResource(R.string.create_account))
         }
         StatusArea(state)
-        SupportMessage("Emulator: http://10.0.2.2:8080. USB phone with adb reverse tcp:8080 tcp:8080: http://127.0.0.1:8080.")
+        SupportMessage(stringResource(R.string.local_url_hint))
     }
 }
 
@@ -213,9 +214,9 @@ private fun RegisterScreen(
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
     AuthScreenFrame {
-        BrandHeader(subtitle = "Vehicle owner registration")
+        BrandHeader(subtitle = stringResource(R.string.auth_register_subtitle))
         Text(
-            text = "Create vehicle-owner account",
+            text = stringResource(R.string.auth_register_headline),
             style = MaterialTheme.typography.headlineMedium,
         )
         OutlinedTextField(
@@ -224,7 +225,7 @@ private fun RegisterScreen(
             singleLine = true,
             value = baseUrl,
             onValueChange = { baseUrl = it },
-            label = { Text("Backend URL") },
+            label = { Text(stringResource(R.string.backend_url)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         OutlinedTextField(
@@ -233,7 +234,7 @@ private fun RegisterScreen(
             singleLine = true,
             value = fullName,
             onValueChange = { fullName = it },
-            label = { Text("Full name") },
+            label = { Text(stringResource(R.string.full_name)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
         OutlinedTextField(
@@ -242,7 +243,7 @@ private fun RegisterScreen(
             singleLine = true,
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
+            label = { Text(stringResource(R.string.email)) },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -254,11 +255,11 @@ private fun RegisterScreen(
             singleLine = true,
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.password)) },
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Text(if (passwordVisible) "Hide" else "Show")
+                    Text(if (passwordVisible) stringResource(R.string.hide) else stringResource(R.string.show))
                 }
             },
             keyboardOptions = KeyboardOptions(
@@ -273,11 +274,11 @@ private fun RegisterScreen(
             singleLine = true,
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            label = { Text("Confirm password") },
+            label = { Text(stringResource(R.string.confirm_password)) },
             visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 TextButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                    Text(if (confirmPasswordVisible) "Hide" else "Show")
+                    Text(if (confirmPasswordVisible) stringResource(R.string.hide) else stringResource(R.string.show))
                 }
             },
             keyboardOptions = KeyboardOptions(
@@ -309,14 +310,14 @@ private fun RegisterScreen(
                 )
             },
         ) {
-            Text(if (state.isAuthInFlight) "Creating..." else "Register")
+            Text(if (state.isAuthInFlight) stringResource(R.string.creating) else stringResource(R.string.register))
         }
         TextButton(
             enabled = !state.isAuthInFlight,
             modifier = Modifier.fillMaxWidth(),
             onClick = { onShowLogin(baseUrl.trim()) },
         ) {
-            Text("Back to login")
+            Text(stringResource(R.string.back_to_login))
         }
         StatusArea(state)
     }
@@ -339,7 +340,7 @@ private fun LoadingSessionScreen(message: String) {
                 verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.lg),
                 modifier = Modifier.padding(AutonexisSpacing.xl),
             ) {
-                BrandHeader(subtitle = "Vehicle owner mobile app")
+                BrandHeader(subtitle = stringResource(R.string.auth_subtitle))
                 CircularProgressIndicator()
                 Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -350,19 +351,19 @@ private fun LoadingSessionScreen(message: String) {
 @Composable
 private fun UnsupportedRoleScreen(user: User?, onLogout: () -> Unit) {
     AuthScreenFrame {
-        BrandHeader(subtitle = "Authentication succeeded")
+        BrandHeader(subtitle = stringResource(R.string.unsupported_auth_success))
         Text(
-            text = "Mobile app is for vehicle owners",
+            text = stringResource(R.string.unsupported_title),
             style = MaterialTheme.typography.headlineMedium,
         )
-        Text("Signed in as ${user?.email ?: "unknown user"}")
-        Text("Role: ${user?.role ?: "unknown"}")
-        SupportMessage("Technical specialist and administrator workflows are available in the Web dashboard.")
+        Text(stringResource(R.string.unsupported_signed_in_as, user?.email ?: stringResource(R.string.unknown_user)))
+        Text(stringResource(R.string.unsupported_role, user?.role ?: stringResource(R.string.unknown)))
+        SupportMessage(stringResource(R.string.unsupported_staff_hint))
         Button(
             modifier = Modifier.fillMaxWidth(),
             onClick = onLogout,
         ) {
-            Text("Log out")
+            Text(stringResource(R.string.logout))
         }
     }
 }
@@ -403,12 +404,12 @@ private fun BrandHeader(subtitle: String) {
     ) {
         Image(
             painter = painterResource(R.drawable.autonexis_emblem),
-            contentDescription = "Autonexis emblem",
+            contentDescription = stringResource(R.string.brand_emblem_cd),
             modifier = Modifier.size(54.dp),
         )
         Column {
             Text(
-                text = "Autonexis",
+                text = stringResource(R.string.brand_name),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
@@ -446,12 +447,12 @@ private fun PasswordRequirements(password: String) {
         verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
     ) {
         Text(
-            text = "Password requirements",
+            text = stringResource(R.string.password_requirements),
             style = MaterialTheme.typography.labelLarge,
         )
         passwordRequirements(password).forEach { requirement ->
             Text(
-                text = "${if (requirement.isSatisfied) "Met:" else "Required:"} ${requirement.label}",
+                text = stringResource(if (requirement.isSatisfied) R.string.password_requirement_met else R.string.password_requirement_required, stringResource(requirement.labelRes)),
                 color = if (requirement.isSatisfied) {
                     AutonexisColors.EmeraldGreen
                 } else {

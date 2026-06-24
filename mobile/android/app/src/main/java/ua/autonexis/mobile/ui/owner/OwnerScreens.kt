@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.owner
+package ua.autonexis.mobile.ui.owner
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,6 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -111,7 +113,7 @@ private fun OwnerVehiclesScreen(
     Scaffold(
         topBar = {
             OwnerTopBar(
-                title = "My vehicles",
+                title = stringResource(R.string.my_vehicles),
                 subtitle = state.user?.email.orEmpty(),
                 isBusy = state.isLoading || state.isRefreshing,
                 onRefresh = onRefresh,
@@ -130,12 +132,13 @@ private fun OwnerVehiclesScreen(
         },
         floatingActionButton = {
             if (state.vehicles.isNotEmpty()) {
+                val connectVehicleDescription = stringResource(R.string.connect_vehicle_cd)
                 ExtendedFloatingActionButton(
                     onClick = onConnectVehicle,
                     containerColor = AutonexisColors.ElectricBlue,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.semantics { contentDescription = "Connect vehicle with activation code" },
+                    modifier = Modifier.semantics { contentDescription = connectVehicleDescription },
                 ) {
                     ConnectVehicleButtonContent()
                 }
@@ -149,10 +152,10 @@ private fun OwnerVehiclesScreen(
         ) {
             when {
                 state.isLoading && state.vehicles.isEmpty() -> BrandedLoadingState(
-                    message = state.message ?: "Loading owner dashboard...",
+                    message = state.message ?: stringResource(R.string.loading_owner_dashboard),
                 )
                 state.isError && state.vehicles.isEmpty() -> FullErrorState(
-                    message = state.message ?: "Could not load vehicles.",
+                    message = state.message ?: stringResource(R.string.could_not_load_vehicles_message),
                     onRetry = onRefresh,
                     onLogout = onLogout,
                 )
@@ -189,7 +192,7 @@ private fun VehicleListContent(
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
-            item { InlineProgress("Refreshing vehicles...") }
+            item { InlineProgress(stringResource(R.string.refreshing_vehicles)) }
         }
         if (state.vehicles.isEmpty()) {
             item {
@@ -217,12 +220,12 @@ private fun ConnectVehicleScreen(
     Scaffold(
         topBar = {
             OwnerTopBar(
-                title = "Connect vehicle",
-                subtitle = "One-time activation",
+                title = stringResource(R.string.connect_vehicle),
+                subtitle = stringResource(R.string.connect_vehicle_subtitle),
                 isBusy = state.isConnecting,
                 onRefresh = null,
                 onLogout = null,
-                navigationLabel = "Back",
+                navigationLabel = stringResource(R.string.back),
                 onNavigation = onBackToVehicles,
             )
         },
@@ -242,7 +245,7 @@ private fun ConnectVehicleScreen(
                                 .fillMaxWidth()
                                 .height(52.dp),
                         ) {
-                            Text(if (state.isConnecting) "Connecting..." else "Connect vehicle")
+                            Text(if (state.isConnecting) stringResource(R.string.connecting) else stringResource(R.string.connect_vehicle))
                         }
                     }
                 }
@@ -274,7 +277,7 @@ private fun ConnectVehicleScreen(
                     verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
                 ) {
                     Text(
-                        text = "Enter the one-time activation code provided by your administrator, or scan the activation QR code.",
+                        text = stringResource(R.string.connect_vehicle_instructions),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -282,8 +285,8 @@ private fun ConnectVehicleScreen(
                         value = state.activationCode,
                         onValueChange = onActivationCodeChange,
                         enabled = !state.isConnecting,
-                        label = { Text("Activation code") },
-                        supportingText = { Text("Format: AX7K-29QP") },
+                        label = { Text(stringResource(R.string.activation_code)) },
+                        supportingText = { Text(stringResource(R.string.activation_code_format)) },
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Characters,
                             keyboardType = KeyboardType.Ascii,
@@ -298,10 +301,10 @@ private fun ConnectVehicleScreen(
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
-                        Text("Scan QR code")
+                        Text(stringResource(R.string.scan_qr_code))
                     }
                     if (state.isConnecting) {
-                        InlineProgress("Connecting vehicle...")
+                        InlineProgress(stringResource(R.string.connecting_vehicle))
                     }
                     if (!state.message.isNullOrBlank()) {
                         StateMessage(state.message, state.isError)
@@ -335,7 +338,7 @@ private fun OwnerTopBar(
             } else {
                 Image(
                     painter = painterResource(R.drawable.autonexis_emblem),
-                    contentDescription = "Autonexis",
+                    contentDescription = stringResource(R.string.brand_name),
                     modifier = Modifier.size(40.dp),
                 )
             }
@@ -358,10 +361,10 @@ private fun OwnerTopBar(
                 }
             }
             onRefresh?.let {
-                TextButton(onClick = it, enabled = !isBusy) { Text("Refresh") }
+                TextButton(onClick = it, enabled = !isBusy) { Text(stringResource(R.string.refresh)) }
             }
             onLogout?.let {
-                TextButton(onClick = it, enabled = !isBusy) { Text("Log out") }
+                TextButton(onClick = it, enabled = !isBusy) { Text(stringResource(R.string.logout)) }
             }
         }
     }
@@ -399,7 +402,7 @@ internal fun OwnerNavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("Vehicles") },
+            label = { Text(stringResource(R.string.nav_vehicles)) },
             colors = itemColors,
         )
         NavigationBarItem(
@@ -411,7 +414,7 @@ internal fun OwnerNavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("Requests") },
+            label = { Text(stringResource(R.string.nav_requests)) },
             colors = itemColors,
         )
         NavigationBarItem(
@@ -419,10 +422,14 @@ internal fun OwnerNavigationBar(
             onClick = onNotifications,
             icon = {
                 val badgeLabel = if (notificationUnreadCount > 99) "99+" else notificationUnreadCount.toString()
-                val description = if (notificationUnreadCount > 0) {
-                    "Notifications, $badgeLabel unread"
-                } else {
-                    "Notifications"
+                val description = when {
+                    notificationUnreadCount > 99 -> stringResource(R.string.notifications_unread_overflow_cd)
+                    notificationUnreadCount > 0 -> pluralStringResource(
+                        R.plurals.notifications_unread_count_cd,
+                        notificationUnreadCount,
+                        notificationUnreadCount,
+                    )
+                    else -> stringResource(R.string.notifications_cd)
                 }
                 Box(
                     modifier = Modifier.semantics { contentDescription = description },
@@ -448,7 +455,7 @@ internal fun OwnerNavigationBar(
             },
             label = {
                 Text(
-                    "Notifications",
+                    stringResource(R.string.nav_notifications),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -464,7 +471,7 @@ internal fun OwnerNavigationBar(
                     contentDescription = null,
                 )
             },
-            label = { Text("Account") },
+            label = { Text(stringResource(R.string.nav_account)) },
             colors = itemColors,
         )
     }
@@ -478,12 +485,12 @@ private fun OwnerSummaryCard(state: OwnerUiState) {
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
         ) {
             Text(
-                text = state.user?.fullName?.takeIf { it.isNotBlank() } ?: "Vehicle owner",
+                text = state.user?.fullName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.vehicle_owner),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Monitor your connected vehicles and open diagnostics when needed.",
+                text = stringResource(R.string.owner_summary),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -493,10 +500,11 @@ private fun OwnerSummaryCard(state: OwnerUiState) {
 
 @Composable
 private fun VehicleCard(vehicle: Vehicle, onClick: () -> Unit) {
+    val openDetailsDescription = stringResource(R.string.open_vehicle_details_cd, vehicle.brand, vehicle.model)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Open details for ${vehicle.brand} ${vehicle.model}" }
+            .semantics { contentDescription = openDetailsDescription }
             .clickable(role = Role.Button, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -518,7 +526,7 @@ private fun VehicleCard(vehicle: Vehicle, onClick: () -> Unit) {
                 )
             }
             Text(
-                text = "Open vehicle details",
+                text = stringResource(R.string.open_vehicle_details),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -534,12 +542,12 @@ private fun EmptyVehiclesState(onConnectVehicle: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
         ) {
             Text(
-                text = "No vehicles connected yet.",
+                text = stringResource(R.string.no_vehicles_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Use an activation code from your administrator to connect your vehicle.",
+                text = stringResource(R.string.no_vehicles_message),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -572,7 +580,7 @@ private fun ConnectVehicleButtonContent() {
             contentDescription = null,
             modifier = Modifier.size(20.dp),
         )
-        Text("Connect vehicle")
+        Text(stringResource(R.string.connect_vehicle))
     }
 }
 @Composable
@@ -586,7 +594,7 @@ private fun BrandedLoadingState(message: String) {
     ) {
         Image(
             painter = painterResource(R.drawable.autonexis_emblem),
-            contentDescription = "Autonexis",
+            contentDescription = stringResource(R.string.brand_name),
             modifier = Modifier.size(72.dp),
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
@@ -606,7 +614,7 @@ private fun FullErrorState(message: String, onRetry: () -> Unit, onLogout: () ->
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Could not load vehicles",
+            text = stringResource(R.string.could_not_load_vehicles),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
@@ -617,8 +625,8 @@ private fun FullErrorState(message: String, onRetry: () -> Unit, onLogout: () ->
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(modifier = Modifier.height(AutonexisSpacing.lg))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry") }
-        TextButton(onClick = onLogout) { Text("Log out") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = onLogout) { Text(stringResource(R.string.logout)) }
     }
 }
 

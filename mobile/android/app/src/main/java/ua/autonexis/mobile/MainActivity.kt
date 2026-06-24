@@ -1,7 +1,7 @@
-﻿package ua.autonexis.mobile
+package ua.autonexis.mobile
 
 import android.Manifest
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -12,11 +12,9 @@ import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -33,8 +31,8 @@ import ua.autonexis.mobile.ui.account.AccountRoot
 import ua.autonexis.mobile.ui.account.AccountViewModel
 import ua.autonexis.mobile.ui.auth.AuthRoot
 import ua.autonexis.mobile.ui.auth.AuthViewModel
-import ua.autonexis.mobile.ui.auth.loginValidationError
-import ua.autonexis.mobile.ui.auth.registrationValidationError
+import ua.autonexis.mobile.ui.auth.isStrongPassword
+import ua.autonexis.mobile.ui.auth.looksLikeEmail
 import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryRoot
 import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryViewModel
 import ua.autonexis.mobile.ui.notification.NotificationsRoot
@@ -58,7 +56,7 @@ import java.util.concurrent.Executors
 private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
 
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val activityJob = SupervisorJob()
@@ -68,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var apiClient: ApiClient
     private lateinit var googleSignInManager: GoogleSignInManager
     private lateinit var appearanceController: AppearanceController
+    private lateinit var languageController: LanguageController
+    private lateinit var languageStore: LanguageStore
 
     private var currentUser: User? = null
     private var vehicles: List<Vehicle> = emptyList()
@@ -83,9 +83,12 @@ class MainActivity : ComponentActivity() {
     private val maintenanceHistoryViewModel = MaintenanceHistoryViewModel()
     private val accountViewModel = AccountViewModel()
     private var appearanceMode by mutableStateOf(AppearanceMode.SYSTEM)
+    private var languageMode by mutableStateOf(LanguageMode.SYSTEM)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        languageStore = LanguageStore(SharedPreferencesLanguagePreferenceStorage(this))
+        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(LanguageStore.localeListFor(languageStore.mode))
         sessionStore = SessionStore(this)
         apiClient = ApiClient(sessionStore.baseUrl)
         googleSignInManager = GoogleSignInManager(this)
@@ -93,6 +96,8 @@ class MainActivity : ComponentActivity() {
             AppearanceStore(SharedPreferencesAppearancePreferenceStorage(this)),
         )
         appearanceMode = appearanceController.mode
+        languageController = LanguageController(languageStore)
+        languageMode = languageController.mode
 
         val token = sessionStore.token
         if (token.isNullOrBlank()) {
@@ -113,7 +118,7 @@ class MainActivity : ComponentActivity() {
         if (result != null) {
             isScannerLaunching = false
             if (result.contents.isNullOrBlank()) {
-                showConnectVehicleScreen("QR scanning was cancelled.", pendingActivationCode, true)
+                showConnectVehicleScreen(getString(R.string.qr_scan_cancelled), pendingActivationCode, true)
                 return
             }
 
@@ -121,12 +126,12 @@ class MainActivity : ComponentActivity() {
                 is ParseResult.Success -> {
                     pendingActivationCode = parsed.activationCode
                     showConnectVehicleScreen(
-                        "Review the scanned activation code, then press Connect.",
+                        getString(R.string.qr_review_code),
                         parsed.activationCode,
                     )
                 }
                 is ParseResult.Invalid -> {
-                    showConnectVehicleScreen(parsed.message, pendingActivationCode, true)
+                    showConnectVehicleScreen(getString(parsed.messageRes), pendingActivationCode, true)
                 }
             }
             return
@@ -149,7 +154,7 @@ class MainActivity : ComponentActivity() {
             launchActivationQrScanner()
         } else {
             isScannerLaunching = false
-            showConnectVehicleScreen("Camera permission is required to scan a QR code.", pendingActivationCode, true)
+            showConnectVehicleScreen(getString(R.string.qr_camera_permission_required), pendingActivationCode, true)
         }
     }
 
@@ -163,8 +168,8 @@ class MainActivity : ComponentActivity() {
         showAuthContent()
     }
 
-    private fun showSessionRestorationScreen(message: String = "Restoring session...") {
-        authViewModel.showLoading(message)
+    private fun showSessionRestorationScreen(message: String? = null) {
+        authViewModel.showLoading(message ?: getString(R.string.restore_session))
         showAuthContent()
     }
 
@@ -189,13 +194,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun localizedLoginValidationError(
+        baseUrl: String,
+        email: String,
+        password: String,
+    ): String? {
+        return when {
+            baseUrl.isBlank() || email.isBlank() || password.isBlank() -> getString(R.string.auth_error_login_required)
+            !looksLikeEmail(email) -> getString(R.string.auth_error_email_invalid)
+            else -> null
+        }
+    }
+
+    private fun localizedRegistrationValidationError(
+        baseUrl: String,
+        fullName: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+    ): String? {
+        return when {
+            baseUrl.isBlank() || fullName.isBlank() || email.isBlank() || password.isBlank() || confirmPassword.isBlank() -> getString(R.string.auth_error_register_required)
+            !looksLikeEmail(email) -> getString(R.string.auth_error_email_invalid)
+            !isStrongPassword(password) -> getString(R.string.auth_error_password_weak)
+            password != confirmPassword -> getString(R.string.auth_error_password_mismatch)
+            else -> null
+        }
+    }
+
     private fun handlePasswordLogin(baseUrl: String, email: String, password: String) {
-        val validationError = loginValidationError(baseUrl, email, password)
+        val validationError = localizedLoginValidationError(baseUrl, email, password)
         if (validationError != null) {
             authViewModel.showError(validationError)
             return
         }
-        if (!authViewModel.tryStartAuthentication("Logging in...")) {
+        if (!authViewModel.tryStartAuthentication(getString(R.string.auth_logging_in))) {
             return
         }
 
@@ -219,7 +253,7 @@ class MainActivity : ComponentActivity() {
         password: String,
         confirmPassword: String,
     ) {
-        val validationError = registrationValidationError(
+        val validationError = localizedRegistrationValidationError(
             baseUrl,
             fullName,
             email,
@@ -230,7 +264,7 @@ class MainActivity : ComponentActivity() {
             authViewModel.showError(validationError)
             return
         }
-        if (!authViewModel.tryStartAuthentication("Creating account...")) {
+        if (!authViewModel.tryStartAuthentication(getString(R.string.auth_creating_account))) {
             return
         }
 
@@ -249,10 +283,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleGoogleSignIn(baseUrl: String) {
         if (baseUrl.isBlank()) {
-            authViewModel.showError("Backend URL is required.")
+            authViewModel.showError(getString(R.string.auth_backend_url_required))
             return
         }
-        if (!authViewModel.tryStartAuthentication("Opening Google sign-in...")) {
+        if (!authViewModel.tryStartAuthentication(getString(R.string.auth_opening_google))) {
             return
         }
 
@@ -263,7 +297,7 @@ class MainActivity : ComponentActivity() {
                     this@MainActivity,
                     BuildConfig.GOOGLE_WEB_CLIENT_ID,
                 )
-                authViewModel.showStatus("Signing in with Google...")
+                authViewModel.showStatus(getString(R.string.auth_signing_in_google))
                 val result = withContext(Dispatchers.IO) {
                     apiClient.baseUrl = baseUrl
                     apiClient.googleLogin(idToken.orEmpty())
@@ -322,7 +356,7 @@ class MainActivity : ComponentActivity() {
 
     private fun loadOwnerDashboard(token: String, useComposeLoading: Boolean = false) {
         ownerViewModel.showInitialLoading(
-            if (useComposeLoading) "Restoring session..." else "Loading owner dashboard...",
+            if (useComposeLoading) getString(R.string.restore_session) else getString(R.string.loading_owner_dashboard),
         )
         showOwnerContent()
         runAsync(
@@ -340,7 +374,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 vehicles = result.second
-                showVehiclesScreen(user, vehicles)
+                if (languageStore.restoreAccountAfterLanguageChange) {
+                    languageStore.restoreAccountAfterLanguageChange = false
+                    showAccountCenter()
+                } else {
+                    showVehiclesScreen(user, vehicles)
+                }
                 syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
@@ -450,7 +489,7 @@ class MainActivity : ComponentActivity() {
     private fun claimVehicleActivationFromOwnerScreen() {
         val normalizedCode = ActivationCodeParser.normalizeManualCode(ownerViewModel.uiState.activationCode)
         if (normalizedCode == null) {
-            ownerViewModel.failConnect("Enter an activation code like AX7K-29QP.")
+            ownerViewModel.failConnect(getString(R.string.activation_code_invalid))
             return
         }
         val token = sessionStore.token ?: return showLoginScreen()
@@ -498,14 +537,14 @@ class MainActivity : ComponentActivity() {
         try {
             IntentIntegrator(this).apply {
                 setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                setPrompt("Scan Autonexis activation QR code")
+                setPrompt(getString(R.string.qr_scan_prompt))
                 setBeepEnabled(false)
                 setOrientationLocked(false)
                 initiateScan()
             }
         } catch (_: Exception) {
             isScannerLaunching = false
-            showConnectVehicleScreen("Could not start the QR scanner.", pendingActivationCode, true)
+            showConnectVehicleScreen(getString(R.string.qr_scanner_start_failed), pendingActivationCode, true)
         }
     }
 
@@ -544,6 +583,7 @@ class MainActivity : ComponentActivity() {
                 AccountRoot(
                     state = accountViewModel.uiState,
                     appearanceMode = appearanceMode,
+                    languageMode = languageMode,
                     notificationUnreadCount = notificationUnreadCount,
                     onVehicles = {
                         currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
@@ -554,6 +594,7 @@ class MainActivity : ComponentActivity() {
                     onRetry = { showAccountCenter() },
                     onConnectGoogle = ::linkGoogleAccount,
                     onAppearanceModeSelected = ::selectAppearanceMode,
+                    onLanguageModeSelected = ::selectLanguageMode,
                     onLogout = ::logOutToLogin,
                 )
             }
@@ -616,6 +657,18 @@ class MainActivity : ComponentActivity() {
     private fun selectAppearanceMode(mode: AppearanceMode) {
         appearanceController.select(mode)
         appearanceMode = appearanceController.mode
+        languageController = LanguageController(languageStore)
+        languageMode = languageController.mode
+    }
+
+    private fun selectLanguageMode(mode: LanguageMode) {
+        if (mode == languageMode) {
+            return
+        }
+        languageStore.restoreAccountAfterLanguageChange = true
+        languageController.select(mode)
+        languageMode = languageController.mode
+        showAccountContent()
     }
     private fun showNotifications(successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
@@ -713,7 +766,7 @@ class MainActivity : ComponentActivity() {
     private fun showNotificationServiceRequest(requestId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
         if (requestId.isBlank()) {
-            notificationsViewModel.failRefresh("The referenced service request is no longer available.")
+            notificationsViewModel.failRefresh(getString(R.string.referenced_service_request_missing))
             showNotificationsContent()
             return
         }
@@ -731,7 +784,7 @@ class MainActivity : ComponentActivity() {
             onSuccess = { result ->
                 val request = result.first
                 if (request == null) {
-                    notificationsViewModel.failRefresh("The referenced service request is no longer available.")
+                    notificationsViewModel.failRefresh(getString(R.string.referenced_service_request_missing))
                     showNotificationsContent()
                     return@runAsync
                 }
@@ -995,7 +1048,7 @@ class MainActivity : ComponentActivity() {
         val labels = vehicleLabelMap()
         serviceRequestsViewModel.showInitialLoading(
             vehicleId = "",
-            vehicleLabel = "All vehicles",
+            vehicleLabel = getString(R.string.all_vehicles),
             mode = ServiceRequestsMode.GLOBAL,
             vehicleLabels = labels,
         )
@@ -1010,7 +1063,7 @@ class MainActivity : ComponentActivity() {
                 handleAuthenticatedRequestError(error) { transientError ->
                     serviceRequestsViewModel.failInitialLoad(
                         vehicleId = "",
-                        vehicleLabel = "All vehicles",
+                        vehicleLabel = getString(R.string.all_vehicles),
                         message = transientError.userMessage(),
                         mode = ServiceRequestsMode.GLOBAL,
                         vehicleLabels = labels,
@@ -1027,7 +1080,7 @@ class MainActivity : ComponentActivity() {
     ) {
         serviceRequestsViewModel.showList(
             vehicleId = "",
-            vehicleLabel = "All vehicles",
+            vehicleLabel = getString(R.string.all_vehicles),
             requests = requests,
             mode = ServiceRequestsMode.GLOBAL,
             vehicleLabels = vehicleLabelMap(),
@@ -1182,14 +1235,24 @@ class MainActivity : ComponentActivity() {
             showVehicleDetails(state.vehicleId)
         }
     }
+
+    private fun localizedServiceRequestValidationError(draft: ServiceRequestDraft): String? {
+        return when {
+            draft.title.trim().isBlank() -> getString(R.string.request_error_title_required)
+            draft.description.trim().isBlank() -> getString(R.string.request_error_description_required)
+            draft.priority.trim().lowercase() !in setOf("low", "normal", "high") -> getString(R.string.request_error_priority_invalid)
+            else -> null
+        }
+    }
+
     private fun submitServiceRequestFromCompose() {
         val vehicleId = serviceRequestsViewModel.uiState.vehicleId
         if (vehicleId.isBlank()) {
-            serviceRequestsViewModel.failCreate("Select a vehicle before creating a service request.")
+            serviceRequestsViewModel.failCreate(getString(R.string.select_vehicle_before_request))
             showServiceRequestsContent()
             return
         }
-        val validationError = ServiceRequestsPresentation.validateDraft(serviceRequestsViewModel.uiState.draft)
+        val validationError = localizedServiceRequestValidationError(serviceRequestsViewModel.uiState.draft)
         if (validationError != null) {
             serviceRequestsViewModel.failCreate(validationError)
             showServiceRequestsContent()
@@ -1213,7 +1276,9 @@ class MainActivity : ComponentActivity() {
             },
             onError = { error ->
                 val message = if (error is ApiException && error.statusCode == 409) {
-                    ServiceRequestsPresentation.duplicateAlertRequestMessage(error.userMessage())
+                    val baseMessage = error.userMessage()
+                    val suffix = getString(R.string.request_duplicate_alert_suffix)
+                    if (baseMessage.contains(suffix, ignoreCase = true)) baseMessage else "$baseMessage $suffix"
                 } else {
                     error.userMessage()
                 }
@@ -1269,12 +1334,12 @@ class MainActivity : ComponentActivity() {
     private fun vehicleLabelFor(vehicleId: String): String {
         val vehicle = vehicleDetailsViewModel.uiState.data?.status?.vehicle?.takeIf { it.id == vehicleId }
             ?: vehicles.firstOrNull { it.id == vehicleId }
-        return vehicle?.let { "${it.brand} ${it.model}".trim().ifBlank { "Selected vehicle" } } ?: "Selected vehicle"
+        return vehicle?.let { "${it.brand} ${it.model}".trim().ifBlank { getString(R.string.selected_vehicle) } } ?: getString(R.string.selected_vehicle)
     }
 
     private fun vehicleLabelMap(): Map<String, String> {
         return vehicles.associate { vehicle ->
-            val label = "${vehicle.brand} ${vehicle.model}".trim().ifBlank { "Connected vehicle" }
+            val label = "${vehicle.brand} ${vehicle.model}".trim().ifBlank { getString(R.string.connected_vehicle) }
             vehicle.id to label
         }
     }
@@ -1298,9 +1363,9 @@ class MainActivity : ComponentActivity() {
 
     private fun showErrorScreen(message: String, onBack: () -> Unit) {
         val content = verticalLayout()
-        content.addView(title("Something went wrong"))
+        content.addView(title(getString(R.string.legacy_error_title)))
         content.addView(text(message))
-        content.addView(button("Back").apply { setOnClickListener { onBack() } })
+        content.addView(button(getString(R.string.back)).apply { setOnClickListener { onBack() } })
         setContentView(scroll(content))
     }
 
@@ -1333,70 +1398,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun statusBlock(status: String): LinearLayout {
-        val normalizedStatus = when (status.lowercase()) {
-            "critical" -> "CRITICAL"
-            "warning" -> "WARNING"
-            "unknown" -> "UNKNOWN"
-            else -> "NORMAL"
-        }
-
-        return verticalLayout().apply {
-            setBackgroundColor(statusColor(normalizedStatus))
-            val margin = 8.dp()
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                setMargins(0, margin, 0, margin)
-            }
-            setPadding(16.dp(), 14.dp(), 16.dp(), 14.dp())
-            addView(text("Overall status", small = true).apply {
-                setTextColor(Color.WHITE)
-            })
-            addView(text(normalizedStatus).apply {
-                textSize = 24f
-                setTextColor(Color.WHITE)
-            })
-            if (normalizedStatus == "UNKNOWN") {
-                addView(text("Waiting for the first telemetry reading", small = true).apply {
-                    setTextColor(Color.WHITE)
-                })
-            }
-        }
-    }
-
-    private fun statusColor(status: String): Int {
-        return when (status) {
-            "CRITICAL" -> Color.rgb(180, 35, 24)
-            "WARNING" -> Color.rgb(181, 118, 20)
-            "UNKNOWN" -> Color.rgb(92, 104, 120)
-            else -> Color.rgb(34, 139, 92)
-        }
-    }
-
-    private fun notificationButtonLabel(): String {
-        return if (notificationUnreadCount > 0) {
-            "Notifications ($notificationUnreadCount unread)"
-        } else {
-            "Notifications"
-        }
-    }
-
-
     private fun isValidActivationCode(value: String): Boolean {
         val normalized = value.trim().uppercase().replace(" ", "")
         return Regex("^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$").matches(normalized)
     }
 
-
-    private fun LinearLayout.addServiceRequestTimestamps(request: ServiceRequest) {
-        addView(text("Created: ${request.createdAt}", small = true))
-        request.assignedAt?.let { addView(text("Assigned: $it", small = true)) }
-        request.startedAt?.let { addView(text("Started: $it", small = true)) }
-        request.completedAt?.let { addView(text("Completed: $it", small = true)) }
-        request.cancelledAt?.let { addView(text("Cancelled: $it", small = true)) }
-    }
 
     private fun emptyState(message: String): TextView {
         return info(message).apply {
@@ -1472,18 +1478,6 @@ class MainActivity : ComponentActivity() {
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             gravity = Gravity.TOP
-        }
-    }
-
-    private fun prioritySpinner(priority: String): Spinner {
-        val options = listOf("low", "normal", "high")
-        return Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                options,
-            )
-            setSelection(options.indexOf(priority).takeIf { it >= 0 } ?: 1)
         }
     }
 
