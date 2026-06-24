@@ -13,7 +13,9 @@ internal enum class OwnerDestination {
 
 internal enum class OwnerNavigationTab {
     VEHICLES,
+    REQUESTS,
     NOTIFICATIONS,
+    ACCOUNT,
 }
 
 internal data class OwnerUiState(

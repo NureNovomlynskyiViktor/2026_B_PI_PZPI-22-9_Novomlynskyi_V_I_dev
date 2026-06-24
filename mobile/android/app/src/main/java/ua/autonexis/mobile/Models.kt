@@ -12,6 +12,11 @@ data class AuthResult(
     val accessToken: String,
 )
 
+data class AuthMethods(
+    val passwordEnabled: Boolean,
+    val googleLinked: Boolean,
+)
+
 data class Vehicle(
     val id: String,
     val brand: String,

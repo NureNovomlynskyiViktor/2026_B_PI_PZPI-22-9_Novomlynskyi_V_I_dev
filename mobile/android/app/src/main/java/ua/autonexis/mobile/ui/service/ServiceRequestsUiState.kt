@@ -20,12 +20,20 @@ internal enum class ServiceRequestFormOrigin {
 
 internal enum class ServiceRequestDetailsOrigin {
     LIST,
+    GLOBAL_LIST,
     NOTIFICATIONS,
+}
+
+internal enum class ServiceRequestsMode {
+    VEHICLE,
+    GLOBAL,
 }
 
 internal data class ServiceRequestsUiState(
     val vehicleId: String = "",
     val vehicleLabel: String = "Selected vehicle",
+    val mode: ServiceRequestsMode = ServiceRequestsMode.VEHICLE,
+    val vehicleLabels: Map<String, String> = emptyMap(),
     val destination: ServiceRequestsDestination = ServiceRequestsDestination.LIST,
     val requests: List<ServiceRequest> = emptyList(),
     val selectedRequestId: String? = null,
@@ -45,10 +53,17 @@ internal class ServiceRequestsViewModel {
     var uiState by mutableStateOf(ServiceRequestsUiState())
         private set
 
-    fun showInitialLoading(vehicleId: String, vehicleLabel: String) {
+    fun showInitialLoading(
+        vehicleId: String,
+        vehicleLabel: String,
+        mode: ServiceRequestsMode = ServiceRequestsMode.VEHICLE,
+        vehicleLabels: Map<String, String> = uiState.vehicleLabels,
+    ) {
         uiState = ServiceRequestsUiState(
             vehicleId = vehicleId,
             vehicleLabel = vehicleLabel,
+            mode = mode,
+            vehicleLabels = vehicleLabels,
             isLoading = true,
             message = "Loading service requests...",
         )
@@ -58,12 +73,16 @@ internal class ServiceRequestsViewModel {
         vehicleId: String = uiState.vehicleId,
         vehicleLabel: String = uiState.vehicleLabel,
         requests: List<ServiceRequest> = uiState.requests,
+        mode: ServiceRequestsMode = uiState.mode,
+        vehicleLabels: Map<String, String> = uiState.vehicleLabels,
         message: String? = null,
         isError: Boolean = false,
     ) {
         uiState = uiState.copy(
             vehicleId = vehicleId,
             vehicleLabel = vehicleLabel,
+            mode = mode,
+            vehicleLabels = vehicleLabels,
             destination = ServiceRequestsDestination.LIST,
             requests = ServiceRequestsPresentation.newestFirst(requests),
             selectedRequestId = null,
@@ -77,10 +96,18 @@ internal class ServiceRequestsViewModel {
         )
     }
 
-    fun failInitialLoad(vehicleId: String, vehicleLabel: String, message: String) {
+    fun failInitialLoad(
+        vehicleId: String,
+        vehicleLabel: String,
+        message: String,
+        mode: ServiceRequestsMode = ServiceRequestsMode.VEHICLE,
+        vehicleLabels: Map<String, String> = uiState.vehicleLabels,
+    ) {
         uiState = ServiceRequestsUiState(
             vehicleId = vehicleId,
             vehicleLabel = vehicleLabel,
+            mode = mode,
+            vehicleLabels = vehicleLabels,
             isLoading = false,
             message = message,
             isError = true,

@@ -1,6 +1,7 @@
 package ua.autonexis.mobile.ui.owner
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,9 @@ internal fun OwnerRoot(
     onRefresh: () -> Unit,
     onVehicleSelected: (String) -> Unit,
     onConnectVehicle: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
     onLogout: () -> Unit,
     onBackToVehicles: () -> Unit,
     onActivationCodeChange: (String) -> Unit,
@@ -73,13 +76,17 @@ internal fun OwnerRoot(
             onRefresh = onRefresh,
             onVehicleSelected = onVehicleSelected,
             onConnectVehicle = onConnectVehicle,
+            onRequests = onRequests,
             onNotifications = onNotifications,
+            onAccount = onAccount,
             onLogout = onLogout,
         )
         OwnerDestination.CONNECT_VEHICLE -> ConnectVehicleScreen(
             state = state,
             onBackToVehicles = onBackToVehicles,
+            onRequests = onRequests,
             onNotifications = onNotifications,
+            onAccount = onAccount,
             onActivationCodeChange = onActivationCodeChange,
             onScanQr = onScanQr,
             onClaimVehicle = onClaimVehicle,
@@ -93,7 +100,9 @@ private fun OwnerVehiclesScreen(
     onRefresh: () -> Unit,
     onVehicleSelected: (String) -> Unit,
     onConnectVehicle: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
     onLogout: () -> Unit,
 ) {
     Scaffold(
@@ -111,7 +120,9 @@ private fun OwnerVehiclesScreen(
                 selected = OwnerNavigationTab.VEHICLES,
                 notificationUnreadCount = state.notificationUnreadCount,
                 onVehicles = {},
+                onRequests = onRequests,
                 onNotifications = onNotifications,
+            onAccount = onAccount,
             )
         },
         floatingActionButton = {
@@ -193,7 +204,9 @@ private fun VehicleListContent(
 private fun ConnectVehicleScreen(
     state: OwnerUiState,
     onBackToVehicles: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
     onActivationCodeChange: (String) -> Unit,
     onScanQr: () -> Unit,
     onClaimVehicle: () -> Unit,
@@ -234,7 +247,9 @@ private fun ConnectVehicleScreen(
                     selected = OwnerNavigationTab.VEHICLES,
                     notificationUnreadCount = state.notificationUnreadCount,
                     onVehicles = onBackToVehicles,
+                    onRequests = onRequests,
                     onNotifications = onNotifications,
+                onAccount = onAccount,
                 )
             }
         },
@@ -354,7 +369,9 @@ internal fun OwnerNavigationBar(
     selected: OwnerNavigationTab,
     notificationUnreadCount: Int,
     onVehicles: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
 ) {
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = AutonexisColors.ElectricBlue,
@@ -382,21 +399,68 @@ internal fun OwnerNavigationBar(
             colors = itemColors,
         )
         NavigationBarItem(
-            selected = selected == OwnerNavigationTab.NOTIFICATIONS,
-            onClick = onNotifications,
+            selected = selected == OwnerNavigationTab.REQUESTS,
+            onClick = onRequests,
             icon = {
                 Icon(
-                    painter = painterResource(R.drawable.ic_owner_notifications),
+                    painter = painterResource(R.drawable.ic_owner_requests),
                     contentDescription = null,
                 )
             },
+            label = { Text("Requests") },
+            colors = itemColors,
+        )
+        NavigationBarItem(
+            selected = selected == OwnerNavigationTab.NOTIFICATIONS,
+            onClick = onNotifications,
+            icon = {
+                val badgeLabel = if (notificationUnreadCount > 99) "99+" else notificationUnreadCount.toString()
+                val description = if (notificationUnreadCount > 0) {
+                    "Notifications, $badgeLabel unread"
+                } else {
+                    "Notifications"
+                }
+                Box(
+                    modifier = Modifier.semantics { contentDescription = description },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_owner_notifications),
+                        contentDescription = null,
+                    )
+                    if (notificationUnreadCount > 0) {
+                        Text(
+                            text = badgeLabel,
+                            color = AutonexisColors.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .background(AutonexisColors.CriticalRed, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            },
             label = {
                 Text(
-                    if (notificationUnreadCount > 0) "Notifications ($notificationUnreadCount)" else "Notifications",
+                    "Notifications",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
+            colors = itemColors,
+        )
+        NavigationBarItem(
+            selected = selected == OwnerNavigationTab.ACCOUNT,
+            onClick = onAccount,
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_owner_account),
+                    contentDescription = null,
+                )
+            },
+            label = { Text("Account") },
             colors = itemColors,
         )
     }

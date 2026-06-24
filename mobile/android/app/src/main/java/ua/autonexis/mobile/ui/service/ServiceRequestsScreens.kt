@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ua.autonexis.mobile.R
 import ua.autonexis.mobile.ServiceRequest
 import ua.autonexis.mobile.ServiceRequestDraft
 import ua.autonexis.mobile.ui.owner.OwnerNavigationBar
@@ -55,8 +58,10 @@ internal fun ServiceRequestsRoot(
     state: ServiceRequestsUiState,
     notificationUnreadCount: Int,
     onBackToVehicleDetails: () -> Unit,
+    onRequests: () -> Unit,
     onRefresh: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
     onOpenDetails: (String) -> Unit,
     onBackToList: () -> Unit,
     onBackFromDetails: () -> Unit,
@@ -93,23 +98,42 @@ internal fun ServiceRequestsRoot(
         },
         bottomBar = {
             OwnerNavigationBar(
-                selected = OwnerNavigationTab.VEHICLES,
+                selected = when (state.detailsOrigin) {
+                    ServiceRequestDetailsOrigin.NOTIFICATIONS -> OwnerNavigationTab.NOTIFICATIONS
+                    else -> if (state.mode == ServiceRequestsMode.GLOBAL) OwnerNavigationTab.REQUESTS else OwnerNavigationTab.VEHICLES
+                },
                 notificationUnreadCount = notificationUnreadCount,
                 onVehicles = onBackToVehicleDetails,
+                onRequests = onRequests,
                 onNotifications = onNotifications,
+                onAccount = onAccount,
             )
         },
         floatingActionButton = {
             if (
                 state.destination == ServiceRequestsDestination.LIST &&
                 state.requests.isNotEmpty() &&
+                ServiceRequestsPresentation.canCreateInMode(state.mode) &&
                 !state.isLoading
             ) {
                 ExtendedFloatingActionButton(
                     onClick = onCreateManualRequest,
+                    containerColor = AutonexisColors.ElectricBlue,
+                    contentColor = AutonexisColors.White,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.semantics { contentDescription = "Create manual service request" },
                 ) {
-                    Text("Create request")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_owner_requests),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text("Create request")
+                    }
                 }
             }
         },
@@ -176,7 +200,7 @@ private fun ServiceRequestsListContent(
         ),
         verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
     ) {
-        item { SummaryCard(state.requests) }
+        item { SummaryCard(state.mode, state.requests) }
         if (!state.message.isNullOrBlank()) {
             item { StateMessage(state.message, state.isError) }
         }
@@ -184,11 +208,12 @@ private fun ServiceRequestsListContent(
             item { InlineProgress("Refreshing service requests...") }
         }
         if (state.requests.isEmpty()) {
-            item { EmptyRequestsState(onCreateManualRequest) }
+            item { EmptyRequestsState(state.mode, onCreateManualRequest) }
         } else {
             items(state.requests, key = { it.id }) { request ->
                 ServiceRequestListCard(
                     request = request,
+                    vehicleLabel = if (state.mode == ServiceRequestsMode.GLOBAL) ServiceRequestsPresentation.vehicleLabel(request, state.vehicleLabels) else null,
                     onClick = { onOpenDetails(request.id) },
                 )
             }
@@ -230,6 +255,9 @@ private fun ServiceRequestDetailsContent(
                 Text(request.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 StatusAndPriorityRow(request)
                 Text(request.description)
+                if (state.mode == ServiceRequestsMode.GLOBAL) {
+                    InfoText(ServiceRequestsPresentation.vehicleLabel(request, state.vehicleLabels))
+                }
                 if (ServiceRequestsPresentation.createdFromAlert(request)) {
                     InfoText("Created from vehicle alert")
                 } else {
@@ -388,14 +416,18 @@ private fun ServiceRequestsTopBar(
 }
 
 @Composable
-private fun SummaryCard(requests: List<ServiceRequest>) {
+private fun SummaryCard(mode: ServiceRequestsMode, requests: List<ServiceRequest>) {
     val openCount = requests.count(ServiceRequestsPresentation::isOpen)
     val completedCount = requests.count { it.status.equals("completed", ignoreCase = true) }
     val cancelledCount = requests.count { it.status.equals("cancelled", ignoreCase = true) }
     InfoCard {
-        SectionHeader("Vehicle service requests")
+        SectionHeader(if (mode == ServiceRequestsMode.GLOBAL) "All service requests" else "Vehicle service requests")
         Text(
-            text = "Track diagnostics and repair work for this vehicle.",
+            text = if (mode == ServiceRequestsMode.GLOBAL) {
+                "Track diagnostics and repair work across your vehicles."
+            } else {
+                "Track diagnostics and repair work for this vehicle."
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm)) {
@@ -407,26 +439,32 @@ private fun SummaryCard(requests: List<ServiceRequest>) {
 }
 
 @Composable
-private fun EmptyRequestsState(onCreateManualRequest: () -> Unit) {
+private fun EmptyRequestsState(mode: ServiceRequestsMode, onCreateManualRequest: () -> Unit) {
     InfoCard {
         SectionHeader("No service requests yet")
         Text(
-            text = "Create a manual request when you want a technical specialist to inspect this vehicle.",
+            text = if (mode == ServiceRequestsMode.GLOBAL) {
+                "Requests from all connected vehicles will appear here. Create a request from a vehicle details screen."
+            } else {
+                "Create a manual request when you want a technical specialist to inspect this vehicle."
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(
-            onClick = onCreateManualRequest,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-        ) {
-            Text("Create request")
+        if (ServiceRequestsPresentation.canCreateInMode(mode)) {
+            Button(
+                onClick = onCreateManualRequest,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                Text("Create request")
+            }
         }
     }
 }
 
 @Composable
-private fun ServiceRequestListCard(request: ServiceRequest, onClick: () -> Unit) {
+private fun ServiceRequestListCard(request: ServiceRequest, vehicleLabel: String?, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -440,6 +478,9 @@ private fun ServiceRequestListCard(request: ServiceRequest, onClick: () -> Unit)
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
         ) {
             Text(request.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (!vehicleLabel.isNullOrBlank()) {
+                InfoText(vehicleLabel)
+            }
             StatusAndPriorityRow(request)
             Text(request.description, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (ServiceRequestsPresentation.createdFromAlert(request)) {

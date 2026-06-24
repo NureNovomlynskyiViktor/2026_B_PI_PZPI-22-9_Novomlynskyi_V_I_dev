@@ -56,7 +56,9 @@ internal fun RecentTelemetryRoot(
     onRetry: () -> Unit,
     onMetricSelected: (String) -> Unit,
     onToggleHistoryExpanded: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
 ) {
     val isBusy = state.isLoading || state.isRefreshing
     Scaffold(
@@ -73,7 +75,9 @@ internal fun RecentTelemetryRoot(
                 selected = OwnerNavigationTab.VEHICLES,
                 notificationUnreadCount = notificationUnreadCount,
                 onVehicles = onBackToVehicleDetails,
+                onRequests = onRequests,
                 onNotifications = onNotifications,
+            onAccount = onAccount,
             )
         },
     ) { padding ->

@@ -45,6 +45,15 @@ class ApiClient(var baseUrl: String) {
         return parseUser(JSONObject(request("GET", "/api/v1/auth/me", token)))
     }
 
+    fun getAuthMethods(token: String): AuthMethods {
+        return parseAuthMethods(JSONObject(request("GET", "/api/v1/auth/methods", token)))
+    }
+
+    fun linkGoogleAccount(token: String, idToken: String): AuthMethods {
+        val payload = request("POST", "/api/v1/auth/google/link", token, googleLoginRequestBody(idToken))
+        return parseAuthMethods(JSONObject(payload))
+    }
+
     fun listOwnerVehicles(token: String): List<Vehicle> {
         return parseVehicleArray(JSONArray(request("GET", "/api/v1/me/vehicles", token)))
     }
@@ -199,6 +208,13 @@ class ApiClient(var baseUrl: String) {
             email = json.getString("email"),
             role = json.optString("role", ""),
             fullName = json.optString("full_name", ""),
+        )
+    }
+
+    private fun parseAuthMethods(json: JSONObject): AuthMethods {
+        return AuthMethods(
+            passwordEnabled = json.optBoolean("password_enabled", false),
+            googleLinked = json.optBoolean("google_linked", false),
         )
     }
 

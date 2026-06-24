@@ -58,6 +58,14 @@ internal object ServiceRequestsPresentation {
         }
     }
 
+    fun vehicleLabel(request: ServiceRequest, labels: Map<String, String>): String {
+        return labels[request.vehicleId]?.takeIf { it.isNotBlank() } ?: "Unknown vehicle"
+    }
+
+    fun canCreateInMode(mode: ServiceRequestsMode): Boolean {
+        return mode == ServiceRequestsMode.VEHICLE
+    }
+
     fun validateDraft(draft: ServiceRequestDraft): String? {
         return when {
             draft.title.trim().isBlank() -> "Title is required."

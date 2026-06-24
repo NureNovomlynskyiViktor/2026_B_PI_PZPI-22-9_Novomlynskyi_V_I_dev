@@ -48,7 +48,9 @@ internal fun MaintenanceHistoryRoot(
     onBackToVehicleDetails: () -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
 ) {
     val isBusy = state.isLoading || state.isRefreshing
     Scaffold(
@@ -65,7 +67,9 @@ internal fun MaintenanceHistoryRoot(
                 selected = OwnerNavigationTab.VEHICLES,
                 notificationUnreadCount = notificationUnreadCount,
                 onVehicles = onBackToVehicleDetails,
+                onRequests = onRequests,
                 onNotifications = onNotifications,
+            onAccount = onAccount,
             )
         },
     ) { padding ->

@@ -1,4 +1,4 @@
-﻿package ua.autonexis.mobile.ui.notification
+package ua.autonexis.mobile.ui.notification
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -48,7 +48,9 @@ import ua.autonexis.mobile.ui.theme.AutonexisSpacing
 internal fun NotificationsRoot(
     state: NotificationsUiState,
     onBackToVehicles: () -> Unit,
+    onRequests: () -> Unit,
     onRefresh: () -> Unit,
+    onAccount: () -> Unit,
     onRetry: () -> Unit,
     onToggleUnreadOnly: () -> Unit,
     onMarkRead: (String) -> Unit,
@@ -68,7 +70,9 @@ internal fun NotificationsRoot(
                 selected = OwnerNavigationTab.NOTIFICATIONS,
                 notificationUnreadCount = state.unreadCount,
                 onVehicles = onBackToVehicles,
+                onRequests = onRequests,
                 onNotifications = {},
+            onAccount = onAccount,
             )
         },
     ) { padding ->

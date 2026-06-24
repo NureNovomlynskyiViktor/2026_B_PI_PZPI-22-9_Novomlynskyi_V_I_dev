@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import ua.autonexis.mobile.ui.service.ServiceRequestDetailsOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
+import ua.autonexis.mobile.ui.service.ServiceRequestsMode
 import ua.autonexis.mobile.ui.service.ServiceRequestsDestination
 import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
 import ua.autonexis.mobile.ui.service.ServiceRequestsViewModel
@@ -78,6 +80,42 @@ class ServiceRequestsPresentationTest {
         assertFalse(ServiceRequestsPresentation.isOpen(serviceRequest("cancelled", status = "cancelled")))
     }
 
+
+    @Test
+    fun globalRequestsKeepNewestFirstOrderAndSafeVehicleLabels() {
+        val requests = ServiceRequestsPresentation.newestFirst(
+            listOf(
+                serviceRequest("older", vehicleId = "vehicle-1", createdAt = "2026-06-17T10:00:00Z"),
+                serviceRequest("newer", vehicleId = "vehicle-2", createdAt = "2026-06-18T10:00:00Z"),
+            ),
+        )
+
+        assertEquals(listOf("newer", "older"), requests.map { it.id })
+        assertEquals(
+            "Toyota Corolla",
+            ServiceRequestsPresentation.vehicleLabel(requests.last(), mapOf("vehicle-1" to "Toyota Corolla")),
+        )
+        assertEquals("Unknown vehicle", ServiceRequestsPresentation.vehicleLabel(requests.first(), emptyMap()))
+    }
+
+    @Test
+    fun globalRequestsUseGlobalBackOriginAndDisableCreateAction() {
+        val viewModel = ServiceRequestsViewModel()
+        viewModel.showList(
+            vehicleId = "",
+            vehicleLabel = "All vehicles",
+            requests = listOf(serviceRequest("global", vehicleId = "vehicle-2")),
+            mode = ServiceRequestsMode.GLOBAL,
+            vehicleLabels = mapOf("vehicle-2" to "Honda Civic"),
+        )
+
+        viewModel.openDetails("global", ServiceRequestDetailsOrigin.GLOBAL_LIST)
+
+        assertEquals(ServiceRequestsMode.GLOBAL, viewModel.uiState.mode)
+        assertEquals(ServiceRequestDetailsOrigin.GLOBAL_LIST, viewModel.uiState.detailsOrigin)
+        assertFalse(ServiceRequestsPresentation.canCreateInMode(viewModel.uiState.mode))
+    }
+
     @Test
     fun viewModelKeepsDraftAfterFailedCreateAndClearsItAfterSuccess() {
         val viewModel = ServiceRequestsViewModel()
@@ -136,10 +174,11 @@ class ServiceRequestsPresentationTest {
         sourceAlertId: String? = null,
         createdAt: String = "2026-06-18T08:00:00Z",
         updatedAt: String = "2026-06-18T09:00:00Z",
+        vehicleId: String = "vehicle-1",
     ): ServiceRequest {
         return ServiceRequest(
             id = id,
-            vehicleId = "vehicle-1",
+            vehicleId = vehicleId,
             ownerId = "owner-1",
             sourceAlertId = sourceAlertId,
             assignedSpecialistId = if (status == "pending") null else "specialist-1",

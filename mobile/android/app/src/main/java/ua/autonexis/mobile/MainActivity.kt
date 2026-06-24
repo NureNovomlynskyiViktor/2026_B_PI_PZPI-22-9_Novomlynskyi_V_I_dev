@@ -26,6 +26,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ua.autonexis.mobile.ui.account.AccountRoot
+import ua.autonexis.mobile.ui.account.AccountViewModel
 import ua.autonexis.mobile.ui.auth.AuthRoot
 import ua.autonexis.mobile.ui.auth.AuthViewModel
 import ua.autonexis.mobile.ui.auth.loginValidationError
@@ -38,6 +40,7 @@ import ua.autonexis.mobile.ui.owner.OwnerRoot
 import ua.autonexis.mobile.ui.owner.OwnerViewModel
 import ua.autonexis.mobile.ui.service.ServiceRequestDetailsOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
+import ua.autonexis.mobile.ui.service.ServiceRequestsMode
 import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
 import ua.autonexis.mobile.ui.service.ServiceRequestsRoot
 import ua.autonexis.mobile.ui.service.ServiceRequestsViewModel
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private val notificationsViewModel = NotificationsViewModel()
     private val recentTelemetryViewModel = RecentTelemetryViewModel()
     private val maintenanceHistoryViewModel = MaintenanceHistoryViewModel()
+    private val accountViewModel = AccountViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -383,7 +387,9 @@ class MainActivity : ComponentActivity() {
                     onRefresh = ::refreshOwnerVehicles,
                     onVehicleSelected = ::showVehicleDetails,
                     onConnectVehicle = { showConnectVehicleScreen() },
+                    onRequests = { showGlobalServiceRequests() },
                     onNotifications = { showNotifications() },
+                    onAccount = { showAccountCenter() },
                     onLogout = ::logOutToLogin,
                     onBackToVehicles = {
                         currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
@@ -494,6 +500,108 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showAccountCenter(successMessage: String? = null) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        accountViewModel.showInitialLoading(currentUser, googleConfigured = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim().isNotBlank())
+        showAccountContent()
+
+        runAsync(
+            task = { apiClient.getAuthMethods(token) },
+            onSuccess = { methods ->
+                accountViewModel.showAccount(
+                    user = currentUser,
+                    methods = methods,
+                    googleConfigured = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim().isNotBlank(),
+                    message = successMessage,
+                )
+                showAccountContent()
+            },
+            onError = { error ->
+                handleAuthenticatedRequestError(error) { transientError ->
+                    accountViewModel.failInitialLoad(
+                        user = currentUser,
+                        googleConfigured = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim().isNotBlank(),
+                        message = transientError.userMessage(),
+                    )
+                    showAccountContent()
+                }
+            },
+        )
+    }
+
+    private fun showAccountContent() {
+        setContent {
+            AutonexisTheme {
+                AccountRoot(
+                    state = accountViewModel.uiState,
+                    notificationUnreadCount = notificationUnreadCount,
+                    onVehicles = {
+                        currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+                    },
+                    onRequests = { showGlobalServiceRequests() },
+                    onNotifications = { showNotifications() },
+                    onRefresh = ::refreshAccountCenter,
+                    onRetry = { showAccountCenter() },
+                    onConnectGoogle = ::linkGoogleAccount,
+                    onLogout = ::logOutToLogin,
+                )
+            }
+        }
+    }
+
+    private fun refreshAccountCenter() {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!accountViewModel.startRefresh()) {
+            return
+        }
+        showAccountContent()
+
+        runAsync(
+            task = { apiClient.getAuthMethods(token) },
+            onSuccess = { methods ->
+                accountViewModel.finishRefresh(methods)
+                showAccountContent()
+            },
+            onError = { error ->
+                handleAuthenticatedRequestError(error) { transientError ->
+                    accountViewModel.failRefresh(transientError.userMessage())
+                    showAccountContent()
+                }
+            },
+        )
+    }
+
+    private fun linkGoogleAccount() {
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (!accountViewModel.startGoogleLink()) {
+            return
+        }
+        showAccountContent()
+
+        activityScope.launch {
+            var idToken: String? = null
+            try {
+                idToken = googleSignInManager.signIn(
+                    this@MainActivity,
+                    BuildConfig.GOOGLE_WEB_CLIENT_ID,
+                )
+                val methods = withContext(Dispatchers.IO) {
+                    apiClient.linkGoogleAccount(token, idToken.orEmpty())
+                }
+                accountViewModel.finishGoogleLink(methods)
+                showAccountContent()
+            } catch (error: Exception) {
+                if (SessionRecoveryPolicy.isExpiredSession(error)) {
+                    handleExpiredAutonexisSession()
+                } else {
+                    accountViewModel.failGoogleLink(error.userMessage())
+                    showAccountContent()
+                }
+            } finally {
+                idToken = null
+            }
+        }
+    }
     private fun showNotifications(successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
         notificationsViewModel.showInitialLoading()
@@ -528,7 +636,9 @@ class MainActivity : ComponentActivity() {
                     onBackToVehicles = {
                         currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
                     },
+                    onRequests = { showGlobalServiceRequests() },
                     onRefresh = ::refreshNotifications,
+                    onAccount = { showAccountCenter() },
                     onRetry = { showNotifications() },
                     onToggleUnreadOnly = {
                         notificationsViewModel.toggleUnreadOnly()
@@ -701,7 +811,9 @@ class MainActivity : ComponentActivity() {
                         currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
                     },
                     onRefresh = ::refreshVehicleDetails,
+                    onRequests = { showGlobalServiceRequests() },
                     onNotifications = { showNotifications() },
+                    onAccount = { showAccountCenter() },
                     onRecentTelemetry = ::showTelemetryHistory,
                     onMaintenanceHistory = ::showMaintenanceHistory,
                     onServiceRequests = { vehicleId -> showServiceRequests(vehicleId) },
@@ -763,7 +875,9 @@ class MainActivity : ComponentActivity() {
                         recentTelemetryViewModel.toggleHistoryExpanded()
                         showTelemetryHistoryContent()
                     },
+                    onRequests = { showGlobalServiceRequests() },
                     onNotifications = { showNotifications() },
+                    onAccount = { showAccountCenter() },
                 )
             }
         }
@@ -829,7 +943,9 @@ class MainActivity : ComponentActivity() {
                     onBackToVehicleDetails = { showVehicleDetails(maintenanceHistoryViewModel.uiState.vehicleId) },
                     onRefresh = ::refreshMaintenanceHistory,
                     onRetry = { showMaintenanceHistory(maintenanceHistoryViewModel.uiState.vehicleId) },
+                    onRequests = { showGlobalServiceRequests() },
                     onNotifications = { showNotifications() },
+                    onAccount = { showAccountCenter() },
                 )
             }
         }
@@ -859,6 +975,51 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun showGlobalServiceRequests(successMessage: String? = null) {
+        val token = sessionStore.token ?: return showLoginScreen()
+        val labels = vehicleLabelMap()
+        serviceRequestsViewModel.showInitialLoading(
+            vehicleId = "",
+            vehicleLabel = "All vehicles",
+            mode = ServiceRequestsMode.GLOBAL,
+            vehicleLabels = labels,
+        )
+        showServiceRequestsContent()
+
+        runAsync(
+            task = { apiClient.listServiceRequests(token) },
+            onSuccess = { requests ->
+                showGlobalServiceRequestsScreen(requests, successMessage)
+            },
+            onError = { error ->
+                handleAuthenticatedRequestError(error) { transientError ->
+                    serviceRequestsViewModel.failInitialLoad(
+                        vehicleId = "",
+                        vehicleLabel = "All vehicles",
+                        message = transientError.userMessage(),
+                        mode = ServiceRequestsMode.GLOBAL,
+                        vehicleLabels = labels,
+                    )
+                    showServiceRequestsContent()
+                }
+            },
+        )
+    }
+
+    private fun showGlobalServiceRequestsScreen(
+        requests: List<ServiceRequest>,
+        successMessage: String? = null,
+    ) {
+        serviceRequestsViewModel.showList(
+            vehicleId = "",
+            vehicleLabel = "All vehicles",
+            requests = requests,
+            mode = ServiceRequestsMode.GLOBAL,
+            vehicleLabels = vehicleLabelMap(),
+            message = successMessage,
+        )
+        showServiceRequestsContent()
+    }
     private fun showServiceRequests(vehicleId: String, successMessage: String? = null) {
         val token = sessionStore.token ?: return showLoginScreen()
         val label = vehicleLabelFor(vehicleId)
@@ -913,11 +1074,18 @@ class MainActivity : ComponentActivity() {
                 ServiceRequestsRoot(
                     state = serviceRequestsViewModel.uiState,
                     notificationUnreadCount = notificationUnreadCount,
-                    onBackToVehicleDetails = { showVehicleDetails(serviceRequestsViewModel.uiState.vehicleId) },
+                    onBackToVehicleDetails = { backFromServiceRequestsToVehicleArea() },
+                    onRequests = { showGlobalServiceRequests() },
                     onRefresh = ::refreshServiceRequests,
                     onNotifications = { showNotifications() },
+                    onAccount = { showAccountCenter() },
                     onOpenDetails = { requestId ->
-                        serviceRequestsViewModel.openDetails(requestId)
+                        val origin = if (serviceRequestsViewModel.uiState.mode == ServiceRequestsMode.GLOBAL) {
+                            ServiceRequestDetailsOrigin.GLOBAL_LIST
+                        } else {
+                            ServiceRequestDetailsOrigin.LIST
+                        }
+                        serviceRequestsViewModel.openDetails(requestId, origin)
                         showServiceRequestsContent()
                     },
                     onBackToList = {
@@ -952,7 +1120,7 @@ class MainActivity : ComponentActivity() {
                         showServiceRequestsContent()
                     },
                     onConfirmCancel = { requestId ->
-                        cancelServiceRequest(serviceRequestsViewModel.uiState.vehicleId, requestId)
+                        cancelServiceRequest(requestId)
                     },
                 )
             }
@@ -960,31 +1128,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshServiceRequests() {
-        val vehicleId = serviceRequestsViewModel.uiState.vehicleId
-        if (vehicleId.isBlank()) {
+        val state = serviceRequestsViewModel.uiState
+        val token = sessionStore.token ?: return showLoginScreen()
+        if (state.mode == ServiceRequestsMode.VEHICLE && state.vehicleId.isBlank()) {
             return
         }
-        val token = sessionStore.token ?: return showLoginScreen()
         if (!serviceRequestsViewModel.startRefresh()) {
             return
         }
         showServiceRequestsContent()
 
         runAsync(
-            task = { loadServiceRequestsForVehicle(token, vehicleId) },
+            task = {
+                if (state.mode == ServiceRequestsMode.GLOBAL) {
+                    apiClient.listServiceRequests(token)
+                } else {
+                    loadServiceRequestsForVehicle(token, state.vehicleId)
+                }
+            },
             onSuccess = { requests ->
                 serviceRequestsViewModel.finishRefresh(requests)
                 showServiceRequestsContent()
             },
             onError = { error ->
-                serviceRequestsViewModel.failRefresh(error.userMessage())
-                showServiceRequestsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    serviceRequestsViewModel.failRefresh(transientError.userMessage())
+                    showServiceRequestsContent()
+                }
             },
         )
     }
 
+    private fun backFromServiceRequestsToVehicleArea() {
+        val state = serviceRequestsViewModel.uiState
+        if (state.mode == ServiceRequestsMode.GLOBAL || state.vehicleId.isBlank()) {
+            currentUser?.let { showVehiclesScreen(it, vehicles) } ?: showLoginScreen()
+        } else {
+            showVehicleDetails(state.vehicleId)
+        }
+    }
     private fun submitServiceRequestFromCompose() {
         val vehicleId = serviceRequestsViewModel.uiState.vehicleId
+        if (vehicleId.isBlank()) {
+            serviceRequestsViewModel.failCreate("Select a vehicle before creating a service request.")
+            showServiceRequestsContent()
+            return
+        }
         val validationError = ServiceRequestsPresentation.validateDraft(serviceRequestsViewModel.uiState.draft)
         if (validationError != null) {
             serviceRequestsViewModel.failCreate(validationError)
@@ -1037,7 +1226,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun cancelServiceRequest(vehicleId: String, requestId: String) {
+    private fun cancelServiceRequest(requestId: String) {
         val token = sessionStore.token ?: return showLoginScreen()
         if (!serviceRequestsViewModel.startCancel(requestId)) {
             return
@@ -1066,6 +1255,13 @@ class MainActivity : ComponentActivity() {
         val vehicle = vehicleDetailsViewModel.uiState.data?.status?.vehicle?.takeIf { it.id == vehicleId }
             ?: vehicles.firstOrNull { it.id == vehicleId }
         return vehicle?.let { "${it.brand} ${it.model}".trim().ifBlank { "Selected vehicle" } } ?: "Selected vehicle"
+    }
+
+    private fun vehicleLabelMap(): Map<String, String> {
+        return vehicles.associate { vehicle ->
+            val label = "${vehicle.brand} ${vehicle.model}".trim().ifBlank { "Connected vehicle" }
+            vehicle.id to label
+        }
     }
     private fun showVehicleStatusScreen(
         status: VehicleStatus,

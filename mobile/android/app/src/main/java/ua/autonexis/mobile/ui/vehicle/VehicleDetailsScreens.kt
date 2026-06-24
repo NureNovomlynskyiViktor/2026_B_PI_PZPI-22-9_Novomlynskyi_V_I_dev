@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -29,11 +30,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ua.autonexis.mobile.Alert
+import ua.autonexis.mobile.R
 import ua.autonexis.mobile.AlertLifecyclePresentation
 import ua.autonexis.mobile.AlertLifecycleGroups
 import ua.autonexis.mobile.ServiceRequest
@@ -60,7 +63,9 @@ internal fun VehicleDetailsRoot(
     notificationUnreadCount: Int,
     onBackToVehicles: () -> Unit,
     onRefresh: () -> Unit,
+    onRequests: () -> Unit,
     onNotifications: () -> Unit,
+    onAccount: () -> Unit,
     onRecentTelemetry: (String) -> Unit,
     onMaintenanceHistory: (String) -> Unit,
     onServiceRequests: (String) -> Unit,
@@ -88,7 +93,9 @@ internal fun VehicleDetailsRoot(
                 selected = OwnerNavigationTab.VEHICLES,
                 notificationUnreadCount = notificationUnreadCount,
                 onVehicles = onBackToVehicles,
+                onRequests = onRequests,
                 onNotifications = onNotifications,
+            onAccount = onAccount,
             )
         },
     ) { padding ->
@@ -157,14 +164,13 @@ private fun VehicleDetailsContent(
         ),
         verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
     ) {
-        item { VehicleIdentityCard(status) }
+        item { VehicleSummaryHeroCard(status) }
         if (!state.message.isNullOrBlank()) {
             item { StateMessage(state.message, state.isError) }
         }
         if (state.isRefreshing) {
             item { InlineProgress("Refreshing status...") }
         }
-        item { OverallStatusCard(status.overallStatus) }
         inspectionAlert?.let { alert ->
             item { InspectionRecommendedBanner(alert) }
         }
@@ -256,41 +262,71 @@ private fun VehicleTopBar(title: String, isBusy: Boolean, onBack: () -> Unit, on
 }
 
 @Composable
-private fun VehicleIdentityCard(status: VehicleStatus) {
+private fun VehicleSummaryHeroCard(status: VehicleStatus) {
     val vehicle = status.vehicle
-    InfoCard {
-        Text(
-            text = "${vehicle.brand} ${vehicle.model}".trim(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        VehicleDetailsPresentation.vehicleMetadata(
-            vehicle.year,
-            vehicle.licensePlate,
-        )?.let { details ->
-            Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun OverallStatusCard(overallStatus: String) {
-    val label = VehicleDetailsPresentation.statusLabel(overallStatus)
+    val label = VehicleDetailsPresentation.statusLabel(status.overallStatus)
     val tone = statusTone(label)
-    Card(colors = CardDefaults.cardColors(containerColor = tone.copy(alpha = 0.10f))) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
         Column(
             modifier = Modifier.padding(AutonexisSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
         ) {
-            Text("Overall technical status", style = MaterialTheme.typography.labelLarge)
-            Text(
-                text = label,
-                color = tone,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            VehicleDetailsPresentation.statusDescription(overallStatus)?.let { description ->
-                Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(AutonexisColors.ElectricBlue.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_owner_vehicle),
+                        contentDescription = null,
+                        tint = AutonexisColors.ElectricBlue,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
+                ) {
+                    Text(
+                        text = "${vehicle.brand} ${vehicle.model}".trim().ifBlank { "Vehicle" },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    VehicleDetailsPresentation.vehicleMetadata(
+                        vehicle.year,
+                        vehicle.licensePlate,
+                    )?.let { details ->
+                        Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(tone.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .padding(AutonexisSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
+            ) {
+                Text("Overall technical status", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = label,
+                    color = tone,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                VehicleDetailsPresentation.statusDescription(status.overallStatus)?.let { description ->
+                    Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
