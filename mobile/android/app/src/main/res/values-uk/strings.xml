@@ -73,6 +73,7 @@
     <string name="unknown">Невідомо</string>
     <string name="unsupported_staff_hint">Робочі процеси технічних спеціалістів і адміністраторів доступні у веб-панелі.</string>
     <string name="restore_session">Відновлення сесії...</string>
+    <string name="session_expired_message">Термін дії сеансу завершився. Увійдіть знову.</string>
     <string name="loading_owner_dashboard">Завантаження панелі власника...</string>
     <string name="my_vehicles">Мої авто</string>
     <string name="connect_vehicle">Підключити авто</string>

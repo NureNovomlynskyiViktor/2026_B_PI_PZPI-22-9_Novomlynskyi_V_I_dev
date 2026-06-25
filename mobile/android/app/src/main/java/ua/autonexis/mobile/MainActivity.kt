@@ -331,8 +331,8 @@ class MainActivity : AppCompatActivity() {
         vehicles = emptyList()
         notificationUnreadCount = 0
         pendingActivationCode = ""
-        ownerViewModel.updateNotificationUnreadCount(0)
-        showLoginScreen(SessionRecoveryPolicy.EXPIRED_SESSION_MESSAGE)
+        ownerViewModel.clearAuthenticatedState()
+        showLoginScreen(getString(R.string.session_expired_message))
     }
 
     private fun handleAuthenticatedRequestError(error: Exception, onTransientError: (Exception) -> Unit) {
@@ -398,8 +398,10 @@ class MainActivity : AppCompatActivity() {
                 notificationUnreadCount = count
                 ownerViewModel.updateNotificationUnreadCount(count)
             },
-            onError = {
-                // Notification count is best-effort and must not block owner dashboard entry.
+            onError = { error ->
+                handleAuthenticatedRequestError(error) {
+                    // Notification count is best-effort and must not block owner dashboard entry.
+                }
             },
         )
     }
@@ -512,7 +514,9 @@ class MainActivity : AppCompatActivity() {
                 syncNotificationUnreadCountBestEffort(token)
             },
             onError = { error ->
-                ownerViewModel.failConnect(error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    ownerViewModel.failConnect(transientError.userMessage())
+                }
             },
         )
     }
@@ -681,8 +685,10 @@ class MainActivity : AppCompatActivity() {
                 showNotificationsScreen(items, successMessage)
             },
             onError = { error ->
-                notificationsViewModel.failInitialLoad(error.userMessage())
-                showNotificationsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    notificationsViewModel.failInitialLoad(transientError.userMessage())
+                    showNotificationsContent()
+                }
             },
         )
     }
@@ -734,9 +740,11 @@ class MainActivity : AppCompatActivity() {
                 showNotificationsContent()
             },
             onError = { error ->
-                notificationsViewModel.failRefresh(error.userMessage())
-                updateNotificationUnreadCountFromState()
-                showNotificationsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    notificationsViewModel.failRefresh(transientError.userMessage())
+                    updateNotificationUnreadCountFromState()
+                    showNotificationsContent()
+                }
             },
         )
     }
@@ -756,9 +764,11 @@ class MainActivity : AppCompatActivity() {
                 showNotificationsContent()
             },
             onError = { error ->
-                notificationsViewModel.failMarkRead(notificationId, error.userMessage())
-                updateNotificationUnreadCountFromState()
-                showNotificationsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    notificationsViewModel.failMarkRead(notificationId, transientError.userMessage())
+                    updateNotificationUnreadCountFromState()
+                    showNotificationsContent()
+                }
             },
         )
     }
@@ -799,8 +809,10 @@ class MainActivity : AppCompatActivity() {
                 showServiceRequestsContent()
             },
             onError = { error ->
-                notificationsViewModel.failRefresh(error.userMessage())
-                showNotificationsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    notificationsViewModel.failRefresh(transientError.userMessage())
+                    showNotificationsContent()
+                }
             },
         )
     }
@@ -825,7 +837,9 @@ class MainActivity : AppCompatActivity() {
                 )
             },
             onError = { error ->
-                vehicleDetailsViewModel.failInitialLoad(vehicleId, error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    vehicleDetailsViewModel.failInitialLoad(vehicleId, transientError.userMessage())
+                }
             },
         )
     }
@@ -855,7 +869,9 @@ class MainActivity : AppCompatActivity() {
                 )
             },
             onError = { error ->
-                vehicleDetailsViewModel.failRefresh(error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    vehicleDetailsViewModel.failRefresh(transientError.userMessage())
+                }
             },
         )
     }
@@ -911,8 +927,10 @@ class MainActivity : AppCompatActivity() {
                 showTelemetryHistoryScreen(vehicleId, records)
             },
             onError = { error ->
-                recentTelemetryViewModel.failInitialLoad(vehicleId, label, error.userMessage())
-                showTelemetryHistoryContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    recentTelemetryViewModel.failInitialLoad(vehicleId, label, transientError.userMessage())
+                    showTelemetryHistoryContent()
+                }
             },
         )
     }
@@ -969,8 +987,10 @@ class MainActivity : AppCompatActivity() {
                 showTelemetryHistoryContent()
             },
             onError = { error ->
-                recentTelemetryViewModel.failRefresh(error.userMessage())
-                showTelemetryHistoryContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    recentTelemetryViewModel.failRefresh(transientError.userMessage())
+                    showTelemetryHistoryContent()
+                }
             },
         )
     }
@@ -987,8 +1007,10 @@ class MainActivity : AppCompatActivity() {
                 showMaintenanceHistoryScreen(vehicleId, records)
             },
             onError = { error ->
-                maintenanceHistoryViewModel.failInitialLoad(vehicleId, label, error.userMessage())
-                showMaintenanceHistoryContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    maintenanceHistoryViewModel.failInitialLoad(vehicleId, label, transientError.userMessage())
+                    showMaintenanceHistoryContent()
+                }
             },
         )
     }
@@ -1037,8 +1059,10 @@ class MainActivity : AppCompatActivity() {
                 showMaintenanceHistoryContent()
             },
             onError = { error ->
-                maintenanceHistoryViewModel.failRefresh(error.userMessage())
-                showMaintenanceHistoryContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    maintenanceHistoryViewModel.failRefresh(transientError.userMessage())
+                    showMaintenanceHistoryContent()
+                }
             },
         )
     }
@@ -1100,7 +1124,9 @@ class MainActivity : AppCompatActivity() {
                 showServiceRequestsScreen(vehicleId, requests, successMessage)
             },
             onError = { error ->
-                serviceRequestsViewModel.failInitialLoad(vehicleId, label, error.userMessage())
+                handleAuthenticatedRequestError(error) { transientError ->
+                    serviceRequestsViewModel.failInitialLoad(vehicleId, label, transientError.userMessage())
+                }
             },
         )
     }
@@ -1275,15 +1301,17 @@ class MainActivity : AppCompatActivity() {
                 showServiceRequestsContent()
             },
             onError = { error ->
-                val message = if (error is ApiException && error.statusCode == 409) {
-                    val baseMessage = error.userMessage()
-                    val suffix = getString(R.string.request_duplicate_alert_suffix)
-                    if (baseMessage.contains(suffix, ignoreCase = true)) baseMessage else "$baseMessage $suffix"
-                } else {
-                    error.userMessage()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    val message = if (transientError is ApiException && transientError.statusCode == 409) {
+                        val baseMessage = transientError.userMessage()
+                        val suffix = getString(R.string.request_duplicate_alert_suffix)
+                        if (baseMessage.contains(suffix, ignoreCase = true)) baseMessage else "$baseMessage $suffix"
+                    } else {
+                        transientError.userMessage()
+                    }
+                    serviceRequestsViewModel.failCreate(message)
+                    showServiceRequestsContent()
                 }
-                serviceRequestsViewModel.failCreate(message)
-                showServiceRequestsContent()
             },
         )
     }
@@ -1320,8 +1348,10 @@ class MainActivity : AppCompatActivity() {
                 showServiceRequestsContent()
             },
             onError = { error ->
-                serviceRequestsViewModel.failCancel(error.userMessage())
-                showServiceRequestsContent()
+                handleAuthenticatedRequestError(error) { transientError ->
+                    serviceRequestsViewModel.failCancel(transientError.userMessage())
+                    showServiceRequestsContent()
+                }
             },
         )
     }

@@ -178,5 +178,9 @@ internal class OwnerViewModel {
         uiState = uiState.copy(notificationUnreadCount = count)
     }
 
+    fun clearAuthenticatedState() {
+        uiState = OwnerUiState()
+    }
+
     fun canLogout(): Boolean = !uiState.isConnecting
 }

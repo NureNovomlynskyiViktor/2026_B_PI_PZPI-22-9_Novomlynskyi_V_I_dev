@@ -71,6 +71,7 @@
     <string name="unknown">Unknown</string>
     <string name="unsupported_staff_hint">Technical specialist and administrator workflows are available in the Web dashboard.</string>
     <string name="restore_session">Restoring session...</string>
+    <string name="session_expired_message">Your session has expired. Please sign in again.</string>
     <string name="loading_owner_dashboard">Loading owner dashboard...</string>
     <string name="my_vehicles">My vehicles</string>
     <string name="connect_vehicle">Connect vehicle</string>

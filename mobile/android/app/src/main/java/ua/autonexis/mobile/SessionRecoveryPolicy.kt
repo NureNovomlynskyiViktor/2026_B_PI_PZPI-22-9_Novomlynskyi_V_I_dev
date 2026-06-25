@@ -1,17 +1,13 @@
-﻿package ua.autonexis.mobile
+package ua.autonexis.mobile
 
 internal object SessionRecoveryPolicy {
-    const val EXPIRED_SESSION_MESSAGE = "Your session has expired. Please sign in again."
+    const val EXPIRED_SESSION_STATUS_CODE = 401
 
     fun isExpiredSession(error: Exception): Boolean {
-        return error is ApiException && error.statusCode == 401
+        return error is ApiException && error.statusCode == EXPIRED_SESSION_STATUS_CODE
     }
 
-    fun messageForAuthenticatedRequest(error: Exception): String {
-        return if (isExpiredSession(error)) {
-            EXPIRED_SESSION_MESSAGE
-        } else {
-            UserFacingErrorMapper.messageFor(error)
-        }
+    fun isTransientAuthenticatedFailure(error: Exception): Boolean {
+        return !isExpiredSession(error)
     }
 }
