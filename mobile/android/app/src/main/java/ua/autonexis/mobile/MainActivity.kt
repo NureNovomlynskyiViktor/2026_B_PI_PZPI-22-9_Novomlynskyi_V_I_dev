@@ -4,18 +4,9 @@ import android.Manifest
 import androidx.appcompat.app.AppCompatActivity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
-import android.view.Gravity
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1383,22 +1374,6 @@ class MainActivity : AppCompatActivity() {
         vehicleDetailsViewModel.showDetails(status.vehicle.id, data)
         showVehicleDetailsContent()
     }
-    private fun showLoading(message: String) {
-        val content = verticalLayout()
-        content.gravity = android.view.Gravity.CENTER
-        content.addView(ProgressBar(this))
-        content.addView(text(message))
-        setContentView(content)
-    }
-
-    private fun showErrorScreen(message: String, onBack: () -> Unit) {
-        val content = verticalLayout()
-        content.addView(title(getString(R.string.legacy_error_title)))
-        content.addView(text(message))
-        content.addView(button(getString(R.string.back)).apply { setOnClickListener { onBack() } })
-        setContentView(scroll(content))
-    }
-
     private fun <T> runAsync(task: () -> T, onSuccess: (T) -> Unit, onError: (Exception) -> Unit) {
         executor.execute {
             try {
@@ -1414,111 +1389,4 @@ class MainActivity : AppCompatActivity() {
         return UserFacingErrorMapper.messageFor(this)
     }
 
-    private fun scroll(content: LinearLayout): ScrollView {
-        return ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(245, 247, 250))
-            addView(content)
-        }
-    }
-
-    private fun verticalLayout(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20.dp(), 24.dp(), 20.dp(), 24.dp())
-        }
-    }
-
-    private fun isValidActivationCode(value: String): Boolean {
-        val normalized = value.trim().uppercase().replace(" ", "")
-        return Regex("^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$").matches(normalized)
-    }
-
-
-    private fun emptyState(message: String): TextView {
-        return info(message).apply {
-            setBackgroundColor(Color.rgb(239, 243, 248))
-            setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
-        }
-    }
-
-    private fun card(builder: LinearLayout.() -> Unit): LinearLayout {
-        return verticalLayout().apply {
-            setBackgroundColor(Color.WHITE)
-            val margin = 8.dp()
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                setMargins(0, margin, 0, margin)
-            }
-            setPadding(16.dp(), 16.dp(), 16.dp(), 16.dp())
-            builder()
-        }
-    }
-
-    private fun title(value: String): TextView {
-        return text(value).apply {
-            textSize = 26f
-            setTextColor(Color.rgb(30, 58, 138))
-        }
-    }
-
-    private fun subtitle(value: String): TextView {
-        return text(value).apply {
-            textSize = 19f
-            setTextColor(Color.rgb(23, 32, 51))
-        }
-    }
-
-    private fun label(value: String): TextView {
-        return text(value, small = true).apply {
-            setTextColor(Color.rgb(80, 80, 80))
-        }
-    }
-
-    private fun info(value: String): TextView {
-        return text(value, small = true).apply {
-            setTextColor(Color.rgb(92, 104, 120))
-        }
-    }
-
-    private fun text(value: String, small: Boolean = false, muted: Boolean = false): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = if (small) 13f else 16f
-            setTextColor(if (muted) Color.rgb(92, 104, 120) else Color.rgb(23, 32, 51))
-            setPadding(0, 4.dp(), 0, 4.dp())
-        }
-    }
-
-    private fun input(hint: String, value: String = ""): EditText {
-        return EditText(this).apply {
-            this.hint = hint
-            setText(value)
-            setSingleLine()
-        }
-    }
-
-    private fun multilineInput(hint: String, value: String = ""): EditText {
-        return EditText(this).apply {
-            this.hint = hint
-            setText(value)
-            minLines = 4
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            gravity = Gravity.TOP
-        }
-    }
-
-    private fun button(label: String): Button {
-        return Button(this).apply {
-            text = label
-            isAllCaps = false
-        }
-    }
-
-    private fun Int.dp(): Int {
-        return (this * resources.displayMetrics.density).toInt()
-    }
 }
