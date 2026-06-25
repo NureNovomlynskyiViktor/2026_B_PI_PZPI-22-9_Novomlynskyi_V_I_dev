@@ -22,6 +22,7 @@ import { StatusPanel } from './StatusPanel';
 import { TelemetryHistory } from './TelemetryHistory';
 import { ThresholdsPanel } from './ThresholdsPanel';
 import { VehicleList } from './VehicleList';
+import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
 
 const diagnosticRefreshMs = 5000;
 
@@ -33,6 +34,15 @@ type Props = {
 };
 
 const accountMessages = messages[defaultLocale].account;
+
+const specialistWorkspaceSections = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'assigned-vehicles', label: 'Assigned vehicles' },
+  { id: 'diagnostics', label: 'Diagnostics' },
+  { id: 'service-requests', label: 'Service requests' },
+  { id: 'maintenance', label: 'Maintenance' },
+  { id: 'incident-resolution', label: 'Incident resolution' },
+] as const;
 
 export function SpecialistDashboard({
   token,
@@ -78,6 +88,7 @@ export function SpecialistDashboard({
   const [isResolvingAlert, setIsResolvingAlert] = useState(false);
   const [resolutionMessage, setResolutionMessage] = useState<string | null>(null);
   const [resolutionError, setResolutionError] = useState<string | null>(null);
+  const [activeWorkspaceSection, setActiveWorkspaceSection] = useState('overview');
   const diagnosticRequestRef = useRef(0);
 
   const selectedVehicle = useMemo(
@@ -524,309 +535,310 @@ export function SpecialistDashboard({
   }
 
   return (
-    <main className="dashboard">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">Autonexis specialist workspace</p>
-          <h1>Assigned vehicle diagnostics</h1>
-        </div>
-        <div className="user-card">
-          <span>{user.email}</span>
-          <strong>{user.role}</strong>
-          <button className="secondary-button" type="button" onClick={onOpenAccount}>
-            {accountMessages.button}
-          </button>
-          <button className="secondary-button" type="button" onClick={onLogout}>
-            Logout
-          </button>
-        </div>
-      </header>
-
+    <WorkspaceShell
+      eyebrow="Autonexis specialist workspace"
+      title="Technical specialist workspace"
+      description="Review assigned vehicles, diagnostics, service requests, maintenance notes, and incident resolution."
+      userEmail={user.email}
+      userRole={user.role}
+      sections={specialistWorkspaceSections}
+      activeSection={activeWorkspaceSection}
+      onSectionChange={setActiveWorkspaceSection}
+      onOpenAccount={onOpenAccount}
+      onLogout={onLogout}
+      accountLabel={accountMessages.button}
+      metrics={[
+        { label: 'Assigned vehicles', value: vehicles.length },
+        { label: 'Assigned requests', value: serviceRequests.length },
+        { label: 'Active conditions', value: activeAlerts.length },
+        { label: 'Cleared incidents', value: clearedAlerts.length },
+      ]}
+    >
       {error && <div className="error-box">{error}</div>}
       {isLoading && <div className="info-box">Loading assigned vehicles...</div>}
 
-      <section className="dashboard-grid">
-        <aside className="side-column">
-          <section className="panel">
-            <h2>Specialist access</h2>
-            <p className="muted">
-              You can view only vehicles assigned by their owners. Thresholds
-              are read-only in this step.
+      <div className="panel selected-vehicle workspace-context-panel">
+        <div>
+          <h2>Selected vehicle</h2>
+          {selectedVehicle ? (
+            <p>
+              {selectedVehicle.brand} {selectedVehicle.model} -{' '}
+              {selectedVehicle.vin ?? 'VIN not set'}
             </p>
-          </section>
-          <VehicleList
-            vehicles={vehicles}
-            selectedVehicleID={selectedVehicleID}
-            onSelect={handleSelectVehicle}
-          />
-        </aside>
+          ) : (
+            <p className="muted">
+              No assigned vehicle selected. Ask an administrator to assign you to a vehicle for diagnostics.
+            </p>
+          )}
+        </div>
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => void loadDashboard()}
+        >
+          Manual refresh
+        </button>
+      </div>
 
-        <section className="main-column">
-          <div className="panel selected-vehicle">
+      <WorkspaceSection active={activeWorkspaceSection === 'overview'}>
+        <section className="panel">
+          <h2>Workspace overview</h2>
+          <p className="muted">
+            Use the navigation to move between assigned vehicles, diagnostic telemetry,
+            service-request work, maintenance notes, and specialist-confirmed incident resolution.
+          </p>
+          <div className="metric-grid">
+            <div className="metric-card">
+              <span>Selected vehicle</span>
+              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : 'None'}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Telemetry records loaded</span>
+              <strong>{telemetryHistory.length}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Thresholds</span>
+              <strong>{thresholds.length}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Open requests</span>
+              <strong>{serviceRequests.filter((request) => ['assigned', 'in_progress'].includes(request.status)).length}</strong>
+            </div>
+          </div>
+        </section>
+      </WorkspaceSection>
+
+      <WorkspaceSection active={activeWorkspaceSection === 'assigned-vehicles'}>
+        <section className="dashboard-grid workspace-dashboard-grid">
+          <aside className="side-column">
+            <section className="panel">
+              <h2>Specialist access</h2>
+              <p className="muted">
+                You can view only vehicles assigned by an administrator. Thresholds are read-only in this step.
+              </p>
+            </section>
+            <VehicleList
+              vehicles={vehicles}
+              selectedVehicleID={selectedVehicleID}
+              onSelect={handleSelectVehicle}
+            />
+          </aside>
+        </section>
+      </WorkspaceSection>
+
+      <WorkspaceSection active={activeWorkspaceSection === 'service-requests'}>
+        <section className="panel">
+          <div className="panel-header">
             <div>
-              <h2>Selected vehicle</h2>
-              {selectedVehicle ? (
-                <p>
-                  {selectedVehicle.brand} {selectedVehicle.model} -{' '}
-                  {selectedVehicle.vin ?? 'VIN not set'}
-                </p>
-              ) : (
-                <p className="muted">
-                  No assigned vehicle selected. Ask a vehicle owner to assign
-                  you to a vehicle for diagnostics.
-                </p>
-              )}
+              <h2>Assigned service requests</h2>
+              <p className="muted">
+                Work through administrator-assigned owner requests and record the final diagnostic result.
+              </p>
             </div>
             <button
               className="secondary-button"
+              disabled={isLoadingServiceRequests}
               type="button"
-              onClick={() => void loadDashboard()}
+              onClick={() => void loadServiceRequests()}
             >
-              Manual refresh
+              {isLoadingServiceRequests ? 'Refreshing...' : 'Refresh requests'}
             </button>
           </div>
 
-          <section className="panel">
-            <div className="panel-header">
-              <div>
-                <h2>Assigned service requests</h2>
-                <p className="muted">
-                  Work through administrator-assigned owner requests and record
-                  the final diagnostic result.
-                </p>
-              </div>
-              <button
-                className="secondary-button"
-                disabled={isLoadingServiceRequests}
-                type="button"
-                onClick={() => void loadServiceRequests()}
-              >
-                {isLoadingServiceRequests ? 'Refreshing...' : 'Refresh requests'}
-              </button>
-            </div>
+          {serviceRequestMessage && <div className="success-box">{serviceRequestMessage}</div>}
+          {serviceRequestError && <div className="error-box inline">{serviceRequestError}</div>}
 
-            {serviceRequestMessage && (
-              <div className="success-box">{serviceRequestMessage}</div>
-            )}
-            {serviceRequestError && (
-              <div className="error-box inline">{serviceRequestError}</div>
-            )}
+          {isLoadingServiceRequests ? (
+            <p className="info-box">Loading service requests...</p>
+          ) : serviceRequests.length === 0 ? (
+            <p className="empty-state">No service requests are assigned to you yet.</p>
+          ) : (
+            <div className="list-stack">
+              {serviceRequests.map((request) => {
+                const isActing = actingServiceRequestID === request.id;
 
-            {isLoadingServiceRequests ? (
-              <p className="info-box">Loading service requests...</p>
-            ) : serviceRequests.length === 0 ? (
-              <p className="empty-state">
-                No service requests are assigned to you yet.
-              </p>
-            ) : (
-              <div className="list-stack">
-                {serviceRequests.map((request) => {
-                  const isActing = actingServiceRequestID === request.id;
-
-                  return (
-                    <article className="service-request-card" key={request.id}>
-                      <div className="service-request-main">
-                        <div className="alert-title-row">
-                          <strong>{request.title}</strong>
-                          <span className={`priority-pill ${request.priority}`}>
-                            {request.priority}
-                          </span>
-                          <span className={`status-pill ${request.status}`}>
-                            {request.status.replace('_', ' ')}
-                          </span>
-                        </div>
-                        <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
-                        <p>{request.description}</p>
-                        {request.result_summary ? (
-                          <p>
-                            <strong>Result:</strong> {request.result_summary}
-                          </p>
-                        ) : (
-                          <p className="muted">No result summary yet.</p>
-                        )}
-                        <small>
-                          Created {new Date(request.created_at).toLocaleString()}
-                          {request.assigned_at
-                            ? ` · Assigned ${new Date(request.assigned_at).toLocaleString()}`
-                            : ''}
-                        </small>
+                return (
+                  <article className="service-request-card" key={request.id}>
+                    <div className="service-request-main">
+                      <div className="alert-title-row">
+                        <strong>{request.title}</strong>
+                        <span className={`priority-pill ${request.priority}`}>{request.priority}</span>
+                        <span className={`status-pill ${request.status}`}>{request.status.replace('_', ' ')}</span>
                       </div>
+                      <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
+                      <p>{request.description}</p>
+                      {request.result_summary ? (
+                        <p><strong>Result:</strong> {request.result_summary}</p>
+                      ) : (
+                        <p className="muted">No result summary yet.</p>
+                      )}
+                      <small>
+                        Created {new Date(request.created_at).toLocaleString()}
+                        {request.assigned_at ? ` · Assigned ${new Date(request.assigned_at).toLocaleString()}` : ''}
+                      </small>
+                    </div>
 
-                      <div className="service-request-actions">
-                        {request.status === 'assigned' && (
+                    <div className="service-request-actions">
+                      {request.status === 'assigned' && (
+                        <button
+                          className="primary-button"
+                          disabled={isActing}
+                          type="button"
+                          onClick={() => void handleStartServiceRequest(request.id)}
+                        >
+                          {isActing ? 'Starting...' : 'Start work'}
+                        </button>
+                      )}
+
+                      {request.status === 'in_progress' && (
+                        <>
+                          <label>
+                            Result summary
+                            <textarea
+                              disabled={isActing}
+                              onChange={(event) =>
+                                setResultSummaries((current) => ({
+                                  ...current,
+                                  [request.id]: event.target.value,
+                                }))
+                              }
+                              placeholder="Describe the diagnostic result."
+                              rows={3}
+                              value={resultSummaries[request.id] ?? ''}
+                            />
+                          </label>
                           <button
                             className="primary-button"
                             disabled={isActing}
                             type="button"
-                            onClick={() => void handleStartServiceRequest(request.id)}
+                            onClick={() => void handleCompleteServiceRequest(request.id)}
                           >
-                            {isActing ? 'Starting...' : 'Start work'}
+                            {isActing ? 'Completing...' : 'Complete'}
                           </button>
-                        )}
-
-                        {request.status === 'in_progress' && (
-                          <>
-                            <label>
-                              Result summary
-                              <textarea
-                                disabled={isActing}
-                                onChange={(event) =>
-                                  setResultSummaries((current) => ({
-                                    ...current,
-                                    [request.id]: event.target.value,
-                                  }))
-                                }
-                                placeholder="Describe the diagnostic result."
-                                rows={3}
-                                value={resultSummaries[request.id] ?? ''}
-                              />
-                            </label>
-                            <button
-                              className="primary-button"
-                              disabled={isActing}
-                              type="button"
-                              onClick={() =>
-                                void handleCompleteServiceRequest(request.id)
-                              }
-                            >
-                              {isActing ? 'Completing...' : 'Complete'}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <StatusPanel status={status} isLoading={isLoadingVehicle} />
-          {shouldShowInspectionBanner && (
-            <ClearedCriticalAttentionBanner alerts={clearedCriticalAlerts} />
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
-          <ThresholdsPanel
-            thresholds={thresholds}
-            isLoading={isLoadingVehicle}
-            audience="specialist"
-          />
-          {diagnosticError && (
-            <div className="error-box inline">{diagnosticError}</div>
-          )}
-          {resolutionMessage && (
-            <div className="success-box">{resolutionMessage}</div>
-          )}
-          {resolutionError && (
-            <div className="error-box inline">{resolutionError}</div>
-          )}
-          <TelemetryHistory
-            records={telemetryHistory}
-            isLoading={isLoadingDiagnostics}
-            title="Diagnostic telemetry history"
-            description="Newest 50 telemetry records for the selected assigned vehicle."
-            emptyMessage="No telemetry records are available for this assigned vehicle yet."
-            loadingMessage="Loading diagnostic telemetry..."
-          />
-          <AlertIncidentPanel
-            title="Active conditions"
-            description="Current warning and critical conditions for this assigned vehicle. Specialist access is read-only."
-            alerts={activeAlerts}
-            emptyMessage="No active conditions for this assigned vehicle."
-            isLoading={isLoadingDiagnostics}
-            isRefreshing={isPollingDiagnostics}
-          />
-          <AlertIncidentPanel
-            title="Cleared - awaiting inspection"
-            description="Telemetry has stabilized, but specialist confirmation is required before the incident is resolved."
-            alerts={clearedAlerts}
-            emptyMessage="No cleared incidents are awaiting inspection."
-            isLoading={isLoadingDiagnostics}
-            isRefreshing={isPollingDiagnostics}
-            clearedNote="Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Specialist confirmation is required."
-            renderAction={renderResolutionForm}
-          />
-          <AlertIncidentPanel
-            title="Resolved incidents"
-            description="Previously confirmed alert incidents for this assigned vehicle."
-            alerts={resolvedAlerts}
-            emptyMessage="No resolved incidents are recorded for this assigned vehicle."
-            isLoading={isLoadingDiagnostics}
-            isRefreshing={isPollingDiagnostics}
-            renderExtra={renderResolvedIncidentDetails}
-          />
-          {otherAlerts.length > 0 && (
-            <AlertIncidentPanel
-              title="Other incidents"
-              description="Incidents with a newer lifecycle state that this dashboard does not classify yet."
-              alerts={otherAlerts}
-              emptyMessage="No other incidents are recorded for this assigned vehicle."
-              isLoading={isLoadingDiagnostics}
-              isRefreshing={isPollingDiagnostics}
-            />
-          )}
-
-          <section className="panel">
-            <h2>Create maintenance record</h2>
-            <p className="muted">
-              Add a read-only service note for the selected assigned vehicle.
-              Vehicle owners can view these records in the Android app.
-            </p>
-
-            {maintenanceMessage && <div className="success-box">{maintenanceMessage}</div>}
-            {maintenanceError && <div className="error-box inline">{maintenanceError}</div>}
-
-            <form className="form-grid" onSubmit={handleCreateMaintenanceRecord}>
-              <label>
-                Title
-                <input
-                  disabled={!selectedVehicleID || isCreatingMaintenance}
-                  maxLength={255}
-                  onChange={(event) => setMaintenanceTitle(event.target.value)}
-                  placeholder="Oil and filter replacement"
-                  value={maintenanceTitle}
-                />
-              </label>
-
-              <label>
-                Service date
-                <input
-                  disabled={!selectedVehicleID || isCreatingMaintenance}
-                  onChange={(event) => setMaintenanceServiceDate(event.target.value)}
-                  type="date"
-                  value={maintenanceServiceDate}
-                />
-              </label>
-
-              <label>
-                Description
-                <textarea
-                  disabled={!selectedVehicleID || isCreatingMaintenance}
-                  onChange={(event) => setMaintenanceDescription(event.target.value)}
-                  placeholder="Describe what was inspected or repaired."
-                  rows={4}
-                  value={maintenanceDescription}
-                />
-              </label>
-
-              <button
-                className="primary-button"
-                disabled={!selectedVehicleID || isCreatingMaintenance}
-                type="submit"
-              >
-                {isCreatingMaintenance ? 'Creating...' : 'Create maintenance record'}
-              </button>
-            </form>
-
-            {latestMaintenanceRecord && (
-              <div className="info-box">
-                Last created: {latestMaintenanceRecord.title} on{' '}
-                {latestMaintenanceRecord.service_date.slice(0, 10)}
-              </div>
-            )}
-          </section>
         </section>
-      </section>
-    </main>
+      </WorkspaceSection>
+
+      <WorkspaceSection active={activeWorkspaceSection === 'diagnostics'}>
+        <StatusPanel status={status} isLoading={isLoadingVehicle} />
+        {shouldShowInspectionBanner && <ClearedCriticalAttentionBanner alerts={clearedCriticalAlerts} />}
+        <ThresholdsPanel thresholds={thresholds} isLoading={isLoadingVehicle} audience="specialist" />
+        {diagnosticError && <div className="error-box inline">{diagnosticError}</div>}
+        <TelemetryHistory
+          records={telemetryHistory}
+          isLoading={isLoadingDiagnostics}
+          title="Diagnostic telemetry history"
+          description="Newest 50 telemetry records for the selected assigned vehicle."
+          emptyMessage="No telemetry records are available for this assigned vehicle yet."
+          loadingMessage="Loading diagnostic telemetry..."
+        />
+        <AlertIncidentPanel
+          title="Active conditions"
+          description="Current warning and critical conditions for this assigned vehicle. Specialist access is read-only."
+          alerts={activeAlerts}
+          emptyMessage="No active conditions for this assigned vehicle."
+          isLoading={isLoadingDiagnostics}
+          isRefreshing={isPollingDiagnostics}
+        />
+      </WorkspaceSection>
+
+      <WorkspaceSection active={activeWorkspaceSection === 'maintenance'}>
+        <section className="panel">
+          <h2>Create maintenance record</h2>
+          <p className="muted">
+            Add a read-only service note for the selected assigned vehicle. Vehicle owners can view these records in the Android app.
+          </p>
+
+          {maintenanceMessage && <div className="success-box">{maintenanceMessage}</div>}
+          {maintenanceError && <div className="error-box inline">{maintenanceError}</div>}
+
+          <form className="form-grid" onSubmit={handleCreateMaintenanceRecord}>
+            <label>
+              Title
+              <input
+                disabled={!selectedVehicleID || isCreatingMaintenance}
+                maxLength={255}
+                onChange={(event) => setMaintenanceTitle(event.target.value)}
+                placeholder="Oil and filter replacement"
+                value={maintenanceTitle}
+              />
+            </label>
+
+            <label>
+              Service date
+              <input
+                disabled={!selectedVehicleID || isCreatingMaintenance}
+                onChange={(event) => setMaintenanceServiceDate(event.target.value)}
+                type="date"
+                value={maintenanceServiceDate}
+              />
+            </label>
+
+            <label>
+              Description
+              <textarea
+                disabled={!selectedVehicleID || isCreatingMaintenance}
+                onChange={(event) => setMaintenanceDescription(event.target.value)}
+                placeholder="Describe what was inspected or repaired."
+                rows={4}
+                value={maintenanceDescription}
+              />
+            </label>
+
+            <button className="primary-button" disabled={!selectedVehicleID || isCreatingMaintenance} type="submit">
+              {isCreatingMaintenance ? 'Creating...' : 'Create maintenance record'}
+            </button>
+          </form>
+
+          {latestMaintenanceRecord && (
+            <div className="info-box">
+              Last created: {latestMaintenanceRecord.title} on {latestMaintenanceRecord.service_date.slice(0, 10)}
+            </div>
+          )}
+        </section>
+      </WorkspaceSection>
+
+      <WorkspaceSection active={activeWorkspaceSection === 'incident-resolution'}>
+        {resolutionMessage && <div className="success-box">{resolutionMessage}</div>}
+        {resolutionError && <div className="error-box inline">{resolutionError}</div>}
+        <AlertIncidentPanel
+          title="Cleared - awaiting inspection"
+          description="Telemetry has stabilized, but specialist confirmation is required before the incident is resolved."
+          alerts={clearedAlerts}
+          emptyMessage="No cleared incidents are awaiting inspection."
+          isLoading={isLoadingDiagnostics}
+          isRefreshing={isPollingDiagnostics}
+          clearedNote="Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Specialist confirmation is required."
+          renderAction={renderResolutionForm}
+        />
+        <AlertIncidentPanel
+          title="Resolved incidents"
+          description="Previously confirmed alert incidents for this assigned vehicle."
+          alerts={resolvedAlerts}
+          emptyMessage="No resolved incidents are recorded for this assigned vehicle."
+          isLoading={isLoadingDiagnostics}
+          isRefreshing={isPollingDiagnostics}
+          renderExtra={renderResolvedIncidentDetails}
+        />
+        {otherAlerts.length > 0 && (
+          <AlertIncidentPanel
+            title="Other incidents"
+            description="Incidents with a newer lifecycle state that this dashboard does not classify yet."
+            alerts={otherAlerts}
+            emptyMessage="No other incidents are recorded for this assigned vehicle."
+            isLoading={isLoadingDiagnostics}
+            isRefreshing={isPollingDiagnostics}
+          />
+        )}
+      </WorkspaceSection>
+    </WorkspaceShell>
   );
 }
 

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { api } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
+import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
 import type {
   SpecialistAssignment,
   SpecialistCompetency,
@@ -21,6 +22,15 @@ type Props = {
 };
 
 const accountMessages = messages[defaultLocale].account;
+
+const adminWorkspaceSections = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'vehicle-onboarding', label: 'Vehicle onboarding' },
+  { id: 'service-requests', label: 'Service requests' },
+  { id: 'specialist-assignments', label: 'Specialist assignments' },
+  { id: 'users', label: 'Users' },
+  { id: 'audit-log', label: 'Audit log' },
+] as const;
 
 const supportedCompetencies = [
   { code: 'engine_diagnostics', name: 'Engine diagnostics' },
@@ -146,6 +156,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
   const [activationQrError, setActivationQrError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [activeWorkspaceSection, setActiveWorkspaceSection] = useState('overview');
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
@@ -911,27 +922,29 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
   }
 
   return (
-    <main className="dashboard">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">Autonexis administration</p>
-          <h1>Administrator workspace</h1>
-        </div>
-        <div className="user-card">
-          <span>{user.email}</span>
-          <strong>{user.role}</strong>
-          <button className="secondary-button" type="button" onClick={onOpenAccount}>
-            {accountMessages.button}
-          </button>
-          <button className="secondary-button" type="button" onClick={onLogout}>
-            Logout
-          </button>
-        </div>
-      </header>
-
+    <WorkspaceShell
+      eyebrow="Autonexis administration"
+      title="Administrator workspace"
+      description="Manage vehicle onboarding, assignments, users, service requests, and audit history."
+      userEmail={user.email}
+      userRole={user.role}
+      sections={adminWorkspaceSections}
+      activeSection={activeWorkspaceSection}
+      onSectionChange={setActiveWorkspaceSection}
+      onOpenAccount={onOpenAccount}
+      onLogout={onLogout}
+      accountLabel={accountMessages.button}
+      metrics={[
+        { label: 'Vehicles', value: vehicles.length },
+        { label: 'Technical specialists', value: specialists.length },
+        { label: 'Open service requests', value: serviceRequests.filter((request) => ['pending', 'assigned', 'in_progress'].includes(request.status)).length },
+        { label: 'Users in current filter', value: adminUsers.length },
+      ]}
+    >
       {error && <p className="error-box">{error}</p>}
       {message && <p className="success-box">{message}</p>}
 
+      <WorkspaceSection active={activeWorkspaceSection === 'overview'}>
       <section className="panel">
         <div className="panel-header">
           <div>
@@ -974,7 +987,9 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           </div>
         </div>
       </section>
+      </WorkspaceSection>
 
+      <WorkspaceSection active={activeWorkspaceSection === 'users'}>
       <section className="panel user-management-panel">
         <div className="panel-header">
           <div>
@@ -1201,9 +1216,13 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           </div>
         )}
       </section>
+      </WorkspaceSection>
 
+      <WorkspaceSection active={activeWorkspaceSection === 'audit-log'}>
       <AdminAuditLogPanel token={token} refreshKey={auditLogRefreshKey} />
+      </WorkspaceSection>
 
+      <WorkspaceSection active={activeWorkspaceSection === 'service-requests'}>
       <section className="panel">
         <div className="panel-header">
           <div>
@@ -1363,7 +1382,9 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           </div>
         )}
       </section>
+      </WorkspaceSection>
 
+      <WorkspaceSection active={activeWorkspaceSection === 'vehicle-onboarding'}>
       <section className="panel">
         <div className="panel-header">
           <div>
@@ -1535,7 +1556,9 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           </div>
         )}
       </section>
+      </WorkspaceSection>
 
+      <WorkspaceSection active={activeWorkspaceSection === 'specialist-assignments'}>
       <div className="dashboard-grid">
         <div className="side-column">
           <section className="panel">
@@ -1855,6 +1878,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           </section>
         </div>
       </div>
-    </main>
+      </WorkspaceSection>
+    </WorkspaceShell>
   );
 }
