@@ -1,5 +1,6 @@
 package ua.autonexis.mobile.ui.vehicle
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,9 @@ internal fun VehicleDetailsRoot(
     onBackToOverview: () -> Unit,
 ) {
     val data = state.data
+    val backAction = if (state.destination == VehicleDetailsDestination.RESOLVED_HISTORY) onBackToOverview else onBackToVehicles
+    BackHandler(onBack = backAction)
+
     Scaffold(
         topBar = {
             VehicleTopBar(
@@ -88,7 +92,7 @@ internal fun VehicleDetailsRoot(
                     data?.status?.vehicle?.let { "${it.brand} ${it.model}".trim() } ?: stringResource(R.string.vehicle_details)
                 },
                 isBusy = state.isLoading || state.isRefreshing,
-                onBack = if (state.destination == VehicleDetailsDestination.RESOLVED_HISTORY) onBackToOverview else onBackToVehicles,
+                onBack = backAction,
                 onRefresh = onRefresh,
             )
         },
@@ -181,8 +185,7 @@ private fun VehicleDetailsContent(
         item { LatestTelemetryCard(status.latestTelemetry, onRecentTelemetry = { onRecentTelemetry(vehicleId) }) }
         item { AssignedDeviceCard(status) }
         item {
-            LegacyActionsCard(
-                onRecentTelemetry = { onRecentTelemetry(vehicleId) },
+            QuickActionsCard(
                 onMaintenanceHistory = { onMaintenanceHistory(vehicleId) },
                 onServiceRequests = { onServiceRequests(vehicleId) },
                 onCreateManualServiceRequest = {
@@ -422,24 +425,32 @@ private fun AssignedDeviceCard(status: VehicleStatus) {
             Text(device.name ?: stringResource(R.string.unnamed_device), fontWeight = FontWeight.Bold)
             DetailLine(stringResource(R.string.device_uid), device.deviceUid)
             Text(stringResource(R.string.status_label, localizedStatusLabel(device.status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DetailLine(stringResource(R.string.last_seen), device.lastSeenAt ?: stringResource(R.string.na))
+            DetailLine(
+                stringResource(R.string.last_seen),
+                AlertLifecyclePresentation.displayTimestamp(device.lastSeenAt, fallback = stringResource(R.string.na)),
+            )
         }
     }
 }
 
 @Composable
-private fun LegacyActionsCard(
-    onRecentTelemetry: () -> Unit,
+private fun QuickActionsCard(
     onMaintenanceHistory: () -> Unit,
     onServiceRequests: () -> Unit,
     onCreateManualServiceRequest: () -> Unit,
 ) {
     InfoCard {
         SectionHeader(stringResource(R.string.vehicle_actions))
-        ActionButton(stringResource(R.string.view_recent_telemetry), onRecentTelemetry)
-        ActionButton(stringResource(R.string.maintenance_history), onMaintenanceHistory)
-        ActionButton(stringResource(R.string.service_requests), onServiceRequests)
-        ActionButton(stringResource(R.string.create_manual_service_request), onCreateManualServiceRequest)
+        VehicleDetailsPresentation.quickActions().forEach { action ->
+            when (action) {
+                VehicleQuickAction.MAINTENANCE_HISTORY -> ActionButton(stringResource(R.string.maintenance_history), onMaintenanceHistory)
+                VehicleQuickAction.SERVICE_REQUESTS -> ActionButton(stringResource(R.string.service_requests), onServiceRequests)
+                VehicleQuickAction.CREATE_MANUAL_SERVICE_REQUEST -> ActionButton(
+                    stringResource(R.string.create_manual_service_request),
+                    onCreateManualServiceRequest,
+                )
+            }
+        }
     }
 }
 
@@ -723,11 +734,14 @@ private fun VehicleInitialErrorState(message: String, onRetry: () -> Unit, onBac
 @Composable
 private fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(
-            modifier = Modifier.padding(AutonexisSpacing.lg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AutonexisSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.md),
             content = content,
         )

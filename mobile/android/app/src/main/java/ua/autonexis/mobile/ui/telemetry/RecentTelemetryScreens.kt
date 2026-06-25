@@ -1,5 +1,6 @@
 ﻿package ua.autonexis.mobile.ui.telemetry
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,6 +65,8 @@ internal fun RecentTelemetryRoot(
     onAccount: () -> Unit,
 ) {
     val isBusy = state.isLoading || state.isRefreshing
+    BackHandler(onBack = onBackToVehicleDetails)
+
     Scaffold(
         topBar = {
             RecentTelemetryTopBar(

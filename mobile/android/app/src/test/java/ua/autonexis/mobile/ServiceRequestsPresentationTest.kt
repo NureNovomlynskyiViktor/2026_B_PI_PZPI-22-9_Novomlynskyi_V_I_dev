@@ -7,6 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import ua.autonexis.mobile.ui.service.ServiceRequestDetailsOrigin
 import ua.autonexis.mobile.ui.service.ServiceRequestFormOrigin
+import ua.autonexis.mobile.ui.service.ServiceRequestsBackTarget
 import ua.autonexis.mobile.ui.service.ServiceRequestsMode
 import ua.autonexis.mobile.ui.service.ServiceRequestsDestination
 import ua.autonexis.mobile.ui.service.ServiceRequestsPresentation
@@ -114,6 +115,78 @@ class ServiceRequestsPresentationTest {
         assertEquals(ServiceRequestsMode.GLOBAL, viewModel.uiState.mode)
         assertEquals(ServiceRequestDetailsOrigin.GLOBAL_LIST, viewModel.uiState.detailsOrigin)
         assertFalse(ServiceRequestsPresentation.canCreateInMode(viewModel.uiState.mode))
+    }
+
+
+    @Test
+    fun systemBackTargetsMatchServiceRequestOrigins() {
+        assertEquals(
+            ServiceRequestsBackTarget.VEHICLES,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.GLOBAL,
+                destination = ServiceRequestsDestination.LIST,
+                detailsOrigin = ServiceRequestDetailsOrigin.LIST,
+                formOrigin = ServiceRequestFormOrigin.LIST,
+            ),
+        )
+        assertEquals(
+            ServiceRequestsBackTarget.VEHICLE_DETAILS,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.VEHICLE,
+                destination = ServiceRequestsDestination.LIST,
+                detailsOrigin = ServiceRequestDetailsOrigin.LIST,
+                formOrigin = ServiceRequestFormOrigin.LIST,
+            ),
+        )
+        assertEquals(
+            ServiceRequestsBackTarget.REQUESTS_LIST,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.GLOBAL,
+                destination = ServiceRequestsDestination.DETAILS,
+                detailsOrigin = ServiceRequestDetailsOrigin.GLOBAL_LIST,
+                formOrigin = ServiceRequestFormOrigin.LIST,
+            ),
+        )
+        assertEquals(
+            ServiceRequestsBackTarget.NOTIFICATIONS,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.VEHICLE,
+                destination = ServiceRequestsDestination.DETAILS,
+                detailsOrigin = ServiceRequestDetailsOrigin.NOTIFICATIONS,
+                formOrigin = ServiceRequestFormOrigin.LIST,
+            ),
+        )
+    }
+
+    @Test
+    fun systemBackTargetsMatchCreateRequestOrigins() {
+        assertEquals(
+            ServiceRequestsBackTarget.VEHICLE_DETAILS,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.VEHICLE,
+                destination = ServiceRequestsDestination.CREATE,
+                detailsOrigin = ServiceRequestDetailsOrigin.LIST,
+                formOrigin = ServiceRequestFormOrigin.VEHICLE_DETAILS,
+            ),
+        )
+        assertEquals(
+            ServiceRequestsBackTarget.REQUESTS_LIST,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.VEHICLE,
+                destination = ServiceRequestsDestination.CREATE,
+                detailsOrigin = ServiceRequestDetailsOrigin.LIST,
+                formOrigin = ServiceRequestFormOrigin.LIST,
+            ),
+        )
+        assertEquals(
+            ServiceRequestsBackTarget.REQUEST_DETAILS,
+            ServiceRequestsPresentation.backTarget(
+                mode = ServiceRequestsMode.VEHICLE,
+                destination = ServiceRequestsDestination.CREATE,
+                detailsOrigin = ServiceRequestDetailsOrigin.LIST,
+                formOrigin = ServiceRequestFormOrigin.DETAILS,
+            ),
+        )
     }
 
     @Test

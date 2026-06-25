@@ -4,6 +4,14 @@ import ua.autonexis.mobile.ServiceRequest
 import ua.autonexis.mobile.ServiceRequestDraft
 import java.util.Locale
 
+internal enum class ServiceRequestsBackTarget {
+    VEHICLE_DETAILS,
+    VEHICLES,
+    REQUESTS_LIST,
+    NOTIFICATIONS,
+    REQUEST_DETAILS,
+}
+
 internal object ServiceRequestsPresentation {
     private val openStatuses = setOf("pending", "assigned", "in_progress")
     private val priorities = setOf("low", "normal", "high")
@@ -64,6 +72,31 @@ internal object ServiceRequestsPresentation {
 
     fun canCreateInMode(mode: ServiceRequestsMode): Boolean {
         return mode == ServiceRequestsMode.VEHICLE
+    }
+
+    fun backTarget(
+        mode: ServiceRequestsMode,
+        destination: ServiceRequestsDestination,
+        detailsOrigin: ServiceRequestDetailsOrigin,
+        formOrigin: ServiceRequestFormOrigin,
+    ): ServiceRequestsBackTarget {
+        return when (destination) {
+            ServiceRequestsDestination.LIST -> if (mode == ServiceRequestsMode.GLOBAL) {
+                ServiceRequestsBackTarget.VEHICLES
+            } else {
+                ServiceRequestsBackTarget.VEHICLE_DETAILS
+            }
+            ServiceRequestsDestination.DETAILS -> when (detailsOrigin) {
+                ServiceRequestDetailsOrigin.GLOBAL_LIST,
+                ServiceRequestDetailsOrigin.LIST -> ServiceRequestsBackTarget.REQUESTS_LIST
+                ServiceRequestDetailsOrigin.NOTIFICATIONS -> ServiceRequestsBackTarget.NOTIFICATIONS
+            }
+            ServiceRequestsDestination.CREATE -> when (formOrigin) {
+                ServiceRequestFormOrigin.VEHICLE_DETAILS -> ServiceRequestsBackTarget.VEHICLE_DETAILS
+                ServiceRequestFormOrigin.LIST -> ServiceRequestsBackTarget.REQUESTS_LIST
+                ServiceRequestFormOrigin.DETAILS -> ServiceRequestsBackTarget.REQUEST_DETAILS
+            }
+        }
     }
 
     fun validateDraft(draft: ServiceRequestDraft): String? {

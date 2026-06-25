@@ -4,8 +4,10 @@ import androidx.annotation.StringRes
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 data class AlertLifecycleGroups(
     val active: List<Alert>,
@@ -16,7 +18,6 @@ data class AlertLifecycleGroups(
 
 object AlertLifecyclePresentation {
     private val openServiceRequestStatuses = setOf("pending", "assigned", "in_progress")
-    private val timestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     fun group(alerts: List<Alert>): AlertLifecycleGroups {
         return AlertLifecycleGroups(
@@ -32,25 +33,39 @@ object AlertLifecyclePresentation {
     }
 
 
-    fun displayTimestamp(value: String?): String {
+    fun displayTimestamp(value: String?, fallback: String = "n/a"): String {
+        return displayTimestamp(
+            value = value,
+            fallback = fallback,
+            locale = Locale.getDefault(),
+            zoneId = ZoneId.systemDefault(),
+        )
+    }
+
+    internal fun displayTimestamp(
+        value: String?,
+        fallback: String,
+        locale: Locale,
+        zoneId: ZoneId,
+    ): String {
         if (value.isNullOrBlank()) {
-            return "n/a"
+            return fallback
         }
 
         val trimmed = value.trim()
-        return runCatching {
-            Instant.parse(trimmed).atOffset(ZoneOffset.UTC).format(timestampFormatter)
-        }.getOrNull()
+        val instant = runCatching { Instant.parse(trimmed) }.getOrNull()
             ?: runCatching {
-                OffsetDateTime.parse(trimmed).toInstant().atOffset(ZoneOffset.UTC).format(timestampFormatter)
+                OffsetDateTime.parse(trimmed).toInstant()
             }.getOrNull()
             ?: runCatching {
-                LocalDateTime.parse(trimmed).format(timestampFormatter)
+                LocalDateTime.parse(trimmed).atZone(zoneId).toInstant()
             }.getOrNull()
-            ?: trimmed
-                .replace('T', ' ')
-                .removeSuffix("Z")
-                .substringBeforeLast('.', trimmed.replace('T', ' ').removeSuffix("Z"))
+            ?: return fallback
+
+        return DateTimeFormatter
+            .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale)
+            .format(instant.atZone(zoneId))
     }
 
     fun isWarningOrCritical(alert: Alert): Boolean {

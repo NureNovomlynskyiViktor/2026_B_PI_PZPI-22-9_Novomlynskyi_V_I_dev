@@ -1,5 +1,6 @@
 package ua.autonexis.mobile.ui.maintenance
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,8 @@ internal fun MaintenanceHistoryRoot(
     onAccount: () -> Unit,
 ) {
     val isBusy = state.isLoading || state.isRefreshing
+    BackHandler(onBack = onBackToVehicleDetails)
+
     Scaffold(
         topBar = {
             MaintenanceHistoryTopBar(

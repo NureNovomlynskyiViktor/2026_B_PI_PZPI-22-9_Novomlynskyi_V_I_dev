@@ -31,7 +31,7 @@
     <string name="device_uid">Device UID</string>
     <string name="last_seen">Last seen</string>
     <string name="na">n/a</string>
-    <string name="vehicle_actions">Vehicle actions</string>
+    <string name="vehicle_actions">Quick actions</string>
     <string name="maintenance_history">Maintenance history</string>
     <string name="service_requests">Service requests</string>
     <string name="create_manual_service_request">Create manual service request</string>

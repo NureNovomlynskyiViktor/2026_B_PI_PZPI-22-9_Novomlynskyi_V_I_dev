@@ -31,7 +31,7 @@
     <string name="device_uid">UID пристрою</string>
     <string name="last_seen">Остання активність</string>
     <string name="na">н/д</string>
-    <string name="vehicle_actions">Дії з авто</string>
+    <string name="vehicle_actions">Швидкі дії</string>
     <string name="maintenance_history">Історія обслуговування</string>
     <string name="service_requests">Сервісні заявки</string>
     <string name="create_manual_service_request">Створити ручну заявку</string>

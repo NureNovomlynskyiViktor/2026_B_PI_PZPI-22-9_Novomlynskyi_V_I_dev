@@ -1,5 +1,6 @@
 package ua.autonexis.mobile.ui.service
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +88,20 @@ internal fun ServiceRequestsRoot(
         ServiceRequestsDestination.DETAILS -> stringResource(R.string.request_details)
         ServiceRequestsDestination.CREATE -> stringResource(R.string.create_request)
     }
+    val backTarget = ServiceRequestsPresentation.backTarget(
+        mode = state.mode,
+        destination = state.destination,
+        detailsOrigin = state.detailsOrigin,
+        formOrigin = state.formOrigin,
+    )
+    val backAction = when (backTarget) {
+        ServiceRequestsBackTarget.VEHICLE_DETAILS,
+        ServiceRequestsBackTarget.VEHICLES -> onBackToVehicleDetails
+        ServiceRequestsBackTarget.REQUESTS_LIST,
+        ServiceRequestsBackTarget.NOTIFICATIONS -> onBackFromDetails
+        ServiceRequestsBackTarget.REQUEST_DETAILS -> onBackFromCreate
+    }
+    BackHandler(onBack = backAction)
 
     Scaffold(
         topBar = {
@@ -94,11 +109,7 @@ internal fun ServiceRequestsRoot(
                 title = title,
                 subtitle = state.vehicleLabel,
                 isBusy = state.isLoading || state.isRefreshing || state.isSubmitting || state.cancellingRequestId != null,
-                onBack = when (state.destination) {
-                    ServiceRequestsDestination.LIST -> onBackToVehicleDetails
-                    ServiceRequestsDestination.DETAILS -> onBackFromDetails
-                    ServiceRequestsDestination.CREATE -> onBackFromCreate
-                },
+                onBack = backAction,
                 onRefresh = if (state.destination == ServiceRequestsDestination.CREATE) null else onRefresh,
             )
         },

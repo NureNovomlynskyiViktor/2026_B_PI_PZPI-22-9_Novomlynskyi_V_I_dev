@@ -84,8 +84,10 @@ class RecentTelemetryStateTest {
 
         assertNotNull(overview)
         assertEquals(2, overview.readingCount)
-        assertEquals("2026-06-18 09:00:00", overview.oldestTimestamp)
-        assertEquals("2026-06-18 10:15:30", overview.newestTimestamp)
+        assertFalse(overview.oldestTimestamp.contains("2026-06-18T"))
+        assertFalse(overview.oldestTimestamp.contains(":00:00"))
+        assertFalse(overview.newestTimestamp.contains("2026-06-18T"))
+        assertFalse(overview.newestTimestamp.contains("+02:00"))
     }
 
     @Test
@@ -159,7 +161,7 @@ class RecentTelemetryStateTest {
 
         assertEquals(listOf(1, 2), RecentTelemetryPresentation.newestFirst(records).map { it.rpm })
         assertEquals(listOf(1.0, 2.0), RecentTelemetryPresentation.chartSeries(records, "rpm").map { it.value })
-        assertEquals("bad-one", RecentTelemetryPresentation.overview(records)?.oldestTimestamp)
+        assertEquals("n/a", RecentTelemetryPresentation.overview(records)?.oldestTimestamp)
     }
 
     @Test

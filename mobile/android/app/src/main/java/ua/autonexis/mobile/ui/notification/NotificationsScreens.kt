@@ -1,5 +1,6 @@
 ﻿package ua.autonexis.mobile.ui.notification
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +62,8 @@ internal fun NotificationsRoot(
     onViewServiceRequest: (String) -> Unit,
 ) {
     val isBusy = state.isLoading || state.isRefreshing
+    BackHandler(onBack = onBackToVehicles)
+
     Scaffold(
         topBar = {
             NotificationsTopBar(

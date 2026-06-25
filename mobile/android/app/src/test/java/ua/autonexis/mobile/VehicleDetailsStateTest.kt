@@ -10,6 +10,7 @@ import ua.autonexis.mobile.ui.vehicle.VehicleDetailsData
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsDestination
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsPresentation
 import ua.autonexis.mobile.ui.vehicle.VehicleDetailsViewModel
+import ua.autonexis.mobile.ui.vehicle.VehicleQuickAction
 
 class VehicleDetailsStateTest {
     @Test
@@ -61,6 +62,22 @@ class VehicleDetailsStateTest {
         assertNull(viewModel.uiState.data)
         assertTrue(viewModel.uiState.isError)
         assertFalse(viewModel.uiState.isLoading)
+    }
+
+
+    @Test
+    fun quickActionsDoNotDuplicateRecentTelemetryNavigation() {
+        val actions = VehicleDetailsPresentation.quickActions()
+
+        assertEquals(
+            listOf(
+                VehicleQuickAction.MAINTENANCE_HISTORY,
+                VehicleQuickAction.SERVICE_REQUESTS,
+                VehicleQuickAction.CREATE_MANUAL_SERVICE_REQUEST,
+            ),
+            actions,
+        )
+        assertFalse(actions.toString().contains("TELEMETRY"))
     }
 
     @Test

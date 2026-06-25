@@ -8,6 +8,12 @@ import ua.autonexis.mobile.TelemetryRecord
 import ua.autonexis.mobile.ui.VehiclePresentation
 import java.util.Locale
 
+internal enum class VehicleQuickAction {
+    MAINTENANCE_HISTORY,
+    SERVICE_REQUESTS,
+    CREATE_MANUAL_SERVICE_REQUEST,
+}
+
 internal data class ResolvedIncidentPreview(
     val parameter: String,
     val maximumSeverity: String,
@@ -69,6 +75,12 @@ internal object VehicleDetailsPresentation {
     }
 
     fun ownerCanResolveAlert(@Suppress("UNUSED_PARAMETER") alert: Alert): Boolean = false
+
+    fun quickActions(): List<VehicleQuickAction> = listOf(
+        VehicleQuickAction.MAINTENANCE_HISTORY,
+        VehicleQuickAction.SERVICE_REQUESTS,
+        VehicleQuickAction.CREATE_MANUAL_SERVICE_REQUEST,
+    )
 
     fun hasReplacementCharacter(value: String?): Boolean {
         return value?.contains('\uFFFD') == true

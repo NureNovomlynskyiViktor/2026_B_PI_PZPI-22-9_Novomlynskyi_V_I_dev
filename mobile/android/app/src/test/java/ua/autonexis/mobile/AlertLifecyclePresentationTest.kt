@@ -1,8 +1,12 @@
 package ua.autonexis.mobile
 
+import java.time.ZoneId
+import java.util.Locale
 import kotlin.test.Test
 import ua.autonexis.mobile.ui.UiStringResources
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class AlertLifecyclePresentationTest {
@@ -62,21 +66,83 @@ class AlertLifecyclePresentationTest {
     fun formatsReadableParameterAndTimestamp() {
         assertEquals(R.string.metric_engine_temperature, UiStringResources.metricLabelRes("engine_temperature"))
         assertEquals(
-            "2026-06-18 10:15:30",
-            AlertLifecyclePresentation.displayTimestamp("2026-06-18T10:15:30Z"),
+            "Jun 18, 2026, 1:15 PM",
+            AlertLifecyclePresentation.displayTimestamp(
+                value = "2026-06-18T10:15:30Z",
+                fallback = "n/a",
+                locale = Locale.US,
+                zoneId = ZoneId.of("Europe/Kyiv"),
+            ),
         )
         assertEquals(
-            "2026-06-18 10:15:30",
-            AlertLifecyclePresentation.displayTimestamp("2026-06-18T12:15:30+02:00"),
+            "Jun 18, 2026, 1:15 PM",
+            AlertLifecyclePresentation.displayTimestamp(
+                value = "2026-06-18T12:15:30+02:00",
+                fallback = "n/a",
+                locale = Locale.US,
+                zoneId = ZoneId.of("Europe/Kyiv"),
+            ),
         )
         assertEquals(
-            "2026-06-18 10:15:30",
-            AlertLifecyclePresentation.displayTimestamp("2026-06-18T10:15:30"),
+            "Jun 18, 2026, 10:15 AM",
+            AlertLifecyclePresentation.displayTimestamp(
+                value = "2026-06-18T10:15:30",
+                fallback = "n/a",
+                locale = Locale.US,
+                zoneId = ZoneId.of("Europe/Kyiv"),
+            ),
         )
-        assertEquals("not-a-timestamp", AlertLifecyclePresentation.displayTimestamp("not-a-timestamp"))
+        assertEquals("n/a", AlertLifecyclePresentation.displayTimestamp("not-a-timestamp"))
         assertEquals("n/a", AlertLifecyclePresentation.displayTimestamp(null))
     }
 
+    @Test
+    fun formatsIsoOffsetTimestampWithoutRawTechnicalParts() {
+        val formatted = AlertLifecyclePresentation.displayTimestamp(
+            value = "2026-06-19T13:37:15.799977+03:00",
+            fallback = "n/a",
+            locale = Locale.US,
+            zoneId = ZoneId.of("Europe/Kyiv"),
+        )
+
+        assertEquals("Jun 19, 2026, 1:37 PM", formatted)
+        assertFalse(formatted.contains("2026-06-19T"))
+        assertFalse(formatted.contains("799977"))
+        assertFalse(formatted.contains("+03:00"))
+    }
+
+    @Test
+    fun invalidAndBlankTimestampsUseFallback() {
+        assertEquals(
+            "fallback",
+            AlertLifecyclePresentation.displayTimestamp(
+                value = "",
+                fallback = "fallback",
+                locale = Locale("uk", "UA"),
+                zoneId = ZoneId.of("Europe/Kyiv"),
+            ),
+        )
+        assertEquals(
+            "fallback",
+            AlertLifecyclePresentation.displayTimestamp(
+                value = "not-a-timestamp",
+                fallback = "fallback",
+                locale = Locale("uk", "UA"),
+                zoneId = ZoneId.of("Europe/Kyiv"),
+            ),
+        )
+    }
+
+    @Test
+    fun timestampFormattingIsLocaleAware() {
+        val value = "2026-06-19T13:37:15.799977+03:00"
+        val zone = ZoneId.of("Europe/Kyiv")
+        val english = AlertLifecyclePresentation.displayTimestamp(value, "n/a", Locale.US, zone)
+        val ukrainian = AlertLifecyclePresentation.displayTimestamp(value, "fallback", Locale("uk", "UA"), zone)
+
+        assertNotEquals(english, ukrainian)
+        assertFalse(ukrainian.contains("2026-06-19T"))
+    }
     @Test
     fun warningOrCriticalUsesMaximumOrCurrentSeverity() {
         assertEquals(

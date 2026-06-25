@@ -1,5 +1,6 @@
 package ua.autonexis.mobile.ui.account
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,8 @@ internal fun AccountRoot(
     onLanguageModeSelected: (LanguageMode) -> Unit,
     onLogout: () -> Unit,
 ) {
+    BackHandler(onBack = onVehicles)
+
     Scaffold(
         topBar = {
             AccountTopBar(
