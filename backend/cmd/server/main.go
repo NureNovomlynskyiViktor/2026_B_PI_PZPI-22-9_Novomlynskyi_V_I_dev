@@ -264,9 +264,9 @@ func main() {
 	)
 	defer stop()
 
-	var mqttTelemetryConsumer *mqttconsumer.Consumer
+	var mqttTelemetrySupervisor *mqttconsumer.Supervisor
 	if cfg.MQTT.Enabled {
-		mqttTelemetryConsumer, err = mqttconsumer.New(
+		mqttTelemetryConsumer, err := mqttconsumer.New(
 			cfg.MQTT,
 			telemetryIngestionService,
 			log,
@@ -275,11 +275,13 @@ func main() {
 			log.Error("failed to configure MQTT consumer", "error", err)
 			os.Exit(1)
 		}
-		if err := mqttTelemetryConsumer.Start(signalCtx); err != nil {
-			log.Error("failed to start MQTT consumer", "error", err)
-			mqttTelemetryConsumer.Close()
-			os.Exit(1)
-		}
+
+		mqttTelemetrySupervisor = mqttconsumer.NewSupervisor(
+			mqttTelemetryConsumer,
+			cfg.MQTT,
+			log,
+		)
+		mqttTelemetrySupervisor.Start(signalCtx)
 	}
 
 	router := httpserver.NewRouter(
@@ -335,8 +337,8 @@ func main() {
 		}
 	}
 
-	if mqttTelemetryConsumer != nil {
-		mqttTelemetryConsumer.Close()
+	if mqttTelemetrySupervisor != nil {
+		mqttTelemetrySupervisor.Close()
 	}
 
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)

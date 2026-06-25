@@ -72,6 +72,9 @@ func New(
 }
 
 func (c *Consumer) Start(ctx context.Context) error {
+	if c.isClosed() {
+		return context.Canceled
+	}
 	c.ctx, c.cancel = context.WithCancel(ctx)
 
 	options := mqtt.NewClientOptions().
@@ -110,6 +113,10 @@ func (c *Consumer) Start(ctx context.Context) error {
 	}
 	if err := connectToken.Error(); err != nil {
 		return fmt.Errorf("connect to MQTT broker: %w", err)
+	}
+	if c.isClosed() || c.ctx.Err() != nil {
+		c.client.Disconnect(disconnectQuiesce)
+		return context.Canceled
 	}
 
 	if err := c.subscribe(c.client); err != nil {
