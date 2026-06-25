@@ -258,7 +258,7 @@ export function AdminAuditLogPanel({ token, refreshKey }: Props) {
                       </span>
                     </td>
                     <td>
-                      <strong>{item.entity_type}</strong>
+                      <strong>{entityLabel(item.entity_type)}</strong>
                       <small>{item.entity_id ?? 'No entity ID'}</small>
                     </td>
                     <td>{new Date(item.created_at).toLocaleString()}</td>
@@ -361,6 +361,23 @@ function actionLabel(action: string) {
       return 'Vehicle activation created';
     default:
       return action;
+  }
+}
+
+function entityLabel(entityType: string) {
+  switch (entityType) {
+    case 'service_request':
+      return 'Service request';
+    case 'user':
+      return 'User';
+    case 'vehicle':
+      return 'Vehicle';
+    default:
+      return entityType
+        .split('_')
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
   }
 }
 

@@ -63,6 +63,59 @@ const adminUserStatusFilters = [
   { value: 'inactive', label: 'Inactive' },
 ];
 
+const openServiceRequestStatuses = new Set([
+  'pending',
+  'assigned',
+  'in_progress',
+]);
+
+const requestQueueDefinitions = [
+  {
+    id: 'needs-assignment',
+    title: 'Needs assignment',
+    description: 'Owner requests waiting for administrator triage.',
+    statuses: ['pending'],
+  },
+  {
+    id: 'active-work',
+    title: 'Assigned / in progress',
+    description: 'Requests already routed to a technical specialist.',
+    statuses: ['assigned', 'in_progress'],
+  },
+  {
+    id: 'completed-work',
+    title: 'Completed',
+    description: 'Finished requests kept for operational history.',
+    statuses: ['completed'],
+  },
+  {
+    id: 'archived-work',
+    title: 'Cancelled / archived',
+    description: 'Requests that no longer need action.',
+    statuses: ['cancelled'],
+  },
+] as const;
+
+const serviceRequestStatusRank: Record<string, number> = {
+  pending: 0,
+  assigned: 1,
+  in_progress: 2,
+  completed: 3,
+  cancelled: 4,
+};
+
+function compareServiceRequests(a: ServiceRequest, b: ServiceRequest) {
+  const statusDelta =
+    (serviceRequestStatusRank[a.status] ?? 99) -
+    (serviceRequestStatusRank[b.status] ?? 99);
+
+  if (statusDelta !== 0) {
+    return statusDelta;
+  }
+
+  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+}
+
 type ActivationFormState = {
   vin: string;
   brand: string;
@@ -187,6 +240,32 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
   const specialistsByID = useMemo(
     () => new Map(specialists.map((specialist) => [specialist.id, specialist])),
     [specialists],
+  );
+  const openServiceRequestCount = useMemo(
+    () =>
+      serviceRequests.filter((request) =>
+        openServiceRequestStatuses.has(request.status),
+      ).length,
+    [serviceRequests],
+  );
+  const pendingServiceRequestCount = useMemo(
+    () => serviceRequests.filter((request) => request.status === 'pending').length,
+    [serviceRequests],
+  );
+  const activeUserCount = useMemo(
+    () => adminUsers.filter((adminUser) => adminUser.is_active).length,
+    [adminUsers],
+  );
+  const inactiveUserCount = adminUsers.length - activeUserCount;
+  const requestQueues = useMemo(
+    () =>
+      requestQueueDefinitions.map((queue) => ({
+        ...queue,
+        requests: serviceRequests
+          .filter((request) => (queue.statuses as readonly string[]).includes(request.status))
+          .sort(compareServiceRequests),
+      })),
+    [serviceRequests],
   );
 
   function adminUserFilterRequest(filters = adminUserFilters) {
@@ -631,6 +710,176 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
     return value ? new Date(value).toLocaleString() : 'Not set';
   }
 
+  function formatConciseTimestamp(value?: string | null) {
+    if (!value) {
+      return 'Not set';
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
+
+    return date.toLocaleString(undefined, {
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  function structuredLabel(value: string) {
+    switch (value) {
+      case 'engine_diagnostics':
+        return 'Engine diagnostics';
+      case 'battery_and_electrical':
+        return 'Battery and electrical systems';
+      case 'vibration_analysis':
+        return 'Vibration analysis';
+      case 'fuel_system':
+        return 'Fuel system';
+      case 'general_maintenance':
+        return 'General maintenance';
+      case 'iot_device_setup':
+        return 'IoT device setup';
+      case 'engine_temperature':
+        return 'Engine temperature';
+      case 'battery_voltage':
+        return 'Battery voltage';
+      case 'vibration_level':
+        return 'Vibration level';
+      case 'fuel_level':
+        return 'Fuel level';
+      case 'in_progress':
+        return 'In progress';
+      default:
+        return value
+          .split('_')
+          .filter(Boolean)
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(' ');
+    }
+  }
+
+  function previewText(value: string, maxLength = 140) {
+    const normalized = value.trim().replace(/\s+/g, ' ');
+    if (normalized.length <= maxLength) {
+      return normalized;
+    }
+
+    return `${normalized.slice(0, maxLength - 1).trimEnd()}...`;
+  }
+
+  function renderRequestCard(request: ServiceRequest) {
+    const canAssign = request.status === 'pending' || request.status === 'assigned';
+    const canCancel = request.status === 'pending' || request.status === 'assigned';
+    const isActing = actingServiceRequestID === request.id;
+
+    return (
+      <article
+        className={`admin-request-card ${canAssign || canCancel ? 'actionable' : 'readonly'}`}
+        key={request.id}
+      >
+        <div className="admin-request-main">
+          <div className="admin-request-heading">
+            <div>
+              <h3>{request.title}</h3>
+              <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
+            </div>
+            <div className="admin-request-badges">
+              <span className={`priority-pill ${request.priority}`}>
+                {structuredLabel(request.priority)}
+              </span>
+              <span className={`status-pill ${request.status}`}>
+                {structuredLabel(request.status)}
+              </span>
+            </div>
+          </div>
+          <p className="admin-request-description">
+            {previewText(request.description)}
+          </p>
+          <div className="admin-request-time-row">
+            <span>Created {formatConciseTimestamp(request.created_at)}</span>
+            {request.assigned_at && (
+              <span>Assigned {formatConciseTimestamp(request.assigned_at)}</span>
+            )}
+            {request.started_at && (
+              <span>Started {formatConciseTimestamp(request.started_at)}</span>
+            )}
+            {request.completed_at && (
+              <span>Completed {formatConciseTimestamp(request.completed_at)}</span>
+            )}
+            {request.cancelled_at && (
+              <span>Cancelled {formatConciseTimestamp(request.cancelled_at)}</span>
+            )}
+          </div>
+          <div className="admin-request-specialist">
+            <span>Specialist</span>
+            <strong>{specialistLabel(request.assigned_specialist_id)}</strong>
+          </div>
+        </div>
+
+        {(canAssign || canCancel) && (
+          <div className="admin-request-actions">
+            {canAssign && (
+              <label>
+                Technical specialist
+                <select
+                  disabled={isActing || specialists.length === 0}
+                  value={
+                    serviceRequestSpecialistSelections[request.id] ??
+                    request.assigned_specialist_id ??
+                    ''
+                  }
+                  onChange={(event) =>
+                    setServiceRequestSpecialistSelections((current) => ({
+                      ...current,
+                      [request.id]: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">Select specialist</option>
+                  {specialists.map((specialist) => (
+                    <option key={specialist.id} value={specialist.id}>
+                      {specialist.full_name || specialist.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="button-row compact">
+              {canAssign && (
+                <button
+                  className="primary-button"
+                  disabled={isActing || specialists.length === 0}
+                  type="button"
+                  onClick={() => void handleAssignServiceRequest(request)}
+                >
+                  {isActing
+                    ? 'Saving...'
+                    : request.status === 'assigned'
+                      ? 'Reassign'
+                      : 'Assign'}
+                </button>
+              )}
+              {canCancel && (
+                <button
+                  className="secondary-button"
+                  disabled={isActing}
+                  type="button"
+                  onClick={() => void handleCancelServiceRequest(request.id)}
+                >
+                  {isActing ? 'Cancelling...' : 'Cancel'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </article>
+    );
+  }
+
   function userLifecycleErrorMessage(err: unknown, action: PendingUserAction['action']) {
     const fallback =
       action === 'deactivate'
@@ -937,7 +1186,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       metrics={[
         { label: 'Vehicles', value: vehicles.length },
         { label: 'Technical specialists', value: specialists.length },
-        { label: 'Open service requests', value: serviceRequests.filter((request) => ['pending', 'assigned', 'in_progress'].includes(request.status)).length },
+        { label: 'Open service requests', value: openServiceRequestCount },
         { label: 'Users in current filter', value: adminUsers.length },
       ]}
     >
@@ -945,48 +1194,107 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       {message && <p className="success-box">{message}</p>}
 
       <WorkspaceSection active={activeWorkspaceSection === 'overview'}>
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h2>Specialist assignment management</h2>
-            <p className="muted">
-              Administrators manage organizational access to vehicles. Technical
-              specialists can then use their read-only diagnostic workspace for
-              assigned vehicles.
-            </p>
+        <section className="panel admin-overview-panel">
+          <div className="panel-header">
+            <div>
+              <h2>Operational overview</h2>
+              <p className="muted">
+                A concise snapshot of onboarding, active work, specialist capacity,
+                user lifecycle, and audit readiness.
+              </p>
+            </div>
+            <button
+              className="secondary-button"
+              disabled={isLoading}
+              type="button"
+              onClick={() => void handleRefresh()}
+            >
+              {isLoading ? 'Refreshing...' : 'Refresh all'}
+            </button>
           </div>
-          <button
-            className="secondary-button"
-            disabled={isLoading}
-            type="button"
-            onClick={() => void handleRefresh()}
-          >
-            {isLoading ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
-        <div className="metric-grid">
-          <div className="metric-card">
-            <span>Vehicles</span>
-            <strong>{vehicles.length}</strong>
+
+          <div className="admin-overview-grid">
+            <article className="admin-overview-card">
+              <span className="badge">Vehicle onboarding</span>
+              <strong>{vehicles.length}</strong>
+              <p className="muted">
+                Registered vehicles. New owners connect through the one-time
+                activation QR issued by an administrator.
+              </p>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setActiveWorkspaceSection('vehicle-onboarding')}
+              >
+                Register vehicle
+              </button>
+            </article>
+
+            <article className="admin-overview-card emphasis">
+              <span className="badge">Service requests</span>
+              <strong>{openServiceRequestCount}</strong>
+              <p className="muted">
+                Open requests. {pendingServiceRequestCount} need specialist
+                assignment.
+              </p>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => setActiveWorkspaceSection('service-requests')}
+              >
+                Triage requests
+              </button>
+            </article>
+
+            <article className="admin-overview-card">
+              <span className="badge">Specialists</span>
+              <strong>{specialists.length}</strong>
+              <p className="muted">
+                Active technical specialists available for vehicle assignments and
+                service-request routing.
+              </p>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setActiveWorkspaceSection('specialist-assignments')}
+              >
+                Match specialists
+              </button>
+            </article>
+
+            <article className="admin-overview-card">
+              <span className="badge">Users</span>
+              <strong>{adminUsers.length}</strong>
+              <p className="muted">
+                Accounts in the current user filter: {activeUserCount} active,
+                {inactiveUserCount} inactive.
+              </p>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setActiveWorkspaceSection('users')}
+              >
+                Manage users
+              </button>
+            </article>
+
+            <article className="admin-overview-card audit">
+              <span className="badge">Audit log</span>
+              <strong>Review</strong>
+              <p className="muted">
+                Administrative user, service-request, and vehicle-activation events
+                stay available with actor context and metadata.
+              </p>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setActiveWorkspaceSection('audit-log')}
+              >
+                Open audit log
+              </button>
+            </article>
           </div>
-          <div className="metric-card">
-            <span>Technical specialists</span>
-            <strong>{specialists.length}</strong>
-          </div>
-          <div className="metric-card">
-            <span>Assigned to selected vehicle</span>
-            <strong>{assignments.length}</strong>
-          </div>
-          <div className="metric-card">
-            <span>Recommended specialists</span>
-            <strong>{recommendations.length}</strong>
-          </div>
-          <div className="metric-card">
-            <span>Selected specialist competencies</span>
-            <strong>{competencies.length}</strong>
-          </div>
-        </div>
-      </section>
+        </section>
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'users'}>
@@ -1007,6 +1315,21 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           >
             {isLoadingAdminUsers ? 'Refreshing...' : 'Refresh users'}
           </button>
+        </div>
+
+        <div className="admin-user-summary metric-grid compact">
+          <div className="metric-card">
+            <span>Users shown</span>
+            <strong>{adminUsers.length}</strong>
+          </div>
+          <div className="metric-card">
+            <span>Active</span>
+            <strong>{activeUserCount}</strong>
+          </div>
+          <div className="metric-card">
+            <span>Inactive</span>
+            <strong>{inactiveUserCount}</strong>
+          </div>
         </div>
 
         <div className="filter-grid" role="search" aria-label="User filters">
@@ -1162,7 +1485,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
                           {isCurrentAdmin && <span className="badge">You</span>}
                         </div>
                       </td>
-                      <td>{userRoleLabel(adminUser.role)}</td>
+                      <td><span className="badge">{userRoleLabel(adminUser.role)}</span></td>
                       <td>
                         <span
                           className={`status-pill ${
@@ -1223,180 +1546,120 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'service-requests'}>
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h2>Vehicle service requests</h2>
-            <p className="muted">
-              Review owner requests, assign technical specialists, and cancel
-              pending work when needed.
+        <section className="panel admin-service-requests-panel">
+          <div className="panel-header">
+            <div>
+              <h2>Vehicle service requests</h2>
+              <p className="muted">
+                Review owner requests, assign technical specialists, and cancel
+                pending work when needed.
+              </p>
+            </div>
+            <label className="select-label compact-select">
+              Status
+              <select
+                disabled={isLoadingServiceRequests}
+                value={serviceRequestStatusFilter}
+                onChange={(event) => {
+                  setServiceRequestStatusFilter(event.target.value);
+                  setMessage(null);
+                }}
+              >
+                {serviceRequestStatuses.map((status) => (
+                  <option key={status.value} value={status.value}>
+                    {status.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="admin-request-summary metric-grid compact">
+            <div className="metric-card">
+              <span>Needs assignment</span>
+              <strong>{pendingServiceRequestCount}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Open</span>
+              <strong>{openServiceRequestCount}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Loaded</span>
+              <strong>{serviceRequests.length}</strong>
+            </div>
+          </div>
+
+          {isLoadingServiceRequests ? (
+            <p className="info-box">Loading service requests...</p>
+          ) : serviceRequests.length === 0 ? (
+            <p className="empty-state">
+              No service requests match the selected filter.
             </p>
-          </div>
-          <label className="select-label compact-select">
-            Status
-            <select
-              disabled={isLoadingServiceRequests}
-              value={serviceRequestStatusFilter}
-              onChange={(event) => {
-                setServiceRequestStatusFilter(event.target.value);
-                setMessage(null);
-              }}
-            >
-              {serviceRequestStatuses.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {status.label}
-                </option>
+          ) : (
+            <div className="admin-request-queues">
+              {requestQueues.map((queue) => (
+                <section className="admin-request-queue" key={queue.id}>
+                  <div className="admin-request-queue-header">
+                    <div>
+                      <h3>{queue.title}</h3>
+                      <p className="muted">{queue.description}</p>
+                    </div>
+                    <span className="badge">{queue.requests.length}</span>
+                  </div>
+
+                  {queue.requests.length === 0 ? (
+                    <p className="empty-state compact-empty">
+                      No requests in this queue.
+                    </p>
+                  ) : (
+                    <div className="list-stack">
+                      {queue.requests.map((request) => renderRequestCard(request))}
+                    </div>
+                  )}
+                </section>
               ))}
-            </select>
-          </label>
-        </div>
-
-        {isLoadingServiceRequests ? (
-          <p className="info-box">Loading service requests...</p>
-        ) : serviceRequests.length === 0 ? (
-          <p className="empty-state">
-            No service requests match the selected filter.
-          </p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Request</th>
-                  <th>Vehicle</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Specialist</th>
-                  <th>Timestamps</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {serviceRequests.map((request) => {
-                  const canAssign =
-                    request.status === 'pending' || request.status === 'assigned';
-                  const canCancel =
-                    request.status === 'pending' || request.status === 'assigned';
-                  const isActing = actingServiceRequestID === request.id;
-
-                  return (
-                    <tr key={request.id}>
-                      <td>
-                        <strong>{request.title}</strong>
-                        <small>{request.description}</small>
-                      </td>
-                      <td>{vehicleLabel(request.vehicle_id)}</td>
-                      <td>
-                        <span className={`priority-pill ${request.priority}`}>
-                          {request.priority}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`status-pill ${request.status}`}>
-                          {request.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td>{specialistLabel(request.assigned_specialist_id)}</td>
-                      <td>
-                        <small>Created: {new Date(request.created_at).toLocaleString()}</small>
-                        {request.assigned_at && (
-                          <small>
-                            Assigned:{' '}
-                            {new Date(request.assigned_at).toLocaleString()}
-                          </small>
-                        )}
-                        {request.started_at && (
-                          <small>
-                            Started: {new Date(request.started_at).toLocaleString()}
-                          </small>
-                        )}
-                        {request.completed_at && (
-                          <small>
-                            Completed:{' '}
-                            {new Date(request.completed_at).toLocaleString()}
-                          </small>
-                        )}
-                        {request.cancelled_at && (
-                          <small>
-                            Cancelled:{' '}
-                            {new Date(request.cancelled_at).toLocaleString()}
-                          </small>
-                        )}
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          {canAssign && (
-                            <>
-                              <select
-                                disabled={isActing || specialists.length === 0}
-                                value={
-                                  serviceRequestSpecialistSelections[request.id] ??
-                                  request.assigned_specialist_id ??
-                                  ''
-                                }
-                                onChange={(event) =>
-                                  setServiceRequestSpecialistSelections((current) => ({
-                                    ...current,
-                                    [request.id]: event.target.value,
-                                  }))
-                                }
-                              >
-                                <option value="">Select specialist</option>
-                                {specialists.map((specialist) => (
-                                  <option key={specialist.id} value={specialist.id}>
-                                    {specialist.full_name || specialist.email}
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                className="primary-button"
-                                disabled={isActing || specialists.length === 0}
-                                type="button"
-                                onClick={() => void handleAssignServiceRequest(request)}
-                              >
-                                {isActing
-                                  ? 'Saving...'
-                                  : request.status === 'assigned'
-                                    ? 'Reassign'
-                                    : 'Assign'}
-                              </button>
-                            </>
-                          )}
-                          {canCancel && (
-                            <button
-                              className="secondary-button"
-                              disabled={isActing}
-                              type="button"
-                              onClick={() => void handleCancelServiceRequest(request.id)}
-                            >
-                              {isActing ? 'Cancelling...' : 'Cancel'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+        </section>
       </WorkspaceSection>
-
       <WorkspaceSection active={activeWorkspaceSection === 'vehicle-onboarding'}>
       <section className="panel">
         <div className="panel-header">
           <div>
             <h2>Register vehicle</h2>
             <p className="muted">
-              Create an unclaimed vehicle, inactive device, default thresholds, and
-              one activation code for the owner.
+              Register the vehicle and IoT device, then hand the owner a one-time
+              vehicle activation QR for the Android app.
             </p>
           </div>
         </div>
 
-        <form className="form-grid" onSubmit={(event) => void handleCreateActivation(event)}>
+        <div className="admin-onboarding-steps">
+          <article>
+            <span className="badge">1</span>
+            <strong>Vehicle + device</strong>
+            <p className="muted">
+              The backend creates an unclaimed vehicle and inactive IoT device.
+            </p>
+          </article>
+          <article>
+            <span className="badge">2</span>
+            <strong>Default thresholds</strong>
+            <p className="muted">
+              Temperature, battery, vibration, and RPM thresholds are prepared.
+            </p>
+          </article>
+          <article>
+            <span className="badge">3</span>
+            <strong>Owner activation</strong>
+            <p className="muted">
+              The owner scans this vehicle QR in Android. It is different from the
+              APK download QR used to install the app.
+            </p>
+          </article>
+        </div>
+
+        <form className="form-grid admin-onboarding-form" onSubmit={(event) => void handleCreateActivation(event)}>
           <div className="two-column">
             <label>
               VIN
@@ -1497,54 +1760,67 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
         </form>
 
         {activationResult && (
-          <div className="info-box activation-result">
-            <span className="badge">Displayed once</span>
-            <h3>Activation code</h3>
-            <p className="activation-code">{activationResult.activation_code}</p>
-            <p>
-              Share this code with the owner. It expires on{' '}
-              <strong>
-                {new Date(activationResult.expires_at).toLocaleString()}
-              </strong>
-              .
-            </p>
-            <p>
-              Vehicle: {activationResult.vehicle.brand}{' '}
-              {activationResult.vehicle.model} · Device:{' '}
-              {activationResult.device.device_uid}
-            </p>
-            <p>
-              The QR code contains a sensitive one-time activation credential. It
-              is displayed only with this plaintext code and is not stored by the
-              web app.
-            </p>
-            <div className="button-row">
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() =>
-                  void handleCopyActivationText(
-                    activationResult.activation_code,
-                    'Activation code',
-                  )
-                }
-              >
-                Copy activation code
-              </button>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() =>
-                  void handleCopyActivationText(
-                    activationResult.activation_uri,
-                    'Activation link',
-                  )
-                }
-              >
-                Copy activation link
-              </button>
+          <div className="activation-package-card">
+            <div className="activation-package-main">
+              <span className="badge">Activation package - displayed once</span>
+              <h3>
+                {activationResult.vehicle.brand} {activationResult.vehicle.model}
+              </h3>
+              <div className="activation-detail-grid">
+                <span>
+                  Vehicle
+                  <strong>
+                    {activationResult.vehicle.license_plate ??
+                      activationResult.vehicle.vin ??
+                      activationResult.vehicle.id}
+                  </strong>
+                </span>
+                <span>
+                  Device UID
+                  <strong>{activationResult.device.device_uid}</strong>
+                </span>
+                <span>
+                  Expires
+                  <strong>{formatConciseTimestamp(activationResult.expires_at)}</strong>
+                </span>
+              </div>
+              <div className="activation-code-box">
+                <span>One-time activation code</span>
+                <strong>{activationResult.activation_code}</strong>
+              </div>
+              <p className="muted">
+                Give this code or QR to the owner after the IoT module is registered.
+                The vehicle activation QR connects one specific vehicle; it is not
+                the Android APK download QR.
+              </p>
+              <div className="button-row compact">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() =>
+                    void handleCopyActivationText(
+                      activationResult.activation_code,
+                      'Activation code',
+                    )
+                  }
+                >
+                  Copy activation code
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() =>
+                    void handleCopyActivationText(
+                      activationResult.activation_uri,
+                      'Activation link',
+                    )
+                  }
+                >
+                  Copy activation link
+                </button>
+              </div>
             </div>
-            <div className="activation-qr-box">
+            <div className="activation-qr-box activation-package-qr">
               {activationQrDataUrl ? (
                 <img alt="Vehicle activation QR code" src={activationQrDataUrl} />
               ) : activationQrError ? (
@@ -1559,10 +1835,10 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'specialist-assignments'}>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid admin-assignment-grid">
         <div className="side-column">
           <section className="panel">
-            <h2>Vehicles</h2>
+            <h2>Vehicle matching</h2>
             {vehicles.length === 0 ? (
               <p className="empty-state">No vehicles are registered yet.</p>
             ) : (
@@ -1571,8 +1847,8 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
                   <button
                     className={
                       selectedVehicleID === vehicle.id
-                        ? 'list-item selected'
-                        : 'list-item'
+                        ? 'list-item admin-vehicle-item selected'
+                        : 'list-item admin-vehicle-item'
                     }
                     key={vehicle.id}
                     type="button"
@@ -1598,7 +1874,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
             <h2>Technical specialists</h2>
             {specialists.length === 0 ? (
               <p className="empty-state">
-                No users with the technical_specialist role exist yet.
+                No active technical specialists are available for assignment yet.
               </p>
             ) : (
               <div className="table-wrap">
@@ -1665,7 +1941,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
                     />
                     <span>
                       <strong>{competency.name}</strong>
-                      <small>{competency.code}</small>
+                      <small>{structuredLabel(competency.code)}</small>
                     </span>
                   </label>
                 ))}
@@ -1694,8 +1970,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
                 <h2>Selected vehicle</h2>
                 {selectedVehicle ? (
                   <p className="muted">
-                    {selectedVehicle.brand} {selectedVehicle.model} -{' '}
-                    {selectedVehicle.license_plate ?? 'No plate'}
+                    {selectedVehicle.brand} {selectedVehicle.model} ({selectedVehicle.license_plate ?? 'No plate'})
                   </p>
                 ) : (
                   <p className="muted">Select a vehicle to manage access.</p>
@@ -1777,7 +2052,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
                       <p>
                         <strong>Matched competencies:</strong>{' '}
                         {recommendation.matched_competencies.length > 0
-                          ? recommendation.matched_competencies.join(', ')
+                          ? recommendation.matched_competencies.map(structuredLabel).join(', ')
                           : 'No direct matches'}
                       </p>
                       <p>

@@ -2177,3 +2177,282 @@ html {
     flex-direction: column;
   }
 }
+.admin-overview-panel,
+.admin-service-requests-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-overview-grid,
+.admin-onboarding-steps,
+.activation-detail-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.admin-overview-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-overview-card,
+.admin-onboarding-steps article,
+.activation-package-card,
+.admin-request-card,
+.admin-specialist-card {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.admin-overview-card {
+  align-content: start;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.admin-overview-card.emphasis {
+  border-color: var(--color-primary-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-overview-card.audit {
+  grid-column: span 2;
+}
+
+.admin-overview-card strong {
+  color: var(--brand-navy);
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1;
+}
+
+.admin-overview-card p,
+.admin-onboarding-steps p,
+.activation-package-card p,
+.admin-request-card p {
+  margin: 0;
+}
+
+.admin-onboarding-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--space-3) 0 var(--space-5);
+}
+
+.admin-onboarding-steps article {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-onboarding-form {
+  max-width: 900px;
+}
+
+.activation-package-card {
+  align-items: start;
+  background: linear-gradient(135deg, var(--color-primary-surface), var(--color-surface));
+  border-color: var(--color-primary-border);
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: var(--space-5);
+}
+
+.activation-package-main {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.activation-package-main h3 {
+  margin: 0;
+}
+
+.activation-detail-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.activation-detail-grid span,
+.activation-code-box,
+.admin-request-specialist {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  display: grid;
+  font-size: var(--font-size-sm);
+  font-weight: 800;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.activation-detail-grid strong,
+.admin-request-specialist strong {
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+}
+
+.activation-code-box strong {
+  color: var(--brand-navy);
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  letter-spacing: 0.08em;
+}
+
+.activation-package-qr {
+  margin: 0;
+  min-width: 220px;
+}
+
+.admin-request-summary {
+  margin-top: 0;
+}
+
+.admin-request-queues {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.admin-request-queue {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.admin-request-queue-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.admin-request-queue-header h3,
+.admin-request-heading h3 {
+  margin: 0 0 4px;
+}
+
+.admin-request-card {
+  background: var(--color-surface);
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+}
+
+.admin-request-card.readonly {
+  grid-template-columns: 1fr;
+}
+
+.admin-request-card.actionable {
+  border-color: var(--color-primary-border);
+}
+
+.admin-request-main {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-request-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.admin-request-badges,
+.admin-request-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-request-time-row {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.admin-request-description {
+  color: var(--color-text-primary);
+  line-height: 1.55;
+}
+
+.admin-request-actions {
+  align-self: stretch;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.admin-request-actions label {
+  color: var(--color-text-muted);
+  display: grid;
+  font-size: 0.92rem;
+  font-weight: 700;
+  gap: 7px;
+}
+
+.admin-request-actions select {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--color-text-primary);
+  padding: 10px 12px;
+}
+
+.admin-vehicle-item {
+  align-items: center;
+}
+
+.admin-assignment-grid .recommendation-card {
+  background: var(--color-surface);
+  border-left: 5px solid var(--color-primary-border);
+}
+
+.user-management-panel .table-wrap td {
+  vertical-align: top;
+}
+
+.audit-log-panel .table-wrap {
+  font-size: var(--font-size-sm);
+}
+
+.audit-log-panel .metadata-details pre {
+  max-width: min(520px, 64vw);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 1080px) {
+  .admin-overview-grid,
+  .admin-onboarding-steps,
+  .activation-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-overview-card.audit,
+  .activation-package-card,
+  .admin-request-card,
+  .admin-request-card.readonly,
+  .admin-request-card.actionable {
+    grid-column: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .activation-package-qr {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-overview-grid,
+  .admin-onboarding-steps,
+  .activation-detail-grid,
+  .admin-request-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-request-heading,
+  .admin-request-queue-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
