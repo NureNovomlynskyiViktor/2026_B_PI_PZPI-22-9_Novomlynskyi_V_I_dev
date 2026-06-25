@@ -1,3 +1,4 @@
+import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type { Device } from '../api/types';
 
 type Props = {
@@ -27,9 +28,9 @@ export function DeviceList({ devices }: Props) {
                   <td>{device.device_uid}</td>
                   <td>{device.name ?? '-'}</td>
                   <td>
-                    <span className="badge">{device.status}</span>
+                    <span className="badge">{formatStructuredLabel(device.status)}</span>
                   </td>
-                  <td>{formatDate(device.last_seen_at)}</td>
+                  <td>{formatTimestamp(device.last_seen_at, '-')}</td>
                 </tr>
               ))}
             </tbody>
@@ -38,12 +39,4 @@ export function DeviceList({ devices }: Props) {
       )}
     </section>
   );
-}
-
-function formatDate(value: string | null) {
-  if (!value) {
-    return '-';
-  }
-
-  return new Date(value).toLocaleString();
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import type { AdminAuditFilters, AdminAuditListResponse } from '../api/types';
+import { formatRoleLabel, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 
 const auditPageSize = 25;
 
@@ -253,7 +254,7 @@ export function AdminAuditLogPanel({
                           </strong>
                           <small>{item.actor.email}</small>
                           <span className="badge">
-                            {roleLabel(item.actor.role)}
+                            {formatRoleLabel(item.actor.role)}
                           </span>
                         </div>
                       ) : (
@@ -266,10 +267,10 @@ export function AdminAuditLogPanel({
                       </span>
                     </td>
                     <td>
-                      <strong>{entityLabel(item.entity_type)}</strong>
+                      <strong>{formatStructuredLabel(item.entity_type)}</strong>
                       <small>{item.entity_id ?? 'No entity ID'}</small>
                     </td>
-                    <td>{new Date(item.created_at).toLocaleString()}</td>
+                    <td>{formatTimestamp(item.created_at)}</td>
                     <td>
                       <details className="metadata-details">
                         <summary>View JSON</summary>
@@ -369,35 +370,5 @@ function actionLabel(action: string) {
       return 'Vehicle activation created';
     default:
       return action;
-  }
-}
-
-function entityLabel(entityType: string) {
-  switch (entityType) {
-    case 'service_request':
-      return 'Service request';
-    case 'user':
-      return 'User';
-    case 'vehicle':
-      return 'Vehicle';
-    default:
-      return entityType
-        .split('_')
-        .filter(Boolean)
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(' ');
-  }
-}
-
-function roleLabel(role: string) {
-  switch (role) {
-    case 'vehicle_owner':
-      return 'Vehicle owner';
-    case 'technical_specialist':
-      return 'Technical specialist';
-    case 'administrator':
-      return 'Administrator';
-    default:
-      return role;
   }
 }

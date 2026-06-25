@@ -1,3 +1,4 @@
+import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type { Alert } from '../api/types';
 
 type Props = {
@@ -6,11 +7,6 @@ type Props = {
   resolvingAlertID: string | null;
   onResolve: (alertID: string) => Promise<void>;
 };
-
-const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
 
 export function ActiveAlertsPanel({
   alerts,
@@ -38,15 +34,15 @@ export function ActiveAlertsPanel({
             <article className="alert-card" key={alert.id}>
               <div>
                 <div className="alert-title-row">
-                  <strong>{alert.type}</strong>
+                  <strong>{formatStructuredLabel(alert.type)}</strong>
                   <span className={`status-pill ${alert.severity}`}>
-                    {alert.severity}
+                    {formatStructuredLabel(alert.severity)}
                   </span>
                 </div>
                 <p>{alert.message}</p>
                 {alert.recommendation && <small>{alert.recommendation}</small>}
                 <small>
-                  Created at {dateFormatter.format(new Date(alert.created_at))}
+                  Created at {formatTimestamp(alert.created_at)}
                 </small>
               </div>
               <button

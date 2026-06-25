@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Alert } from '../api/types';
+import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 
 type AlertIncidentPanelProps = {
   title: string;
@@ -16,49 +17,19 @@ type AlertIncidentPanelProps = {
   renderExtra?: (alert: Alert) => ReactNode;
 };
 
-const alertDateFormatter = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
-
-const alertParameterLabels: Record<string, string> = {
-  engine_temperature: 'Engine temperature',
-  battery_voltage: 'Battery voltage',
-  vibration_level: 'Vibration level',
-  rpm: 'RPM',
-  speed: 'Speed',
-  fuel_level: 'Fuel level',
-};
-
 const knownAlertStatuses = new Set(['active', 'cleared', 'resolved']);
 
 export function formatAlertParameter(parameter: string) {
-  return (
-    alertParameterLabels[parameter] ??
-    parameter
-      .split('_')
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ')
-  );
+  return formatStructuredLabel(parameter);
 }
 
 export function formatAlertTimestamp(timestamp: string | null) {
-  if (!timestamp) {
-    return 'not recorded';
-  }
-
-  return alertDateFormatter.format(new Date(timestamp));
+  return formatTimestamp(timestamp, 'not recorded');
 }
 
 function formatLabel(value: string | null) {
-  if (!value) {
-    return 'not reported';
-  }
-
-  return value.replace(/_/g, ' ');
+  return formatStructuredLabel(value, 'not reported').toLowerCase();
 }
-
 function statusClass(status: string) {
   return knownAlertStatuses.has(status) ? status : 'unknown';
 }

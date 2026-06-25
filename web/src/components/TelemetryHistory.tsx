@@ -1,3 +1,4 @@
+import { formatNumberWithUnit, formatTimestamp } from '../utils/presentation';
 import type { TelemetryRecord } from '../api/types';
 
 type Props = {
@@ -15,15 +16,6 @@ type MetricSummary = {
   previous?: number;
   unit: string;
 };
-
-const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
-
-function formatDate(value: string): string {
-  return dateFormatter.format(new Date(value));
-}
 
 function formatNumber(value: number, fractionDigits = 1): string {
   return value.toFixed(fractionDigits);
@@ -66,7 +58,7 @@ export function TelemetryHistory({
           label: 'Temperature',
           value: latest.engine_temperature,
           previous: previous?.engine_temperature,
-          unit: 'deg C',
+          unit: '\u00b0C',
         },
         {
           label: 'RPM',
@@ -105,7 +97,7 @@ export function TelemetryHistory({
             <div className="trend-card" key={summary.label}>
               <span>{summary.label}</span>
               <strong>
-                {formatNumber(summary.value)} {summary.unit}
+                {formatNumberWithUnit(summary.value, summary.unit)}
               </strong>
               <small className={deltaClass(summary.value, summary.previous)}>
                 {formatDelta(summary.value, summary.previous)}
@@ -136,8 +128,8 @@ export function TelemetryHistory({
             <tbody>
               {records.map((record) => (
                 <tr key={record.id}>
-                  <td>{formatDate(record.measured_at)}</td>
-                  <td>{formatNumber(record.engine_temperature)} deg C</td>
+                  <td>{formatTimestamp(record.measured_at)}</td>
+                  <td>{formatNumberWithUnit(record.engine_temperature, '\u00b0C')}</td>
                   <td>{formatNumber(record.battery_voltage)} V</td>
                   <td>{formatNumber(record.vibration_level)}</td>
                   <td>{record.rpm.toFixed(0)}</td>

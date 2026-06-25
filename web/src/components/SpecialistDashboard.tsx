@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
+import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type {
   Alert,
   MaintenanceRecord,
@@ -50,50 +51,6 @@ const requestStatusOrder: Record<string, number> = {
   completed: 2,
   cancelled: 3,
 };
-
-const conciseDateTime = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-function formatTimestamp(value: string | null | undefined) {
-  if (!value) {
-    return 'Not recorded';
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return 'Not recorded';
-  }
-
-  return conciseDateTime.format(date);
-}
-
-function formatStructuredLabel(value: string | null | undefined) {
-  if (!value) {
-    return 'Not reported';
-  }
-
-  const normalized = value.trim();
-  if (!normalized) {
-    return 'Not reported';
-  }
-
-  const knownLabels: Record<string, string> = {
-    engine_temperature: 'Engine temperature',
-    battery_voltage: 'Battery voltage',
-    vibration_level: 'Vibration level',
-    fuel_level: 'Fuel level',
-    rpm: 'RPM',
-    in_progress: 'In progress',
-  };
-
-  return knownLabels[normalized] ?? normalized
-    .split('_')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
 
 function previewText(value: string, maxLength = 170) {
   const trimmed = value.trim();
@@ -960,7 +917,7 @@ export function SpecialistDashboard({
 
           {latestMaintenanceRecord && (
             <div className="info-box">
-              Created record visible to owner: {latestMaintenanceRecord.title} on {latestMaintenanceRecord.service_date.slice(0, 10)}
+              Created record visible to owner: {latestMaintenanceRecord.title} on {formatTimestamp(latestMaintenanceRecord.service_date)}
             </div>
           )}
         </section>

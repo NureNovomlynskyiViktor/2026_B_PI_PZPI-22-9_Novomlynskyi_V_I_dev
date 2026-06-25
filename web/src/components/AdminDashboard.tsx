@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
+import { formatRoleLabel, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
 import type {
@@ -684,75 +685,6 @@ export function AdminDashboard({
     return specialist?.full_name || specialist?.email || specialistID;
   }
 
-  function userRoleLabel(role: string) {
-    switch (role) {
-      case 'vehicle_owner':
-        return 'Vehicle owner';
-      case 'technical_specialist':
-        return 'Technical specialist';
-      case 'administrator':
-        return 'Administrator';
-      default:
-        return role;
-    }
-  }
-
-  function formatTimestamp(value?: string | null) {
-    return value ? new Date(value).toLocaleString() : 'Not set';
-  }
-
-  function formatConciseTimestamp(value?: string | null) {
-    if (!value) {
-      return 'Not set';
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    return date.toLocaleString(undefined, {
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  }
-
-  function structuredLabel(value: string) {
-    switch (value) {
-      case 'engine_diagnostics':
-        return 'Engine diagnostics';
-      case 'battery_and_electrical':
-        return 'Battery and electrical systems';
-      case 'vibration_analysis':
-        return 'Vibration analysis';
-      case 'fuel_system':
-        return 'Fuel system';
-      case 'general_maintenance':
-        return 'General maintenance';
-      case 'iot_device_setup':
-        return 'IoT device setup';
-      case 'engine_temperature':
-        return 'Engine temperature';
-      case 'battery_voltage':
-        return 'Battery voltage';
-      case 'vibration_level':
-        return 'Vibration level';
-      case 'fuel_level':
-        return 'Fuel level';
-      case 'in_progress':
-        return 'In progress';
-      default:
-        return value
-          .split('_')
-          .filter(Boolean)
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(' ');
-    }
-  }
-
   function previewText(value: string, maxLength = 140) {
     const normalized = value.trim().replace(/\s+/g, ' ');
     if (normalized.length <= maxLength) {
@@ -780,10 +712,10 @@ export function AdminDashboard({
             </div>
             <div className="admin-request-badges">
               <span className={`priority-pill ${request.priority}`}>
-                {structuredLabel(request.priority)}
+                {formatStructuredLabel(request.priority)}
               </span>
               <span className={`status-pill ${request.status}`}>
-                {structuredLabel(request.status)}
+                {formatStructuredLabel(request.status)}
               </span>
             </div>
           </div>
@@ -791,18 +723,18 @@ export function AdminDashboard({
             {previewText(request.description)}
           </p>
           <div className="admin-request-time-row">
-            <span>Created {formatConciseTimestamp(request.created_at)}</span>
+            <span>Created {formatTimestamp(request.created_at)}</span>
             {request.assigned_at && (
-              <span>Assigned {formatConciseTimestamp(request.assigned_at)}</span>
+              <span>Assigned {formatTimestamp(request.assigned_at)}</span>
             )}
             {request.started_at && (
-              <span>Started {formatConciseTimestamp(request.started_at)}</span>
+              <span>Started {formatTimestamp(request.started_at)}</span>
             )}
             {request.completed_at && (
-              <span>Completed {formatConciseTimestamp(request.completed_at)}</span>
+              <span>Completed {formatTimestamp(request.completed_at)}</span>
             )}
             {request.cancelled_at && (
-              <span>Cancelled {formatConciseTimestamp(request.cancelled_at)}</span>
+              <span>Cancelled {formatTimestamp(request.cancelled_at)}</span>
             )}
           </div>
           <div className="admin-request-specialist">
@@ -1487,7 +1419,7 @@ export function AdminDashboard({
                           {isCurrentAdmin && <span className="badge">You</span>}
                         </div>
                       </td>
-                      <td><span className="badge">{userRoleLabel(adminUser.role)}</span></td>
+                      <td><span className="badge">{formatRoleLabel(adminUser.role)}</span></td>
                       <td>
                         <span
                           className={`status-pill ${
@@ -1787,7 +1719,7 @@ export function AdminDashboard({
                 </span>
                 <span>
                   Expires
-                  <strong>{formatConciseTimestamp(activationResult.expires_at)}</strong>
+                  <strong>{formatTimestamp(activationResult.expires_at, 'No expiration')}</strong>
                 </span>
               </div>
               <div className="activation-code-box">
@@ -1947,7 +1879,7 @@ export function AdminDashboard({
                     />
                     <span>
                       <strong>{competency.name}</strong>
-                      <small>{structuredLabel(competency.code)}</small>
+                      <small>{formatStructuredLabel(competency.code)}</small>
                     </span>
                   </label>
                 ))}
@@ -2058,7 +1990,7 @@ export function AdminDashboard({
                       <p>
                         <strong>Matched competencies:</strong>{' '}
                         {recommendation.matched_competencies.length > 0
-                          ? recommendation.matched_competencies.map(structuredLabel).join(', ')
+                          ? recommendation.matched_competencies.map((competency) => formatStructuredLabel(competency)).join(', ')
                           : 'No direct matches'}
                       </p>
                       <p>
@@ -2123,7 +2055,7 @@ export function AdminDashboard({
                         <td>{assignment.specialist.email}</td>
                         <td>{assignment.specialist.full_name}</td>
                         <td>
-                          {new Date(assignment.created_at).toLocaleString()}
+                          {formatTimestamp(assignment.created_at)}
                         </td>
                         <td>
                           <button

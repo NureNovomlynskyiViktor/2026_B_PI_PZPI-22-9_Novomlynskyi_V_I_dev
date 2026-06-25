@@ -1,3 +1,4 @@
+import { formatNumberWithUnit, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type { TelemetryRecord, VehicleStatus } from '../api/types';
 
 type Props = {
@@ -35,7 +36,7 @@ export function StatusPanel({ status, isLoading }: Props) {
           </p>
         </div>
         <span className={`status-pill ${status.overall_status}`}>
-          {status.overall_status}
+          {formatStructuredLabel(status.overall_status)}
         </span>
       </div>
 
@@ -52,7 +53,7 @@ function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
   }
 
   const items = [
-    ['Engine temperature', `${telemetry.engine_temperature} C`],
+    ['Engine temperature', formatNumberWithUnit(telemetry.engine_temperature, '\u00b0C')],
     ['Battery voltage', `${telemetry.battery_voltage} V`],
     ['Vibration level', telemetry.vibration_level.toString()],
     ['RPM', telemetry.rpm.toString()],
@@ -63,7 +64,7 @@ function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
   return (
     <div>
       <p className="muted">
-        Measured at {new Date(telemetry.measured_at).toLocaleString()}
+        Measured at {formatTimestamp(telemetry.measured_at)}
       </p>
       <div className="metric-grid">
         {items.map(([label, value]) => (

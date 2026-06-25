@@ -1,3 +1,4 @@
+import { formatStructuredLabel } from '../utils/presentation';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type {
@@ -158,5 +159,5 @@ function randomInteger(min: number, max: number) {
 }
 
 function formatMetricName(value: string) {
-  return value.split('_').join(' ');
+  return formatStructuredLabel(value);
 }
