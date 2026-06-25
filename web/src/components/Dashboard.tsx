@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client';
+import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
 import type {
   Alert,
@@ -32,11 +32,17 @@ type Props = {
   token: string;
   onLogout: () => void;
   onOpenAccount: () => void;
+  onSessionExpired: () => void;
 };
 
 const accountMessages = messages[defaultLocale].account;
 
-export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
+export function Dashboard({
+  token,
+  onLogout,
+  onOpenAccount,
+  onSessionExpired,
+}: Props) {
   const [user, setUser] = useState<User | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -68,6 +74,27 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
     () => splitAlertsByLifecycle(alerts),
     [alerts],
   );
+
+  function handleUnauthorizedError(err: unknown) {
+    if (!isUnauthorizedError(err)) {
+      return false;
+    }
+
+    onSessionExpired();
+    return true;
+  }
+
+  function handleDashboardError(
+    err: unknown,
+    fallback: string,
+    setter: (message: string) => void = setError,
+  ) {
+    if (handleUnauthorizedError(err)) {
+      return;
+    }
+
+    setter(errorMessage(err, fallback));
+  }
 
   const loadSelectedVehicle = useCallback(
     async (vehicleID: string, showLoading = true) => {
@@ -101,6 +128,8 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
 
           return devices[0]?.device_uid ?? null;
         });
+      } catch (err) {
+        handleDashboardError(err, 'Failed to load vehicle details');
       } finally {
         if (showLoading) {
           setIsRefreshingStatus(false);
@@ -144,7 +173,7 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
         setSelectedDeviceUID(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard');
+      handleDashboardError(err, 'Failed to load dashboard');
     } finally {
       setIsLoadingDashboard(false);
     }
@@ -174,7 +203,7 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
       setVehicles((current) => [createdVehicle, ...current]);
       setSelectedVehicleID(createdVehicle.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create vehicle');
+      handleDashboardError(err, 'Failed to create vehicle');
     }
   }
 
@@ -191,7 +220,7 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
       setAllDevices((current) => [createdDevice, ...current]);
       setSelectedDeviceUID(createdDevice.device_uid);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create device');
+      handleDashboardError(err, 'Failed to create device');
     }
   }
 
@@ -201,8 +230,12 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
     }
 
     await loadSelectedVehicle(selectedVehicleID, false);
-    const ownedDevices = await api.listDevices(token);
-    setAllDevices(ownedDevices);
+    try {
+      const ownedDevices = await api.listDevices(token);
+      setAllDevices(ownedDevices);
+    } catch (err) {
+      handleDashboardError(err, 'Failed to refresh devices');
+    }
   }
 
   async function handleAssignSpecialist(email: string) {
@@ -225,9 +258,7 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
       const assignments = await api.listVehicleSpecialists(token, selectedVehicleID);
       setSpecialists(assignments);
     } catch (err) {
-      setSpecialistError(
-        err instanceof Error ? err.message : 'Failed to assign specialist',
-      );
+      handleDashboardError(err, 'Failed to assign specialist', setSpecialistError);
     } finally {
       setIsAssigningSpecialist(false);
     }
@@ -249,9 +280,7 @@ export function Dashboard({ token, onLogout, onOpenAccount }: Props) {
         current.filter((assignment) => assignment.specialist_id !== specialistID),
       );
     } catch (err) {
-      setSpecialistError(
-        err instanceof Error ? err.message : 'Failed to remove specialist',
-      );
+      handleDashboardError(err, 'Failed to remove specialist', setSpecialistError);
     } finally {
       setRemovingSpecialistID(null);
     }

@@ -7,12 +7,13 @@ import { BrandMark } from './brand';
 
 type Props = {
   onAuthenticated: (response: AuthResponse) => void;
+  sessionMessage?: string | null;
 };
 
 const authMessages = messages[defaultLocale].auth;
 const googleClientID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
-export function AuthScreen({ onAuthenticated }: Props) {
+export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -118,6 +119,8 @@ export function AuthScreen({ onAuthenticated }: Props) {
         ) : import.meta.env.DEV ? (
           <p className="auth-support-message">{authMessages.googleNotConfigured}</p>
         ) : null}
+
+        {sessionMessage && <p className="info-box">{sessionMessage}</p>}
 
         <div className="tab-row" role="tablist" aria-label="Authentication mode">
           <button

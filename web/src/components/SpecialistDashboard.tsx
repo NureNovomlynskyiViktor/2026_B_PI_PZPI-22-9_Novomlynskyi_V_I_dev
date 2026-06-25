@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { api } from '../api/client';
+import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
 import type {
   Alert,
@@ -31,6 +31,7 @@ type Props = {
   user: User;
   onLogout: () => void;
   onOpenAccount: () => void;
+  onSessionExpired: () => void;
 };
 
 const accountMessages = messages[defaultLocale].account;
@@ -120,6 +121,7 @@ export function SpecialistDashboard({
   user,
   onLogout,
   onOpenAccount,
+  onSessionExpired,
 }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
@@ -199,6 +201,27 @@ export function SpecialistDashboard({
     };
   }, [serviceRequests]);
 
+  function handleUnauthorizedError(err: unknown) {
+    if (!isUnauthorizedError(err)) {
+      return false;
+    }
+
+    onSessionExpired();
+    return true;
+  }
+
+  function handleSpecialistError(
+    err: unknown,
+    fallback: string,
+    setter: (message: string) => void = setError,
+  ) {
+    if (handleUnauthorizedError(err)) {
+      return;
+    }
+
+    setter(errorMessage(err, fallback));
+  }
+
   function vehicleLabel(vehicleID: string) {
     const vehicle = vehiclesByID.get(vehicleID);
     if (!vehicle) {
@@ -252,8 +275,11 @@ export function SpecialistDashboard({
           return;
         }
 
-        const message =
-          err instanceof Error ? err.message : 'Failed to load vehicle diagnostics';
+        if (handleUnauthorizedError(err)) {
+          return;
+        }
+
+        const message = errorMessage(err, 'Failed to load vehicle diagnostics');
         setDiagnosticError(message);
         if (!background) {
           setError(message);
@@ -296,7 +322,7 @@ export function SpecialistDashboard({
         setDiagnosticError(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard');
+      handleSpecialistError(err, 'Failed to load dashboard');
     } finally {
       setIsLoading(false);
     }
@@ -325,9 +351,7 @@ export function SpecialistDashboard({
       const assignedRequests = await api.listSpecialistServiceRequests(token);
       setServiceRequests(assignedRequests);
     } catch (err) {
-      setServiceRequestError(
-        err instanceof Error ? err.message : 'Failed to load service requests',
-      );
+      handleSpecialistError(err, 'Failed to load service requests', setServiceRequestError);
     } finally {
       setIsLoadingServiceRequests(false);
     }
@@ -371,9 +395,7 @@ export function SpecialistDashboard({
       await loadServiceRequests();
       setServiceRequestMessage('Service request moved to in progress.');
     } catch (err) {
-      setServiceRequestError(
-        err instanceof Error ? err.message : 'Failed to start service request',
-      );
+      handleSpecialistError(err, 'Failed to start service request', setServiceRequestError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -398,9 +420,7 @@ export function SpecialistDashboard({
       setResultSummaries((current) => ({ ...current, [requestID]: '' }));
       setServiceRequestMessage('Service request completed.');
     } catch (err) {
-      setServiceRequestError(
-        err instanceof Error ? err.message : 'Failed to complete service request',
-      );
+      handleSpecialistError(err, 'Failed to complete service request', setServiceRequestError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -440,9 +460,7 @@ export function SpecialistDashboard({
       setMaintenanceServiceDate('');
       setMaintenanceMessage('Maintenance record created. The owner can now view it in Android maintenance history.');
     } catch (err) {
-      setMaintenanceError(
-        err instanceof Error ? err.message : 'Failed to create maintenance record',
-      );
+      handleSpecialistError(err, 'Failed to create maintenance record', setMaintenanceError);
     } finally {
       setIsCreatingMaintenance(false);
     }
@@ -503,9 +521,7 @@ export function SpecialistDashboard({
       resetResolutionForm();
       setResolutionMessage('Incident resolution confirmed.');
     } catch (err) {
-      setResolutionError(
-        err instanceof Error ? err.message : 'Failed to resolve incident',
-      );
+      handleSpecialistError(err, 'Failed to resolve incident', setResolutionError);
     } finally {
       setIsResolvingAlert(false);
     }

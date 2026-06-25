@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { api } from '../api/client';
+import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import { messages, defaultLocale } from '../i18n';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
@@ -19,6 +19,7 @@ type Props = {
   user: User;
   onLogout: () => void;
   onOpenAccount: () => void;
+  onSessionExpired: () => void;
 };
 
 const accountMessages = messages[defaultLocale].account;
@@ -153,7 +154,13 @@ const emptyAdminUserFilters: AdminUserFilterState = {
   status: '',
 };
 
-export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) {
+export function AdminDashboard({
+  token,
+  user,
+  onLogout,
+  onOpenAccount,
+  onSessionExpired,
+}: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
@@ -380,7 +387,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
         });
       } catch (err) {
         if (isCurrent) {
-          setError(err instanceof Error ? err.message : 'Failed to load admin data');
+          handleAdminError(err, 'Failed to load admin data');
         }
       } finally {
         if (isCurrent) {
@@ -410,7 +417,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(err instanceof Error ? err.message : 'Failed to load users');
+          handleAdminError(err, 'Failed to load users');
         }
       })
       .finally(() => {
@@ -438,11 +445,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load service requests',
-          );
+          handleAdminError(err, 'Failed to load service requests');
         }
       })
       .finally(() => {
@@ -476,11 +479,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load specialist assignments',
-          );
+          handleAdminError(err, 'Failed to load specialist assignments');
         }
       })
       .finally(() => {
@@ -513,11 +512,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load recommended specialists',
-          );
+          handleAdminError(err, 'Failed to load recommended specialists');
         }
       })
       .finally(() => {
@@ -609,11 +604,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load specialist competencies',
-          );
+          handleAdminError(err, 'Failed to load specialist competencies');
         }
       })
       .finally(() => {
@@ -647,7 +638,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       setAuditLogRefreshKey((current) => current + 1);
       setMessage('Admin data refreshed.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to refresh admin data');
+      handleAdminError(err, 'Failed to refresh admin data');
     } finally {
       setIsLoading(false);
     }
@@ -669,7 +660,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       await refreshAdminUsers();
       setMessage('User list refreshed.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to refresh users');
+      handleAdminError(err, 'Failed to refresh users');
     } finally {
       setIsLoadingAdminUsers(false);
     }
@@ -880,6 +871,23 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
     );
   }
 
+  function handleUnauthorizedError(err: unknown) {
+    if (!isUnauthorizedError(err)) {
+      return false;
+    }
+
+    onSessionExpired();
+    return true;
+  }
+
+  function handleAdminError(err: unknown, fallback: string) {
+    if (handleUnauthorizedError(err)) {
+      return;
+    }
+
+    setError(errorMessage(err, fallback));
+  }
+
   function userLifecycleErrorMessage(err: unknown, action: PendingUserAction['action']) {
     const fallback =
       action === 'deactivate'
@@ -956,6 +964,10 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           : 'User account reactivated.',
       );
     } catch (err) {
+      if (handleUnauthorizedError(err)) {
+        return;
+      }
+
       setError(userLifecycleErrorMessage(err, action));
     } finally {
       setActingUserID(null);
@@ -988,9 +1000,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
           : 'Service request assigned.',
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to assign service request',
-      );
+      handleAdminError(err, 'Failed to assign service request');
     } finally {
       setActingServiceRequestID(null);
     }
@@ -1005,9 +1015,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       await refreshServiceRequests();
       setMessage('Service request cancelled.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to cancel service request',
-      );
+      handleAdminError(err, 'Failed to cancel service request');
     } finally {
       setActingServiceRequestID(null);
     }
@@ -1056,7 +1064,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       setSelectedVehicleID(result.vehicle.id);
       setMessage('Vehicle registered. Share the activation code with the owner.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to register vehicle');
+      handleAdminError(err, 'Failed to register vehicle');
     } finally {
       setIsCreatingActivation(false);
     }
@@ -1101,9 +1109,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       );
       setMessage('Specialist competencies saved.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to save specialist competencies',
-      );
+      handleAdminError(err, 'Failed to save specialist competencies');
     } finally {
       setIsSavingCompetencies(false);
     }
@@ -1133,9 +1139,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       setSelectedSpecialistID('');
       setMessage('Technical specialist assigned to vehicle.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to assign technical specialist',
-      );
+      handleAdminError(err, 'Failed to assign technical specialist');
     } finally {
       setIsAssigning(false);
       setAssigningRecommendationID(null);
@@ -1162,9 +1166,7 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       setRecommendations(loadedRecommendations);
       setMessage('Specialist assignment removed.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to remove specialist assignment',
-      );
+      handleAdminError(err, 'Failed to remove specialist assignment');
     } finally {
       setRemovingSpecialistID(null);
     }
@@ -1542,7 +1544,11 @@ export function AdminDashboard({ token, user, onLogout, onOpenAccount }: Props) 
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'audit-log'}>
-      <AdminAuditLogPanel token={token} refreshKey={auditLogRefreshKey} />
+      <AdminAuditLogPanel
+        token={token}
+        refreshKey={auditLogRefreshKey}
+        onSessionExpired={onSessionExpired}
+      />
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'service-requests'}>

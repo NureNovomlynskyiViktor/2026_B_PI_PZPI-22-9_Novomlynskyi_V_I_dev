@@ -39,6 +39,24 @@ type ApiErrorBody = {
   error?: string;
 };
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export function isUnauthorizedError(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
+}
+
+export function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -69,7 +87,7 @@ async function apiRequest<T>(
       // Keep the status-based fallback.
     }
 
-    throw new Error(message);
+    throw new ApiError(response.status, message);
   }
 
   if (response.status === 204) {

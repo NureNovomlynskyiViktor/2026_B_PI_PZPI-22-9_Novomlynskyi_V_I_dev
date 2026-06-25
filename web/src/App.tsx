@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api/client';
+import { api, isUnauthorizedError } from './api/client';
 import type { AuthResponse, User } from './api/types';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AccountMethodsPanel } from './components/account/AccountMethodsPanel';
@@ -17,6 +17,7 @@ import {
 
 const tokenStorageKey = 'autonexis_access_token';
 const enableOwnerWebDashboard = import.meta.env.VITE_ENABLE_OWNER_WEB_DASHBOARD === 'true';
+const sessionExpiredMessage = 'Your session expired. Please sign in again.';
 
 export function App() {
   const [publicPath, setPublicPath] = useState<PublicPath>(() => getCurrentPublicPath());
@@ -65,11 +66,12 @@ export function App() {
         if (!isCurrent) {
           return;
         }
-        localStorage.removeItem(tokenStorageKey);
-        setToken(null);
-        setUser(null);
+        if (isUnauthorizedError(err)) {
+          handleSessionExpired();
+          return;
+        }
+
         setError(err instanceof Error ? err.message : 'Failed to load user');
-        navigatePublic('/login', { replace: true });
       })
       .finally(() => {
         if (isCurrent) {
@@ -84,13 +86,25 @@ export function App() {
 
   function handleAuthenticated(response: AuthResponse) {
     localStorage.setItem(tokenStorageKey, response.access_token);
+    setError(null);
+    setIsAccountPanelOpen(false);
     setToken(response.access_token);
     setUser(response.user);
+  }
+
+  function handleSessionExpired() {
+    localStorage.removeItem(tokenStorageKey);
+    setIsAccountPanelOpen(false);
+    setToken(null);
+    setUser(null);
+    setError(sessionExpiredMessage);
+    navigatePublic('/login', { replace: true });
   }
 
   function handleLogout() {
     localStorage.removeItem(tokenStorageKey);
     setIsAccountPanelOpen(false);
+    setError(null);
     setToken(null);
     setUser(null);
     navigatePublic('/login', { replace: true });
@@ -98,7 +112,7 @@ export function App() {
 
   if (!token) {
     return publicPath === '/login' ? (
-      <AuthScreen onAuthenticated={handleAuthenticated} />
+      <AuthScreen onAuthenticated={handleAuthenticated} sessionMessage={error} />
     ) : (
       <LandingPage />
     );
@@ -143,12 +157,14 @@ export function App() {
           user={user}
           onLogout={handleLogout}
           onOpenAccount={() => setIsAccountPanelOpen(true)}
+          onSessionExpired={handleSessionExpired}
         />
         {isAccountPanelOpen && (
           <AccountMethodsPanel
             token={token}
             user={user}
             onClose={() => setIsAccountPanelOpen(false)}
+            onSessionExpired={handleSessionExpired}
           />
         )}
       </>
@@ -163,12 +179,14 @@ export function App() {
           user={user}
           onLogout={handleLogout}
           onOpenAccount={() => setIsAccountPanelOpen(true)}
+          onSessionExpired={handleSessionExpired}
         />
         {isAccountPanelOpen && (
           <AccountMethodsPanel
             token={token}
             user={user}
             onClose={() => setIsAccountPanelOpen(false)}
+            onSessionExpired={handleSessionExpired}
           />
         )}
       </>
@@ -182,12 +200,14 @@ export function App() {
           token={token}
           onLogout={handleLogout}
           onOpenAccount={() => setIsAccountPanelOpen(true)}
+          onSessionExpired={handleSessionExpired}
         />
         {isAccountPanelOpen && (
           <AccountMethodsPanel
             token={token}
             user={user}
             onClose={() => setIsAccountPanelOpen(false)}
+            onSessionExpired={handleSessionExpired}
           />
         )}
       </>
@@ -206,6 +226,7 @@ export function App() {
           token={token}
           user={user}
           onClose={() => setIsAccountPanelOpen(false)}
+          onSessionExpired={handleSessionExpired}
         />
       )}
     </>

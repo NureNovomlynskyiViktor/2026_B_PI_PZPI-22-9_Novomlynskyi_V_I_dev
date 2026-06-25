@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { api } from '../../api/client';
+import { api, errorMessage, isUnauthorizedError } from '../../api/client';
 import type { AuthenticationMethods, User } from '../../api/types';
 import { messages, defaultLocale } from '../../i18n';
 import { GoogleSignInButton } from '../auth/GoogleSignInButton';
@@ -8,12 +8,18 @@ type Props = {
   token: string;
   user: User;
   onClose: () => void;
+  onSessionExpired: () => void;
 };
 
 const accountMessages = messages[defaultLocale].account;
 const googleClientID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
-export function AccountMethodsPanel({ token, user, onClose }: Props) {
+export function AccountMethodsPanel({
+  token,
+  user,
+  onClose,
+  onSessionExpired,
+}: Props) {
   const headingID = useId();
   const linkInFlightRef = useRef(false);
   const [methods, setMethods] = useState<AuthenticationMethods | null>(null);
@@ -30,11 +36,16 @@ export function AccountMethodsPanel({ token, user, onClose }: Props) {
       const loadedMethods = await api.getAuthenticationMethods(token);
       setMethods(loadedMethods);
     } catch (err) {
-      setError(err instanceof Error ? err.message : accountMessages.refreshError);
+      if (isUnauthorizedError(err)) {
+        onSessionExpired();
+        return;
+      }
+
+      setError(errorMessage(err, accountMessages.refreshError));
     } finally {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [onSessionExpired, token]);
 
   useEffect(() => {
     void loadMethods();
@@ -75,13 +86,18 @@ export function AccountMethodsPanel({ token, user, onClose }: Props) {
         setMethods(updatedMethods);
         setMessage(accountMessages.linkSuccess);
       } catch (err) {
-        setError(err instanceof Error ? err.message : accountMessages.googleUnavailable);
+        if (isUnauthorizedError(err)) {
+          onSessionExpired();
+          return;
+        }
+
+        setError(errorMessage(err, accountMessages.googleUnavailable));
       } finally {
         linkInFlightRef.current = false;
         setIsGoogleExchangeInProgress(false);
       }
     },
-    [token],
+    [onSessionExpired, token],
   );
 
   return (

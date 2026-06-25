@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { api } from '../api/client';
+import { api, errorMessage, isUnauthorizedError } from '../api/client';
 import type { AdminAuditFilters, AdminAuditListResponse } from '../api/types';
 
 const auditPageSize = 25;
@@ -17,6 +17,7 @@ const auditActions = [
 type Props = {
   token: string;
   refreshKey: number;
+  onSessionExpired: () => void;
 };
 
 type FilterDraft = {
@@ -37,7 +38,11 @@ const emptyDraft: FilterDraft = {
   dateTo: '',
 };
 
-export function AdminAuditLogPanel({ token, refreshKey }: Props) {
+export function AdminAuditLogPanel({
+  token,
+  refreshKey,
+  onSessionExpired,
+}: Props) {
   const [draft, setDraft] = useState<FilterDraft>(emptyDraft);
   const [appliedFilters, setAppliedFilters] =
     useState<AdminAuditFilters>({});
@@ -76,9 +81,12 @@ export function AdminAuditLogPanel({ token, refreshKey }: Props) {
       })
       .catch((err) => {
         if (isCurrent) {
-          setError(
-            err instanceof Error ? err.message : 'Failed to load audit logs',
-          );
+          if (isUnauthorizedError(err)) {
+            onSessionExpired();
+            return;
+          }
+
+          setError(errorMessage(err, 'Failed to load audit logs'));
         }
       })
       .finally(() => {
@@ -90,7 +98,7 @@ export function AdminAuditLogPanel({ token, refreshKey }: Props) {
     return () => {
       isCurrent = false;
     };
-  }, [appliedFilters, manualRefreshKey, offset, refreshKey, token]);
+  }, [appliedFilters, manualRefreshKey, offset, onSessionExpired, refreshKey, token]);
 
   function updateDraft(field: keyof FilterDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
