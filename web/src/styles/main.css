@@ -2036,3 +2036,144 @@ html {
     grid-template-columns: 1fr;
   }
 }
+
+.specialist-request-queues {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.specialist-request-queue {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.specialist-request-queue-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.specialist-request-queue-header h3 {
+  margin: 0 0 4px;
+}
+
+.specialist-request-card {
+  background: var(--color-surface);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  padding: var(--space-4);
+}
+
+.specialist-request-card.readonly {
+  grid-template-columns: 1fr;
+}
+
+.specialist-request-card.actionable {
+  border-color: var(--color-primary-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.specialist-request-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.specialist-request-heading h3 {
+  margin: 0 0 4px;
+}
+
+.specialist-request-badges,
+.specialist-request-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.specialist-request-time-row {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.specialist-request-description {
+  color: var(--color-text-primary);
+  line-height: 1.55;
+}
+
+.specialist-result-summary {
+  background: var(--status-normal-bg);
+  border: 1px solid var(--status-normal-border);
+  border-radius: var(--radius-md);
+  color: var(--status-normal-text);
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.specialist-request-actions {
+  align-self: stretch;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.compact-empty {
+  margin: 0;
+}
+
+.specialist-diagnostic-summary .metric-card strong {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.diagnostic-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.specialist-maintenance-form {
+  max-width: 760px;
+}
+
+.full-width-action {
+  width: 100%;
+}
+
+.alert-card {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  border-left: 5px solid var(--status-warning-border);
+}
+
+.alert-card:has(.alert-status-pill.active) {
+  border-left-color: var(--status-critical-border);
+}
+
+.alert-card:has(.alert-status-pill.cleared) {
+  border-left-color: var(--status-cleared-border);
+}
+
+.alert-card:has(.alert-status-pill.resolved) {
+  border-left-color: var(--status-normal-border);
+}
+
+.alert-meta-grid span {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+@media (max-width: 920px) {
+  .specialist-request-card,
+  .specialist-request-card.readonly,
+  .specialist-request-card.actionable,
+  .diagnostic-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .specialist-request-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

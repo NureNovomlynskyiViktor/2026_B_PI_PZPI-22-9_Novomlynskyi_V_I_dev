@@ -43,6 +43,77 @@ const specialistWorkspaceSections = [
   { id: 'maintenance', label: 'Maintenance' },
   { id: 'incident-resolution', label: 'Incident resolution' },
 ] as const;
+const requestStatusOrder: Record<string, number> = {
+  in_progress: 0,
+  assigned: 1,
+  completed: 2,
+  cancelled: 3,
+};
+
+const conciseDateTime = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+function formatTimestamp(value: string | null | undefined) {
+  if (!value) {
+    return 'Not recorded';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'Not recorded';
+  }
+
+  return conciseDateTime.format(date);
+}
+
+function formatStructuredLabel(value: string | null | undefined) {
+  if (!value) {
+    return 'Not reported';
+  }
+
+  const normalized = value.trim();
+  if (!normalized) {
+    return 'Not reported';
+  }
+
+  const knownLabels: Record<string, string> = {
+    engine_temperature: 'Engine temperature',
+    battery_voltage: 'Battery voltage',
+    vibration_level: 'Vibration level',
+    fuel_level: 'Fuel level',
+    rpm: 'RPM',
+    in_progress: 'In progress',
+  };
+
+  return knownLabels[normalized] ?? normalized
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function previewText(value: string, maxLength = 170) {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+
+  return `${trimmed.slice(0, maxLength - 1).trimEnd()}...`;
+}
+
+function sortServiceRequests(requests: ServiceRequest[]) {
+  return [...requests].sort((left, right) => {
+    const leftRank = requestStatusOrder[left.status] ?? 9;
+    const rightRank = requestStatusOrder[right.status] ?? 9;
+    if (leftRank !== rightRank) {
+      return leftRank - rightRank;
+    }
+
+    return new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
+  });
+}
 
 export function SpecialistDashboard({
   token,
@@ -115,6 +186,18 @@ export function SpecialistDashboard({
     status?.overall_status === 'normal' &&
     activeAlerts.length === 0 &&
     clearedCriticalAlerts.length > 0;
+  const latestTelemetryTimestamp = useMemo(
+    () => telemetryHistory[0]?.measured_at ?? status?.latest_telemetry?.measured_at ?? null,
+    [status?.latest_telemetry?.measured_at, telemetryHistory],
+  );
+  const serviceRequestQueues = useMemo(() => {
+    const sorted = sortServiceRequests(serviceRequests);
+    return {
+      needsAction: sorted.filter((request) => request.status === 'assigned' || request.status === 'in_progress'),
+      completed: sorted.filter((request) => request.status === 'completed'),
+      archived: sorted.filter((request) => request.status !== 'assigned' && request.status !== 'in_progress' && request.status !== 'completed'),
+    };
+  }, [serviceRequests]);
 
   function vehicleLabel(vehicleID: string) {
     const vehicle = vehiclesByID.get(vehicleID);
@@ -428,6 +511,87 @@ export function SpecialistDashboard({
     }
   }
 
+
+  function renderServiceRequestCard(request: ServiceRequest) {
+    const isActing = actingServiceRequestID === request.id;
+    const canStart = request.status === 'assigned';
+    const canComplete = request.status === 'in_progress';
+    const hasAction = canStart || canComplete;
+
+    return (
+      <article className={`service-request-card specialist-request-card ${hasAction ? 'actionable' : 'readonly'}`} key={request.id}>
+        <div className="service-request-main">
+          <div className="specialist-request-heading">
+            <div>
+              <h3>{request.title}</h3>
+              <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
+            </div>
+            <div className="specialist-request-badges">
+              <span className={`priority-pill ${request.priority}`}>{formatStructuredLabel(request.priority)}</span>
+              <span className={`status-pill ${request.status}`}>{formatStructuredLabel(request.status)}</span>
+            </div>
+          </div>
+
+          <div className="specialist-request-time-row">
+            <span>Created {formatTimestamp(request.created_at)}</span>
+            {request.assigned_at && <span>Assigned {formatTimestamp(request.assigned_at)}</span>}
+          </div>
+
+          <p className="specialist-request-description">{previewText(request.description)}</p>
+
+          {request.result_summary && (
+            <div className="specialist-result-summary">
+              <strong>Result</strong>
+              <span>{request.result_summary}</span>
+            </div>
+          )}
+        </div>
+
+        {hasAction && (
+          <div className="service-request-actions specialist-request-actions">
+            {canStart && (
+              <button
+                className="primary-button"
+                disabled={isActing}
+                type="button"
+                onClick={() => void handleStartServiceRequest(request.id)}
+              >
+                {isActing ? 'Starting...' : 'Start work'}
+              </button>
+            )}
+
+            {canComplete && (
+              <>
+                <label>
+                  Result summary
+                  <textarea
+                    disabled={isActing}
+                    onChange={(event) =>
+                      setResultSummaries((current) => ({
+                        ...current,
+                        [request.id]: event.target.value,
+                      }))
+                    }
+                    placeholder="Describe the diagnostic result."
+                    rows={3}
+                    value={resultSummaries[request.id] ?? ''}
+                  />
+                </label>
+                <button
+                  className="primary-button"
+                  disabled={isActing}
+                  type="button"
+                  onClick={() => void handleCompleteServiceRequest(request.id)}
+                >
+                  {isActing ? 'Completing...' : 'Complete'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
   function renderResolutionForm(alert: Alert) {
     if (resolutionAlertID !== alert.id) {
       return (
@@ -653,80 +817,63 @@ export function SpecialistDashboard({
           ) : serviceRequests.length === 0 ? (
             <p className="empty-state">No service requests are assigned to you yet.</p>
           ) : (
-            <div className="list-stack">
-              {serviceRequests.map((request) => {
-                const isActing = actingServiceRequestID === request.id;
-
-                return (
-                  <article className="service-request-card" key={request.id}>
-                    <div className="service-request-main">
-                      <div className="alert-title-row">
-                        <strong>{request.title}</strong>
-                        <span className={`priority-pill ${request.priority}`}>{request.priority}</span>
-                        <span className={`status-pill ${request.status}`}>{request.status.replace('_', ' ')}</span>
-                      </div>
-                      <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
-                      <p>{request.description}</p>
-                      {request.result_summary ? (
-                        <p><strong>Result:</strong> {request.result_summary}</p>
-                      ) : (
-                        <p className="muted">No result summary yet.</p>
-                      )}
-                      <small>
-                        Created {new Date(request.created_at).toLocaleString()}
-                        {request.assigned_at ? ` · Assigned ${new Date(request.assigned_at).toLocaleString()}` : ''}
-                      </small>
-                    </div>
-
-                    <div className="service-request-actions">
-                      {request.status === 'assigned' && (
-                        <button
-                          className="primary-button"
-                          disabled={isActing}
-                          type="button"
-                          onClick={() => void handleStartServiceRequest(request.id)}
-                        >
-                          {isActing ? 'Starting...' : 'Start work'}
-                        </button>
-                      )}
-
-                      {request.status === 'in_progress' && (
-                        <>
-                          <label>
-                            Result summary
-                            <textarea
-                              disabled={isActing}
-                              onChange={(event) =>
-                                setResultSummaries((current) => ({
-                                  ...current,
-                                  [request.id]: event.target.value,
-                                }))
-                              }
-                              placeholder="Describe the diagnostic result."
-                              rows={3}
-                              value={resultSummaries[request.id] ?? ''}
-                            />
-                          </label>
-                          <button
-                            className="primary-button"
-                            disabled={isActing}
-                            type="button"
-                            onClick={() => void handleCompleteServiceRequest(request.id)}
-                          >
-                            {isActing ? 'Completing...' : 'Complete'}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="specialist-request-queues">
+              <RequestQueue
+                title="Needs action"
+                description="Assigned and in-progress requests that are waiting for your next step."
+                emptyMessage="No requests currently need action."
+                requests={serviceRequestQueues.needsAction}
+                renderRequest={renderServiceRequestCard}
+              />
+              <RequestQueue
+                title="Completed"
+                description="Finished requests with recorded diagnostic results."
+                emptyMessage="No completed requests yet."
+                requests={serviceRequestQueues.completed}
+                renderRequest={renderServiceRequestCard}
+              />
+              <RequestQueue
+                title="Cancelled / archived"
+                description="Requests that no longer require specialist action."
+                emptyMessage="No cancelled or archived requests."
+                requests={serviceRequestQueues.archived}
+                renderRequest={renderServiceRequestCard}
+              />
             </div>
           )}
         </section>
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'diagnostics'}>
+        <section className="panel specialist-diagnostic-summary">
+          <div className="panel-header">
+            <div>
+              <h2>Diagnostic summary</h2>
+              <p className="muted">Current working context for the selected assigned vehicle.</p>
+            </div>
+            {(isPollingDiagnostics || isLoadingDiagnostics) && (
+              <span className="badge">{isPollingDiagnostics ? 'Polling' : 'Loading'}</span>
+            )}
+          </div>
+          <div className="metric-grid compact diagnostic-summary-grid">
+            <div className="metric-card">
+              <span>Vehicle</span>
+              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : 'None selected'}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Overall status</span>
+              <strong>{formatStructuredLabel(status?.overall_status)}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Active conditions</span>
+              <strong>{activeAlerts.length}</strong>
+            </div>
+            <div className="metric-card">
+              <span>Latest telemetry</span>
+              <strong>{formatTimestamp(latestTelemetryTimestamp)}</strong>
+            </div>
+          </div>
+        </section>
         <StatusPanel status={status} isLoading={isLoadingVehicle} />
         {shouldShowInspectionBanner && <ClearedCriticalAttentionBanner alerts={clearedCriticalAlerts} />}
         <ThresholdsPanel thresholds={thresholds} isLoading={isLoadingVehicle} audience="specialist" />
@@ -752,14 +899,12 @@ export function SpecialistDashboard({
       <WorkspaceSection active={activeWorkspaceSection === 'maintenance'}>
         <section className="panel">
           <h2>Create maintenance record</h2>
-          <p className="muted">
-            Add a read-only service note for the selected assigned vehicle. Vehicle owners can view these records in the Android app.
-          </p>
+          <p className="muted">Record the completed service work for the selected vehicle. The owner will see this note in Android maintenance history.</p>
 
           {maintenanceMessage && <div className="success-box">{maintenanceMessage}</div>}
           {maintenanceError && <div className="error-box inline">{maintenanceError}</div>}
 
-          <form className="form-grid" onSubmit={handleCreateMaintenanceRecord}>
+          <form className="form-grid specialist-maintenance-form" onSubmit={handleCreateMaintenanceRecord}>
             <label>
               Title
               <input
@@ -792,14 +937,14 @@ export function SpecialistDashboard({
               />
             </label>
 
-            <button className="primary-button" disabled={!selectedVehicleID || isCreatingMaintenance} type="submit">
+            <button className="primary-button full-width-action" disabled={!selectedVehicleID || isCreatingMaintenance} type="submit">
               {isCreatingMaintenance ? 'Creating...' : 'Create maintenance record'}
             </button>
           </form>
 
           {latestMaintenanceRecord && (
             <div className="info-box">
-              Last created: {latestMaintenanceRecord.title} on {latestMaintenanceRecord.service_date.slice(0, 10)}
+              Created record visible to owner: {latestMaintenanceRecord.title} on {latestMaintenanceRecord.service_date.slice(0, 10)}
             </div>
           )}
         </section>
@@ -842,6 +987,36 @@ export function SpecialistDashboard({
   );
 }
 
+function RequestQueue({
+  title,
+  description,
+  emptyMessage,
+  requests,
+  renderRequest,
+}: {
+  title: string;
+  description: string;
+  emptyMessage: string;
+  requests: ServiceRequest[];
+  renderRequest: (request: ServiceRequest) => JSX.Element;
+}) {
+  return (
+    <section className="specialist-request-queue">
+      <div className="specialist-request-queue-header">
+        <div>
+          <h3>{title}</h3>
+          <p className="muted">{description}</p>
+        </div>
+        <span className="badge">{requests.length}</span>
+      </div>
+      {requests.length === 0 ? (
+        <p className="empty-state compact-empty">{emptyMessage}</p>
+      ) : (
+        <div className="list-stack">{requests.map(renderRequest)}</div>
+      )}
+    </section>
+  );
+}
 function ClearedCriticalAttentionBanner({ alerts }: { alerts: Alert[] }) {
   return (
     <section className="attention-banner">
