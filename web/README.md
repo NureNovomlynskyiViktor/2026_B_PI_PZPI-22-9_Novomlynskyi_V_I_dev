@@ -63,6 +63,16 @@ VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 `VITE_GOOGLE_CLIENT_ID` is a public OAuth client identifier, not a secret. Do not put a Google client secret in the Web application. Store the real local value in `.env.local`, restart Vite after changing it, and configure the backend separately with Google auth enabled and the same client ID in its allowed audience list.
 
 Local `.env` files should not be committed.
+Optional owner mobile onboarding configuration:
+
+```env
+VITE_ANDROID_APK_URL=https://example.com/autonexis-demo.apk
+VITE_ENABLE_OWNER_WEB_DASHBOARD=true
+```
+
+`VITE_ANDROID_APK_URL` enables the authenticated owner onboarding page to render a QR code and `Download APK` link for a demo Android APK distribution channel. Do not commit APK files to the repository.
+
+By default, authenticated `vehicle_owner` users see the mobile onboarding page because the Android app is the owner workspace. Set `VITE_ENABLE_OWNER_WEB_DASHBOARD=true` only for development/demo troubleshooting when the previous owner web dashboard is needed.
 
 ## Account Sign-In Methods
 

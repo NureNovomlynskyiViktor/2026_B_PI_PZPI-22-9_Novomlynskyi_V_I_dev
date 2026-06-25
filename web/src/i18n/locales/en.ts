@@ -162,9 +162,9 @@ export const en = {
     },
     connect: {
       kicker: 'Connect a vehicle',
-      heading: 'Vehicle onboarding starts with an administrator.',
+      heading: 'Vehicle onboarding starts with the Android app and an administrator-issued QR.',
       body:
-        'Autonexis uses administrator-issued activation codes and QR codes so a signed-in owner can claim the correct registered vehicle in the Android app.',
+        'Owners use the Android app for monitoring. The administrator or service center registers the vehicle and IoT module first, then issues a vehicle activation QR that the owner scans in Android.',
       steps: [
         'Contact the system administrator.',
         'Administrator registers the vehicle and IoT device.',

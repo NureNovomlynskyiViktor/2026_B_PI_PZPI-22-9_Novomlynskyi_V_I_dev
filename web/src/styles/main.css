@@ -1659,3 +1659,209 @@ html {
   padding: 10px 12px;
   text-align: left;
 }
+
+.owner-onboarding-page {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  min-height: 100vh;
+}
+
+.owner-onboarding-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.owner-onboarding-main {
+  display: grid;
+  gap: var(--space-7);
+  margin: 0 auto;
+  max-width: 1180px;
+  padding: var(--space-8) var(--space-6) 96px;
+}
+
+.owner-onboarding-hero {
+  align-items: stretch;
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.65fr);
+}
+
+.owner-onboarding-copy,
+.owner-apk-card,
+.owner-onboarding-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
+}
+
+.owner-onboarding-copy {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-8);
+}
+
+.owner-onboarding-copy h1,
+.owner-onboarding-section h2,
+.owner-apk-card h2 {
+  color: var(--brand-navy);
+  line-height: 1.05;
+  margin: 0;
+}
+
+.owner-onboarding-copy h1 {
+  font-size: clamp(2.25rem, 5vw, 4.4rem);
+  max-width: 760px;
+}
+
+.owner-onboarding-copy p,
+.owner-info-card p,
+.owner-step-list p,
+.owner-demo-note p,
+.owner-apk-card p {
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.owner-onboarding-signed-in {
+  background: var(--color-primary-surface);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.owner-apk-card {
+  align-content: start;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.owner-qr-frame {
+  align-items: center;
+  background: var(--color-surface-muted);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  display: grid;
+  justify-items: center;
+  min-height: 250px;
+  padding: var(--space-4);
+}
+
+.owner-qr-frame img {
+  background: #ffffff;
+  border-radius: var(--radius-md);
+  height: auto;
+  max-width: 220px;
+  padding: var(--space-3);
+  width: 100%;
+}
+
+.owner-qr-placeholder {
+  color: var(--color-text-secondary);
+  font-weight: 800;
+  text-align: center;
+}
+
+.owner-onboarding-section {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.compact-heading {
+  margin-bottom: 0;
+}
+
+.owner-distinction-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.owner-info-card,
+.owner-step-list li {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.owner-info-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5);
+}
+
+.owner-info-card h3,
+.owner-step-list h3 {
+  margin: 0;
+}
+
+.owner-step-list {
+  counter-reset: step;
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.owner-step-list li {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.owner-step-list li > span {
+  align-items: center;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+  color: var(--color-on-primary);
+  display: inline-flex;
+  flex: 0 0 42px;
+  font-weight: 900;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+
+.owner-demo-note {
+  background: linear-gradient(135deg, var(--color-primary-surface), var(--color-surface));
+}
+
+@media (max-width: 920px) {
+  .owner-onboarding-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .owner-onboarding-hero,
+  .owner-distinction-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .owner-onboarding-main {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .owner-onboarding-copy,
+  .owner-apk-card,
+  .owner-onboarding-section {
+    padding: var(--space-5);
+  }
+
+  .owner-onboarding-copy h1 {
+    font-size: 2.35rem;
+  }
+
+  .owner-step-list li {
+    flex-direction: column;
+  }
+}

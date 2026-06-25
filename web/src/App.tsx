@@ -5,6 +5,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AccountMethodsPanel } from './components/account/AccountMethodsPanel';
 import { AuthScreen } from './components/AuthScreen';
 import { Dashboard } from './components/Dashboard';
+import { OwnerMobileOnboarding } from './components/OwnerMobileOnboarding';
 import { LandingPage } from './components/public';
 import { SpecialistDashboard } from './components/SpecialistDashboard';
 import {
@@ -15,6 +16,7 @@ import {
 } from './navigation/publicNavigation';
 
 const tokenStorageKey = 'autonexis_access_token';
+const enableOwnerWebDashboard = import.meta.env.VITE_ENABLE_OWNER_WEB_DASHBOARD === 'true';
 
 export function App() {
   const [publicPath, setPublicPath] = useState<PublicPath>(() => getCurrentPublicPath());
@@ -173,10 +175,29 @@ export function App() {
     );
   }
 
+  if (enableOwnerWebDashboard) {
+    return (
+      <>
+        <Dashboard
+          token={token}
+          onLogout={handleLogout}
+          onOpenAccount={() => setIsAccountPanelOpen(true)}
+        />
+        {isAccountPanelOpen && (
+          <AccountMethodsPanel
+            token={token}
+            user={user}
+            onClose={() => setIsAccountPanelOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
-      <Dashboard
-        token={token}
+      <OwnerMobileOnboarding
+        user={user}
         onLogout={handleLogout}
         onOpenAccount={() => setIsAccountPanelOpen(true)}
       />
