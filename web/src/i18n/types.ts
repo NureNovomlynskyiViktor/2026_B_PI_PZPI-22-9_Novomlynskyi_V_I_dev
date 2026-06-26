@@ -200,7 +200,14 @@ export type LocaleMessages = {
       unknown: string;
     };
   };
-  landing: {
+  admin: {
+    overview: Record<string, string>;
+    onboarding: Record<string, string>;
+    serviceRequests: Record<string, string>;
+    assignments: Record<string, string>;
+    users: Record<string, string>;
+    audit: Record<string, string>;
+  };  landing: {
     navigation: {
       ariaLabel: string;
       menu: string;

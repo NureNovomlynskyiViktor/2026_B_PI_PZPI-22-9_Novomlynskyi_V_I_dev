@@ -6,15 +6,6 @@ import { formatRoleLabel, formatStructuredLabel, formatTimestamp } from '../util
 
 const auditPageSize = 25;
 
-const auditActions = [
-  { value: '', label: 'All actions' },
-  { value: 'user.deactivated', label: 'User deactivated' },
-  { value: 'user.reactivated', label: 'User reactivated' },
-  { value: 'service_request.assigned', label: 'Service request assigned' },
-  { value: 'service_request.reassigned', label: 'Service request reassigned' },
-  { value: 'service_request.cancelled', label: 'Service request cancelled' },
-  { value: 'vehicle.activation_created', label: 'Vehicle activation created' },
-];
 
 type Props = {
   token: string;
@@ -45,7 +36,8 @@ export function AdminAuditLogPanel({
   refreshKey,
   onSessionExpired,
 }: Props) {
-  const { common, structuredLabels } = useMessages();
+  const { admin, common, structuredLabels } = useMessages();
+  const auditMessages = admin.audit;
   const [draft, setDraft] = useState<FilterDraft>(emptyDraft);
   const [appliedFilters, setAppliedFilters] =
     useState<AdminAuditFilters>({});
@@ -55,6 +47,16 @@ export function AdminAuditLogPanel({
   const [error, setError] = useState<string | null>(null);
   const [manualRefreshKey, setManualRefreshKey] = useState(0);
 
+  const auditActions = [
+    { value: '', label: auditMessages.allActions },
+    { value: 'user.deactivated', label: auditMessages.userDeactivated },
+    { value: 'user.reactivated', label: auditMessages.userReactivated },
+    { value: 'service_request.assigned', label: auditMessages.serviceRequestAssigned },
+    { value: 'service_request.reassigned', label: auditMessages.serviceRequestReassigned },
+    { value: 'service_request.cancelled', label: auditMessages.serviceRequestCancelled },
+    { value: 'vehicle.activation_created', label: auditMessages.vehicleActivationCreated },
+  ];
+
   const pagination = response?.pagination;
   const rangeLabel = useMemo(() => {
     if (!pagination || pagination.total === 0) {
@@ -63,8 +65,11 @@ export function AdminAuditLogPanel({
 
     const start = pagination.offset + 1;
     const end = Math.min(pagination.offset + pagination.limit, pagination.total);
-    return `${start}-${end} of ${pagination.total}`;
-  }, [common.noData, pagination]);
+    return auditMessages.range
+      .replace('{start}', String(start))
+      .replace('{end}', String(end))
+      .replace('{total}', String(pagination.total));
+  }, [auditMessages.range, common.noData, pagination]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -89,7 +94,7 @@ export function AdminAuditLogPanel({
             return;
           }
 
-          setError(errorMessage(err, 'Failed to load audit logs'));
+          setError(errorMessage(err, auditMessages.loadError));
         }
       })
       .finally(() => {
@@ -101,7 +106,7 @@ export function AdminAuditLogPanel({
     return () => {
       isCurrent = false;
     };
-  }, [appliedFilters, manualRefreshKey, offset, onSessionExpired, refreshKey, token]);
+  }, [appliedFilters, auditMessages.loadError, manualRefreshKey, offset, onSessionExpired, refreshKey, token]);
 
   function updateDraft(field: keyof FilterDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -113,7 +118,7 @@ export function AdminAuditLogPanel({
 
     const filters = buildFilters(draft);
     if (!filters) {
-      setError('Check the audit log date filters.');
+      setError(auditMessages.dateFilterError);
       return;
     }
 
@@ -138,10 +143,8 @@ export function AdminAuditLogPanel({
     <section className="panel audit-log-panel">
       <div className="panel-header">
         <div>
-          <h2>Administrative audit log</h2>
-          <p className="muted">
-            Review administrator lifecycle events with actor context and metadata.
-          </p>
+          <h2>{auditMessages.title}</h2>
+          <p className="muted">{auditMessages.description}</p>
         </div>
         <button
           className="secondary-button"
@@ -155,11 +158,11 @@ export function AdminAuditLogPanel({
 
       <form
         className="audit-filter-grid"
-        aria-label="Audit log filters"
+        aria-label={auditMessages.title}
         onSubmit={handleApply}
       >
         <label>
-          Action
+          {auditMessages.action}
           <select
             value={draft.action}
             onChange={(event) => updateDraft('action', event.target.value)}
@@ -172,15 +175,15 @@ export function AdminAuditLogPanel({
           </select>
         </label>
         <label>
-          Actor search
+          {auditMessages.actorSearch}
           <input
-            placeholder="Name or email"
+            placeholder={auditMessages.nameOrEmail}
             value={draft.actorSearch}
             onChange={(event) => updateDraft('actorSearch', event.target.value)}
           />
         </label>
         <label>
-          Entity type
+          {auditMessages.entityType}
           <input
             placeholder="user"
             value={draft.entityType}
@@ -188,15 +191,15 @@ export function AdminAuditLogPanel({
           />
         </label>
         <label>
-          Entity ID
+          {auditMessages.entityId}
           <input
-            placeholder="Related entity ID"
+            placeholder={auditMessages.relatedEntityId}
             value={draft.entityID}
             onChange={(event) => updateDraft('entityID', event.target.value)}
           />
         </label>
         <label>
-          Date from
+          {auditMessages.dateFrom}
           <input
             type="datetime-local"
             value={draft.dateFrom}
@@ -204,7 +207,7 @@ export function AdminAuditLogPanel({
           />
         </label>
         <label>
-          Date to
+          {auditMessages.dateTo}
           <input
             type="datetime-local"
             value={draft.dateTo}
@@ -213,7 +216,7 @@ export function AdminAuditLogPanel({
         </label>
         <div className="audit-filter-actions">
           <button className="primary-button" disabled={isLoading} type="submit">
-            Apply filters
+            {auditMessages.applyFilters}
           </button>
           <button
             className="secondary-button"
@@ -221,7 +224,7 @@ export function AdminAuditLogPanel({
             type="button"
             onClick={handleClear}
           >
-            Clear filters
+            {auditMessages.clearFilters}
           </button>
         </div>
       </form>
@@ -231,18 +234,18 @@ export function AdminAuditLogPanel({
       {isLoading ? (
         <p className="info-box">{common.loadingAuditLogs}</p>
       ) : response && response.items.length === 0 ? (
-        <p className="empty-state">No audit log records match the filters.</p>
+        <p className="empty-state">{auditMessages.noMatches}</p>
       ) : response ? (
         <>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Actor</th>
-                  <th>Action</th>
-                  <th>Entity</th>
-                  <th>Timestamp</th>
-                  <th>Metadata</th>
+                  <th>{auditMessages.actor}</th>
+                  <th>{auditMessages.action}</th>
+                  <th>{auditMessages.entity}</th>
+                  <th>{auditMessages.timestamp}</th>
+                  <th>{auditMessages.metadata}</th>
                 </tr>
               </thead>
               <tbody>
@@ -260,12 +263,12 @@ export function AdminAuditLogPanel({
                           </span>
                         </div>
                       ) : (
-                        <span className="muted">Deleted or unknown actor</span>
+                        <span className="muted">{auditMessages.deletedActor}</span>
                       )}
                     </td>
                     <td>
                       <span className="status-pill active">
-                        {actionLabel(item.action)}
+                        {actionLabel(item.action, auditMessages)}
                       </span>
                     </td>
                     <td>
@@ -275,7 +278,7 @@ export function AdminAuditLogPanel({
                     <td>{formatTimestamp(item.created_at, common.notAvailable)}</td>
                     <td>
                       <details className="metadata-details">
-                        <summary>View JSON</summary>
+                        <summary>{auditMessages.viewJson}</summary>
                         <pre>{JSON.stringify(item.metadata ?? {}, null, 2)}</pre>
                       </details>
                     </td>
@@ -296,7 +299,7 @@ export function AdminAuditLogPanel({
                   setOffset((current) => Math.max(0, current - auditPageSize))
                 }
               >
-                Previous
+                {auditMessages.previous}
               </button>
               <button
                 className="secondary-button"
@@ -304,7 +307,7 @@ export function AdminAuditLogPanel({
                 type="button"
                 onClick={() => setOffset((current) => current + auditPageSize)}
               >
-                Next
+                {auditMessages.next}
               </button>
             </div>
           </div>
@@ -356,20 +359,20 @@ function toRFC3339(value: string) {
   return date.toISOString();
 }
 
-function actionLabel(action: string) {
+function actionLabel(action: string, labels: Record<string, string>) {
   switch (action) {
     case 'user.deactivated':
-      return 'User deactivated';
+      return labels.userDeactivated;
     case 'user.reactivated':
-      return 'User reactivated';
+      return labels.userReactivated;
     case 'service_request.assigned':
-      return 'Service request assigned';
+      return labels.serviceRequestAssigned;
     case 'service_request.reassigned':
-      return 'Service request reassigned';
+      return labels.serviceRequestReassigned;
     case 'service_request.cancelled':
-      return 'Service request cancelled';
+      return labels.serviceRequestCancelled;
     case 'vehicle.activation_created':
-      return 'Vehicle activation created';
+      return labels.vehicleActivationCreated;
     default:
       return action;
   }

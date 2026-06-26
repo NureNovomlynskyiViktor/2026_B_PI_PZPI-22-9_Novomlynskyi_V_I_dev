@@ -41,28 +41,6 @@ const supportedCompetencies = [
   { code: 'iot_device_setup', name: 'IoT device setup' },
 ];
 
-const serviceRequestStatuses = [
-  { value: '', label: 'All statuses' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'assigned', label: 'Assigned' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-
-const adminUserRoleFilters = [
-  { value: '', label: 'All roles' },
-  { value: 'vehicle_owner', label: 'Vehicle owner' },
-  { value: 'technical_specialist', label: 'Technical specialist' },
-  { value: 'administrator', label: 'Administrator' },
-];
-
-const adminUserStatusFilters = [
-  { value: '', label: 'All statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Inactive' },
-];
-
 const openServiceRequestStatuses = new Set([
   'pending',
   'assigned',
@@ -72,26 +50,18 @@ const openServiceRequestStatuses = new Set([
 const requestQueueDefinitions = [
   {
     id: 'needs-assignment',
-    title: 'Needs assignment',
-    description: 'Owner requests waiting for administrator triage.',
     statuses: ['pending'],
   },
   {
     id: 'active-work',
-    title: 'Assigned / in progress',
-    description: 'Requests already routed to a technical specialist.',
     statuses: ['assigned', 'in_progress'],
   },
   {
     id: 'completed-work',
-    title: 'Completed',
-    description: 'Finished requests kept for operational history.',
     statuses: ['completed'],
   },
   {
     id: 'archived-work',
-    title: 'Cancelled / archived',
-    description: 'Requests that no longer need action.',
     statuses: ['cancelled'],
   },
 ] as const;
@@ -165,6 +135,7 @@ export function AdminDashboard({
   const commonMessages = localeMessages.common;
   const workspaceMessages = localeMessages.workspace.admin;
   const sharedWorkspaceMessages = localeMessages.workspace;
+  const adminMessages = localeMessages.admin;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
@@ -239,6 +210,25 @@ export function AdminDashboard({
       })),
     [workspaceMessages],
   );
+  const serviceRequestStatusOptions = [
+    { value: '', label: adminMessages.serviceRequests.allStatuses },
+    { value: 'pending', label: formatStructuredLabel('pending', undefined, localeMessages.structuredLabels) },
+    { value: 'assigned', label: formatStructuredLabel('assigned', undefined, localeMessages.structuredLabels) },
+    { value: 'in_progress', label: formatStructuredLabel('in_progress', undefined, localeMessages.structuredLabels) },
+    { value: 'completed', label: formatStructuredLabel('completed', undefined, localeMessages.structuredLabels) },
+    { value: 'cancelled', label: formatStructuredLabel('cancelled', undefined, localeMessages.structuredLabels) },
+  ];
+  const adminUserRoleFilterOptions = [
+    { value: '', label: adminMessages.users.allRoles },
+    { value: 'vehicle_owner', label: formatRoleLabel('vehicle_owner', localeMessages.structuredLabels) },
+    { value: 'technical_specialist', label: formatRoleLabel('technical_specialist', localeMessages.structuredLabels) },
+    { value: 'administrator', label: formatRoleLabel('administrator', localeMessages.structuredLabels) },
+  ];
+  const adminUserStatusFilterOptions = [
+    { value: '', label: adminMessages.users.allStatuses },
+    { value: 'active', label: adminMessages.users.active },
+    { value: 'inactive', label: adminMessages.users.inactive },
+  ];
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [selectedVehicleID, vehicles],
@@ -295,6 +285,32 @@ export function AdminDashboard({
       })),
     [serviceRequests],
   );
+
+  function serviceRequestQueueTitle(id: (typeof requestQueueDefinitions)[number]['id']) {
+    switch (id) {
+      case 'needs-assignment':
+        return adminMessages.serviceRequests.needsAssignment;
+      case 'active-work':
+        return adminMessages.serviceRequests.assignedInProgress;
+      case 'completed-work':
+        return adminMessages.serviceRequests.completed;
+      case 'archived-work':
+        return adminMessages.serviceRequests.cancelledArchived;
+    }
+  }
+
+  function serviceRequestQueueDescription(id: (typeof requestQueueDefinitions)[number]['id']) {
+    switch (id) {
+      case 'needs-assignment':
+        return adminMessages.serviceRequests.needsAssignmentDescription;
+      case 'active-work':
+        return adminMessages.serviceRequests.assignedInProgressDescription;
+      case 'completed-work':
+        return adminMessages.serviceRequests.completedDescription;
+      case 'archived-work':
+        return adminMessages.serviceRequests.cancelledArchivedDescription;
+    }
+  }
 
   function adminUserFilterRequest(filters = adminUserFilters) {
     return {
@@ -408,7 +424,7 @@ export function AdminDashboard({
         });
       } catch (err) {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load admin data');
+          handleAdminError(err, commonMessages.loading);
         }
       } finally {
         if (isCurrent) {
@@ -438,7 +454,7 @@ export function AdminDashboard({
       })
       .catch((err) => {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load users');
+          handleAdminError(err, adminMessages.users.noMatches);
         }
       })
       .finally(() => {
@@ -466,7 +482,7 @@ export function AdminDashboard({
       })
       .catch((err) => {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load service requests');
+          handleAdminError(err, adminMessages.serviceRequests.noMatching);
         }
       })
       .finally(() => {
@@ -500,7 +516,7 @@ export function AdminDashboard({
       })
       .catch((err) => {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load specialist assignments');
+          handleAdminError(err, adminMessages.assignments.assignError);
         }
       })
       .finally(() => {
@@ -533,7 +549,7 @@ export function AdminDashboard({
       })
       .catch((err) => {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load recommended specialists');
+          handleAdminError(err, adminMessages.assignments.noRecommendations);
         }
       })
       .finally(() => {
@@ -572,7 +588,7 @@ export function AdminDashboard({
       })
       .catch(() => {
         if (isCurrent) {
-          setActivationQrError('Could not generate the QR code image.');
+          setActivationQrError(adminMessages.onboarding.qrError);
         }
       });
 
@@ -625,7 +641,7 @@ export function AdminDashboard({
       })
       .catch((err) => {
         if (isCurrent) {
-          handleAdminError(err, 'Failed to load specialist competencies');
+          handleAdminError(err, adminMessages.assignments.competenciesError);
         }
       })
       .finally(() => {
@@ -657,9 +673,9 @@ export function AdminDashboard({
       setServiceRequests(loadedRequests);
       await refreshAdminUsers();
       setAuditLogRefreshKey((current) => current + 1);
-      setMessage('Admin data refreshed.');
+      setMessage(adminMessages.overview.refreshed);
     } catch (err) {
-      handleAdminError(err, 'Failed to refresh admin data');
+      handleAdminError(err, adminMessages.overview.refreshError);
     } finally {
       setIsLoading(false);
     }
@@ -679,9 +695,9 @@ export function AdminDashboard({
     setMessage(null);
     try {
       await refreshAdminUsers();
-      setMessage('User list refreshed.');
+      setMessage(adminMessages.users.refreshed);
     } catch (err) {
-      handleAdminError(err, 'Failed to refresh users');
+      handleAdminError(err, adminMessages.users.refreshError);
     } finally {
       setIsLoadingAdminUsers(false);
     }
@@ -732,10 +748,10 @@ export function AdminDashboard({
             </div>
             <div className="admin-request-badges">
               <span className={`priority-pill ${request.priority}`}>
-                {formatStructuredLabel(request.priority)}
+                {formatStructuredLabel(request.priority, undefined, localeMessages.structuredLabels)}
               </span>
               <span className={`status-pill ${request.status}`}>
-                {formatStructuredLabel(request.status)}
+                {formatStructuredLabel(request.status, undefined, localeMessages.structuredLabels)}
               </span>
             </div>
           </div>
@@ -743,22 +759,22 @@ export function AdminDashboard({
             {previewText(request.description)}
           </p>
           <div className="admin-request-time-row">
-            <span>Created {formatTimestamp(request.created_at)}</span>
+            <span>{commonMessages.created} {formatTimestamp(request.created_at)}</span>
             {request.assigned_at && (
-              <span>Assigned {formatTimestamp(request.assigned_at)}</span>
+              <span>{commonMessages.assignedAt} {formatTimestamp(request.assigned_at)}</span>
             )}
             {request.started_at && (
-              <span>Started {formatTimestamp(request.started_at)}</span>
+              <span>{commonMessages.started} {formatTimestamp(request.started_at)}</span>
             )}
             {request.completed_at && (
-              <span>Completed {formatTimestamp(request.completed_at)}</span>
+              <span>{commonMessages.completedAt} {formatTimestamp(request.completed_at)}</span>
             )}
             {request.cancelled_at && (
-              <span>Cancelled {formatTimestamp(request.cancelled_at)}</span>
+              <span>{commonMessages.cancelledAt} {formatTimestamp(request.cancelled_at)}</span>
             )}
           </div>
           <div className="admin-request-specialist">
-            <span>Specialist</span>
+            <span>{adminMessages.serviceRequests.specialist}</span>
             <strong>{specialistLabel(request.assigned_specialist_id)}</strong>
           </div>
         </div>
@@ -767,7 +783,7 @@ export function AdminDashboard({
           <div className="admin-request-actions">
             {canAssign && (
               <label>
-                Technical specialist
+                {adminMessages.assignments.selectSpecialist}
                 <select
                   disabled={isActing || specialists.length === 0}
                   value={
@@ -782,7 +798,7 @@ export function AdminDashboard({
                     }))
                   }
                 >
-                  <option value="">Select specialist</option>
+                  <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                   {specialists.map((specialist) => (
                     <option key={specialist.id} value={specialist.id}>
                       {specialist.full_name || specialist.email}
@@ -800,10 +816,10 @@ export function AdminDashboard({
                   onClick={() => void handleAssignServiceRequest(request)}
                 >
                   {isActing
-                    ? 'Saving...'
+                    ? adminMessages.users.saving
                     : request.status === 'assigned'
-                      ? 'Reassign'
-                      : 'Assign'}
+                      ? adminMessages.serviceRequests.reassign
+                      : adminMessages.serviceRequests.assign}
                 </button>
               )}
               {canCancel && (
@@ -813,7 +829,7 @@ export function AdminDashboard({
                   type="button"
                   onClick={() => void handleCancelServiceRequest(request.id)}
                 >
-                  {isActing ? 'Cancelling...' : 'Cancel'}
+                  {isActing ? adminMessages.serviceRequests.cancelling : adminMessages.serviceRequests.cancel}
                 </button>
               )}
             </div>
@@ -843,8 +859,8 @@ export function AdminDashboard({
   function userLifecycleErrorMessage(err: unknown, action: PendingUserAction['action']) {
     const fallback =
       action === 'deactivate'
-        ? 'Failed to deactivate user'
-        : 'Failed to reactivate user';
+        ? adminMessages.users.deactivateError
+        : adminMessages.users.reactivateError;
     const message = err instanceof Error ? err.message : fallback;
     const normalized = message.toLowerCase();
 
@@ -853,11 +869,11 @@ export function AdminDashboard({
       normalized.includes('self-deactivation') ||
       normalized.includes('deactivate yourself')
     ) {
-      return 'You cannot deactivate your own administrator account.';
+      return adminMessages.users.selfDeactivateTitle;
     }
 
     if (message === 'user cannot be deactivated') {
-      return 'This account cannot be deactivated. A technical specialist may still have assigned or in-progress work, or the account is protected by administrator safety rules.';
+      return adminMessages.users.lifecycleError;
     }
 
     return message;
@@ -912,8 +928,8 @@ export function AdminDashboard({
       closeUserAction();
       setMessage(
         action === 'deactivate'
-          ? 'User account deactivated.'
-          : 'User account reactivated.',
+          ? adminMessages.users.deactivatedSuccess
+          : adminMessages.users.reactivatedSuccess,
       );
     } catch (err) {
       if (handleUnauthorizedError(err)) {
@@ -932,7 +948,7 @@ export function AdminDashboard({
       request.assigned_specialist_id ??
       '';
     if (!specialistID) {
-      setError('Select an active technical specialist first.');
+      setError(adminMessages.serviceRequests.selectSpecialist);
       return;
     }
 
@@ -948,11 +964,11 @@ export function AdminDashboard({
       }));
       setMessage(
         request.status === 'assigned'
-          ? 'Service request reassigned.'
-          : 'Service request assigned.',
+          ? adminMessages.serviceRequests.reassigned
+          : adminMessages.serviceRequests.assigned,
       );
     } catch (err) {
-      handleAdminError(err, 'Failed to assign service request');
+      handleAdminError(err, adminMessages.serviceRequests.assignError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -965,9 +981,9 @@ export function AdminDashboard({
     try {
       await api.cancelAdminServiceRequest(token, requestID);
       await refreshServiceRequests();
-      setMessage('Service request cancelled.');
+      setMessage(adminMessages.serviceRequests.cancelled);
     } catch (err) {
-      handleAdminError(err, 'Failed to cancel service request');
+      handleAdminError(err, adminMessages.serviceRequests.cancelError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -989,7 +1005,7 @@ export function AdminDashboard({
 
     const year = Number(activationForm.year);
     if (!Number.isInteger(year)) {
-      setError('Vehicle year must be a whole number.');
+      setError(adminMessages.onboarding.error);
       return;
     }
 
@@ -1014,9 +1030,9 @@ export function AdminDashboard({
       const loadedVehicles = await api.listAdminVehicles(token);
       setVehicles(loadedVehicles);
       setSelectedVehicleID(result.vehicle.id);
-      setMessage('Vehicle registered. Share the activation code with the owner.');
+      setMessage(adminMessages.onboarding.success);
     } catch (err) {
-      handleAdminError(err, 'Failed to register vehicle');
+      handleAdminError(err, adminMessages.onboarding.error);
     } finally {
       setIsCreatingActivation(false);
     }
@@ -1027,9 +1043,9 @@ export function AdminDashboard({
     setMessage(null);
     try {
       await navigator.clipboard.writeText(value);
-      setMessage(`${label} copied.`);
+      setMessage(label);
     } catch {
-      setError(`Could not copy ${label.toLowerCase()}.`);
+      setError(adminMessages.onboarding.copyUnavailable);
     }
   }
 
@@ -1059,9 +1075,9 @@ export function AdminDashboard({
       setSelectedCompetencyCodes(
         savedCompetencies.map((competency) => competency.code),
       );
-      setMessage('Specialist competencies saved.');
+      setMessage(adminMessages.assignments.competenciesSaved);
     } catch (err) {
-      handleAdminError(err, 'Failed to save specialist competencies');
+      handleAdminError(err, adminMessages.assignments.competenciesError);
     } finally {
       setIsSavingCompetencies(false);
     }
@@ -1089,9 +1105,9 @@ export function AdminDashboard({
       setAssignments(loadedAssignments);
       setRecommendations(loadedRecommendations);
       setSelectedSpecialistID('');
-      setMessage('Technical specialist assigned to vehicle.');
+      setMessage(adminMessages.assignments.assignedSuccess);
     } catch (err) {
-      handleAdminError(err, 'Failed to assign technical specialist');
+      handleAdminError(err, adminMessages.assignments.assignError);
     } finally {
       setIsAssigning(false);
       setAssigningRecommendationID(null);
@@ -1116,9 +1132,9 @@ export function AdminDashboard({
         selectedVehicleID,
       );
       setRecommendations(loadedRecommendations);
-      setMessage('Specialist assignment removed.');
+      setMessage(adminMessages.assignments.removedSuccess);
     } catch (err) {
-      handleAdminError(err, 'Failed to remove specialist assignment');
+      handleAdminError(err, adminMessages.assignments.removeError);
     } finally {
       setRemovingSpecialistID(null);
     }
@@ -1155,11 +1171,8 @@ export function AdminDashboard({
         <section className="panel admin-overview-panel">
           <div className="panel-header">
             <div>
-              <h2>Operational overview</h2>
-              <p className="muted">
-                A concise snapshot of onboarding, active work, specialist capacity,
-                user lifecycle, and audit readiness.
-              </p>
+              <h2>{adminMessages.overview.title}</h2>
+              <p className="muted">{adminMessages.overview.description}</p>
             </div>
             <button
               className="secondary-button"
@@ -1173,82 +1186,73 @@ export function AdminDashboard({
 
           <div className="admin-overview-grid">
             <article className="admin-overview-card">
-              <span className="badge">Vehicle onboarding</span>
+              <span className="badge">{adminMessages.overview.vehicleOnboardingTitle}</span>
               <strong>{vehicles.length}</strong>
-              <p className="muted">
-                Registered vehicles. New owners connect through the one-time
-                activation QR issued by an administrator.
-              </p>
+              <p className="muted">{adminMessages.overview.vehicleOnboardingDescription}</p>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => setActiveWorkspaceSection('vehicle-onboarding')}
               >
-                Register vehicle
+                {adminMessages.overview.registerVehicle}
               </button>
             </article>
 
             <article className="admin-overview-card emphasis">
-              <span className="badge">Service requests</span>
+              <span className="badge">{adminMessages.overview.serviceRequestsTitle}</span>
               <strong>{openServiceRequestCount}</strong>
               <p className="muted">
-                Open requests. {pendingServiceRequestCount} need specialist
-                assignment.
+                {adminMessages.overview.serviceRequestsDescription.replace('{count}', String(pendingServiceRequestCount))}
               </p>
               <button
                 className="primary-button"
                 type="button"
                 onClick={() => setActiveWorkspaceSection('service-requests')}
               >
-                Triage requests
+                {adminMessages.overview.triageRequests}
               </button>
             </article>
 
             <article className="admin-overview-card">
-              <span className="badge">Specialists</span>
+              <span className="badge">{adminMessages.overview.specialistsTitle}</span>
               <strong>{specialists.length}</strong>
-              <p className="muted">
-                Active technical specialists available for vehicle assignments and
-                service-request routing.
-              </p>
+              <p className="muted">{adminMessages.overview.specialistsDescription}</p>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => setActiveWorkspaceSection('specialist-assignments')}
               >
-                Match specialists
+                {adminMessages.overview.matchSpecialists}
               </button>
             </article>
 
             <article className="admin-overview-card">
-              <span className="badge">Users</span>
+              <span className="badge">{adminMessages.overview.usersTitle}</span>
               <strong>{adminUsers.length}</strong>
               <p className="muted">
-                Accounts in the current user filter: {activeUserCount} active,
-                {inactiveUserCount} inactive.
+                {adminMessages.overview.usersDescription
+                  .replace('{active}', String(activeUserCount))
+                  .replace('{inactive}', String(inactiveUserCount))}
               </p>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => setActiveWorkspaceSection('users')}
               >
-                Manage users
+                {adminMessages.overview.manageUsers}
               </button>
             </article>
 
             <article className="admin-overview-card audit">
-              <span className="badge">Audit log</span>
-              <strong>Review</strong>
-              <p className="muted">
-                Administrative user, service-request, and vehicle-activation events
-                stay available with actor context and metadata.
-              </p>
+              <span className="badge">{adminMessages.overview.auditLogTitle}</span>
+              <strong>{adminMessages.overview.auditLogValue}</strong>
+              <p className="muted">{adminMessages.overview.auditLogDescription}</p>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => setActiveWorkspaceSection('audit-log')}
               >
-                Open audit log
+                {adminMessages.overview.openAuditLog}
               </button>
             </article>
           </div>
@@ -1259,11 +1263,8 @@ export function AdminDashboard({
       <section className="panel user-management-panel">
         <div className="panel-header">
           <div>
-            <h2>User management</h2>
-            <p className="muted">
-              Review active and inactive accounts. User records stay intact for
-              auditability and historical service data.
-            </p>
+            <h2>{adminMessages.users.title}</h2>
+            <p className="muted">{adminMessages.users.description}</p>
           </div>
           <button
             className="secondary-button"
@@ -1277,25 +1278,25 @@ export function AdminDashboard({
 
         <div className="admin-user-summary metric-grid compact">
           <div className="metric-card">
-            <span>Users shown</span>
+            <span>{adminMessages.users.usersShown}</span>
             <strong>{adminUsers.length}</strong>
           </div>
           <div className="metric-card">
-            <span>Active</span>
+            <span>{adminMessages.users.active}</span>
             <strong>{activeUserCount}</strong>
           </div>
           <div className="metric-card">
-            <span>Inactive</span>
+            <span>{adminMessages.users.inactive}</span>
             <strong>{inactiveUserCount}</strong>
           </div>
         </div>
 
-        <div className="filter-grid" role="search" aria-label="User filters">
+        <div className="filter-grid" role="search" aria-label={adminMessages.users.title}>
           <label>
-            Search
+            {adminMessages.users.search}
             <input
-              aria-label="Search users by name or email"
-              placeholder="Name or email"
+              aria-label={adminMessages.users.nameOrEmail}
+              placeholder={adminMessages.users.nameOrEmail}
               value={adminUserFilters.search}
               onChange={(event) =>
                 updateAdminUserFilter('search', event.target.value)
@@ -1303,15 +1304,15 @@ export function AdminDashboard({
             />
           </label>
           <label>
-            Role
+            {adminMessages.users.role}
             <select
-              aria-label="Filter users by role"
+              aria-label={adminMessages.users.role}
               value={adminUserFilters.role}
               onChange={(event) =>
                 updateAdminUserFilter('role', event.target.value)
               }
             >
-              {adminUserRoleFilters.map((role) => (
+              {adminUserRoleFilterOptions.map((role) => (
                 <option key={role.value} value={role.value}>
                   {role.label}
                 </option>
@@ -1319,15 +1320,15 @@ export function AdminDashboard({
             </select>
           </label>
           <label>
-            Status
+            {adminMessages.users.status}
             <select
-              aria-label="Filter users by active status"
+              aria-label={adminMessages.users.status}
               value={adminUserFilters.status}
               onChange={(event) =>
                 updateAdminUserFilter('status', event.target.value)
               }
             >
-              {adminUserStatusFilters.map((status) => (
+              {adminUserStatusFilterOptions.map((status) => (
                 <option key={status.value} value={status.value}>
                   {status.label}
                 </option>
@@ -1339,7 +1340,7 @@ export function AdminDashboard({
             type="button"
             onClick={clearAdminUserFilters}
           >
-            Clear filters
+            {adminMessages.users.clearFilters}
           </button>
         </div>
 
@@ -1348,8 +1349,8 @@ export function AdminDashboard({
             <div>
               <span className="badge">
                 {pendingUserAction.action === 'deactivate'
-                  ? 'Confirm deactivate'
-                  : 'Confirm reactivate'}
+                  ? adminMessages.users.confirmDeactivate
+                  : adminMessages.users.confirmReactivate}
               </span>
               <h3>
                 {pendingUserAction.user.full_name || pendingUserAction.user.email}
@@ -1357,21 +1358,18 @@ export function AdminDashboard({
               <p className="muted">{pendingUserAction.user.email}</p>
               {pendingUserAction.action === 'deactivate' ? (
                 <label>
-                  Optional reason
+                  {adminMessages.users.optionalReason}
                   <textarea
                     rows={3}
                     value={deactivationReason}
                     onChange={(event) =>
                       setDeactivationReason(event.target.value)
                     }
-                    placeholder="Administrative decision"
+                    placeholder={adminMessages.users.reasonPlaceholder}
                   />
                 </label>
               ) : (
-                <p>
-                  Reactivating this account restores normal login and dashboard
-                  access for the user.
-                </p>
+                <p>{adminMessages.users.reactivateHelp}</p>
               )}
             </div>
             <div className="confirmation-actions">
@@ -1386,10 +1384,10 @@ export function AdminDashboard({
                 onClick={() => void handleConfirmUserAction()}
               >
                 {actingUserID === pendingUserAction.user.id
-                  ? 'Saving...'
+                  ? adminMessages.users.saving
                   : pendingUserAction.action === 'deactivate'
-                    ? 'Deactivate account'
-                    : 'Reactivate account'}
+                    ? adminMessages.users.deactivateAccount
+                    : adminMessages.users.reactivateAccount}
               </button>
               <button
                 className="secondary-button"
@@ -1397,7 +1395,7 @@ export function AdminDashboard({
                 type="button"
                 onClick={closeUserAction}
               >
-                Cancel
+                {adminMessages.users.cancel}
               </button>
             </div>
           </div>
@@ -1407,13 +1405,13 @@ export function AdminDashboard({
           <p className="info-box">{commonMessages.loadingUsers}</p>
         ) : adminUsers.length === 0 ? (
           <div className="empty-state">
-            <p>No users match the selected filters.</p>
+            <p>{adminMessages.users.noMatches}</p>
             <button
               className="secondary-button"
               type="button"
               onClick={() => void handleRefreshAdminUsers()}
             >
-              Retry
+              {adminMessages.users.retry}
             </button>
           </div>
         ) : (
@@ -1421,12 +1419,12 @@ export function AdminDashboard({
             <table>
               <thead>
                 <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Created</th>
-                  <th>Deactivated</th>
-                  <th>Action</th>
+                  <th>{adminMessages.users.user}</th>
+                  <th>{adminMessages.users.role}</th>
+                  <th>{adminMessages.users.status}</th>
+                  <th>{adminMessages.users.created}</th>
+                  <th>{adminMessages.users.deactivated}</th>
+                  <th>{adminMessages.users.action}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1440,24 +1438,24 @@ export function AdminDashboard({
                         <div className="user-identity">
                           <strong>{adminUser.full_name || adminUser.email}</strong>
                           <small>{adminUser.email}</small>
-                          {isCurrentAdmin && <span className="badge">You</span>}
+                          {isCurrentAdmin && <span className="badge">{adminMessages.users.you}</span>}
                         </div>
                       </td>
-                      <td><span className="badge">{formatRoleLabel(adminUser.role)}</span></td>
+                      <td><span className="badge">{formatRoleLabel(adminUser.role, localeMessages.structuredLabels)}</span></td>
                       <td>
                         <span
                           className={`status-pill ${
                             adminUser.is_active ? 'active' : 'inactive'
                           }`}
                         >
-                          {adminUser.is_active ? 'Active' : 'Inactive'}
+                          {adminUser.is_active ? adminMessages.users.active : adminMessages.users.inactive}
                         </span>
                       </td>
                       <td>{formatTimestamp(adminUser.created_at)}</td>
                       <td>
                         {adminUser.deactivated_at
                           ? formatTimestamp(adminUser.deactivated_at)
-                          : 'Not deactivated'}
+                          : adminMessages.users.notDeactivated}
                       </td>
                       <td>
                         {adminUser.is_active ? (
@@ -1466,17 +1464,17 @@ export function AdminDashboard({
                             disabled={isCurrentAdmin || isActing}
                             title={
                               isCurrentAdmin
-                                ? 'You cannot deactivate your own administrator account.'
+                                ? adminMessages.users.selfDeactivateTitle
                                 : undefined
                             }
                             type="button"
                             onClick={() => openUserAction(adminUser, 'deactivate')}
                           >
                             {isCurrentAdmin
-                              ? 'Current account'
+                              ? adminMessages.users.currentAccount
                               : isActing
-                                ? 'Saving...'
-                                : 'Deactivate'}
+                                ? adminMessages.users.saving
+                                : adminMessages.users.deactivate}
                           </button>
                         ) : (
                           <button
@@ -1485,7 +1483,7 @@ export function AdminDashboard({
                             type="button"
                             onClick={() => openUserAction(adminUser, 'reactivate')}
                           >
-                            {isActing ? 'Saving...' : 'Reactivate'}
+                            {isActing ? adminMessages.users.saving : adminMessages.users.reactivate}
                           </button>
                         )}
                       </td>
@@ -1511,14 +1509,11 @@ export function AdminDashboard({
         <section className="panel admin-service-requests-panel">
           <div className="panel-header">
             <div>
-              <h2>Vehicle service requests</h2>
-              <p className="muted">
-                Review owner requests, assign technical specialists, and cancel
-                pending work when needed.
-              </p>
+              <h2>{adminMessages.serviceRequests.title}</h2>
+              <p className="muted">{adminMessages.serviceRequests.description}</p>
             </div>
             <label className="select-label compact-select">
-              Status
+              {adminMessages.serviceRequests.status}
               <select
                 disabled={isLoadingServiceRequests}
                 value={serviceRequestStatusFilter}
@@ -1527,7 +1522,7 @@ export function AdminDashboard({
                   setMessage(null);
                 }}
               >
-                {serviceRequestStatuses.map((status) => (
+                {serviceRequestStatusOptions.map((status) => (
                   <option key={status.value} value={status.value}>
                     {status.label}
                   </option>
@@ -1538,15 +1533,15 @@ export function AdminDashboard({
 
           <div className="admin-request-summary metric-grid compact">
             <div className="metric-card">
-              <span>Needs assignment</span>
+              <span>{adminMessages.serviceRequests.needsAssignment}</span>
               <strong>{pendingServiceRequestCount}</strong>
             </div>
             <div className="metric-card">
-              <span>Open</span>
+              <span>{adminMessages.serviceRequests.open}</span>
               <strong>{openServiceRequestCount}</strong>
             </div>
             <div className="metric-card">
-              <span>Loaded</span>
+              <span>{adminMessages.serviceRequests.loaded}</span>
               <strong>{serviceRequests.length}</strong>
             </div>
           </div>
@@ -1555,7 +1550,7 @@ export function AdminDashboard({
             <p className="info-box">{commonMessages.loadingServiceRequests}</p>
           ) : serviceRequests.length === 0 ? (
             <p className="empty-state">
-              No service requests match the selected filter.
+              {adminMessages.serviceRequests.noMatching}
             </p>
           ) : (
             <div className="admin-request-queues">
@@ -1563,15 +1558,15 @@ export function AdminDashboard({
                 <section className="admin-request-queue" key={queue.id}>
                   <div className="admin-request-queue-header">
                     <div>
-                      <h3>{queue.title}</h3>
-                      <p className="muted">{queue.description}</p>
+                      <h3>{serviceRequestQueueTitle(queue.id)}</h3>
+                      <p className="muted">{serviceRequestQueueDescription(queue.id)}</p>
                     </div>
                     <span className="badge">{queue.requests.length}</span>
                   </div>
 
                   {queue.requests.length === 0 ? (
                     <p className="empty-state compact-empty">
-                      No requests in this queue.
+                      {adminMessages.serviceRequests.noQueueRequests}
                     </p>
                   ) : (
                     <div className="list-stack">
@@ -1588,35 +1583,31 @@ export function AdminDashboard({
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h2>Register vehicle</h2>
-            <p className="muted">
-              Register the vehicle and IoT device, then hand the owner a one-time
-              vehicle activation QR for the Android app.
-            </p>
+            <h2>{adminMessages.onboarding.title}</h2>
+            <p className="muted">{adminMessages.onboarding.description}</p>
           </div>
         </div>
 
         <div className="admin-onboarding-steps">
           <article>
             <span className="badge">1</span>
-            <strong>Vehicle + device</strong>
+            <strong>{adminMessages.onboarding.vehicleDeviceTitle}</strong>
             <p className="muted">
-              The backend creates an unclaimed vehicle and inactive IoT device.
+              {adminMessages.onboarding.vehicleDeviceDescription}
             </p>
           </article>
           <article>
             <span className="badge">2</span>
-            <strong>Default thresholds</strong>
+            <strong>{adminMessages.onboarding.thresholdsTitle}</strong>
             <p className="muted">
-              Temperature, battery, vibration, and RPM thresholds are prepared.
+              {adminMessages.onboarding.thresholdsDescription}
             </p>
           </article>
           <article>
             <span className="badge">3</span>
-            <strong>Owner activation</strong>
+            <strong>{adminMessages.onboarding.ownerActivationTitle}</strong>
             <p className="muted">
-              The owner scans this vehicle QR in Android. It is different from the
-              APK download QR used to install the app.
+              {adminMessages.onboarding.ownerActivationDescription}
             </p>
           </article>
         </div>
@@ -1624,7 +1615,7 @@ export function AdminDashboard({
         <form className="form-grid admin-onboarding-form" onSubmit={(event) => void handleCreateActivation(event)}>
           <div className="two-column">
             <label>
-              VIN
+              {adminMessages.onboarding.vin}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1635,7 +1626,7 @@ export function AdminDashboard({
               />
             </label>
             <label>
-              License plate
+              {adminMessages.onboarding.licensePlate}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1649,7 +1640,7 @@ export function AdminDashboard({
 
           <div className="two-column">
             <label>
-              Brand
+              {adminMessages.onboarding.brand}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1660,7 +1651,7 @@ export function AdminDashboard({
               />
             </label>
             <label>
-              Model
+              {adminMessages.onboarding.model}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1674,7 +1665,7 @@ export function AdminDashboard({
 
           <div className="two-column">
             <label>
-              Year
+              {adminMessages.onboarding.year}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1688,7 +1679,7 @@ export function AdminDashboard({
               />
             </label>
             <label>
-              Device UID
+              {adminMessages.onboarding.deviceUid}
               <input
                 required
                 disabled={isCreatingActivation}
@@ -1701,7 +1692,7 @@ export function AdminDashboard({
           </div>
 
           <label>
-            Device name
+            {adminMessages.onboarding.deviceName}
             <input
               required
               disabled={isCreatingActivation}
@@ -1717,20 +1708,20 @@ export function AdminDashboard({
             disabled={isCreatingActivation}
             type="submit"
           >
-            {isCreatingActivation ? 'Registering...' : 'Register vehicle'}
+            {isCreatingActivation ? adminMessages.onboarding.registering : adminMessages.onboarding.registerVehicle}
           </button>
         </form>
 
         {activationResult && (
           <div className="activation-package-card">
             <div className="activation-package-main">
-              <span className="badge">Activation package - displayed once</span>
+              <span className="badge">{adminMessages.onboarding.activationPackage}</span>
               <h3>
                 {activationResult.vehicle.brand} {activationResult.vehicle.model}
               </h3>
               <div className="activation-detail-grid">
                 <span>
-                  Vehicle
+                  {adminMessages.onboarding.vehicle}
                   <strong>
                     {activationResult.vehicle.license_plate ??
                       activationResult.vehicle.vin ??
@@ -1738,22 +1729,20 @@ export function AdminDashboard({
                   </strong>
                 </span>
                 <span>
-                  Device UID
+                  {adminMessages.onboarding.deviceUid}
                   <strong>{activationResult.device.device_uid}</strong>
                 </span>
                 <span>
-                  Expires
-                  <strong>{formatTimestamp(activationResult.expires_at, 'No expiration')}</strong>
+                  {adminMessages.onboarding.expires}
+                  <strong>{formatTimestamp(activationResult.expires_at, adminMessages.onboarding.noExpiration)}</strong>
                 </span>
               </div>
               <div className="activation-code-box">
-                <span>One-time activation code</span>
+                <span>{adminMessages.onboarding.activationCode}</span>
                 <strong>{activationResult.activation_code}</strong>
               </div>
               <p className="muted">
-                Give this code or QR to the owner after the IoT module is registered.
-                The vehicle activation QR connects one specific vehicle; it is not
-                the Android APK download QR.
+                {adminMessages.onboarding.ownerInstruction}
               </p>
               <div className="button-row compact">
                 <button
@@ -1762,11 +1751,11 @@ export function AdminDashboard({
                   onClick={() =>
                     void handleCopyActivationText(
                       activationResult.activation_code,
-                      'Activation code',
+                      adminMessages.onboarding.codeCopied,
                     )
                   }
                 >
-                  Copy activation code
+                  {adminMessages.onboarding.copyCode}
                 </button>
                 <button
                   className="secondary-button"
@@ -1774,21 +1763,21 @@ export function AdminDashboard({
                   onClick={() =>
                     void handleCopyActivationText(
                       activationResult.activation_uri,
-                      'Activation link',
+                      adminMessages.onboarding.uriCopied,
                     )
                   }
                 >
-                  Copy activation link
+                  {adminMessages.onboarding.copyUri}
                 </button>
               </div>
             </div>
             <div className="activation-qr-box activation-package-qr">
               {activationQrDataUrl ? (
-                <img alt="Vehicle activation QR code" src={activationQrDataUrl} />
+                <img alt={adminMessages.onboarding.qrAlt} src={activationQrDataUrl} />
               ) : activationQrError ? (
                 <p className="error-box inline">{activationQrError}</p>
               ) : (
-                <p className="muted">Generating QR code...</p>
+                <p className="muted">{adminMessages.onboarding.qrGenerating}</p>
               )}
             </div>
           </div>
@@ -1800,9 +1789,9 @@ export function AdminDashboard({
       <div className="dashboard-grid admin-assignment-grid">
         <div className="side-column">
           <section className="panel">
-            <h2>Vehicle matching</h2>
+            <h2>{adminMessages.assignments.vehicleMatching}</h2>
             {vehicles.length === 0 ? (
-              <p className="empty-state">No vehicles are registered yet.</p>
+              <p className="empty-state">{adminMessages.assignments.noVehicles}</p>
             ) : (
               <div className="list-stack">
                 {vehicles.map((vehicle) => (
@@ -1823,9 +1812,9 @@ export function AdminDashboard({
                       <strong>
                         {vehicle.brand} {vehicle.model}
                       </strong>
-                      <small>{vehicle.vin ?? 'VIN not set'}</small>
+                      <small>{vehicle.vin ?? adminMessages.assignments.vinNotSet}</small>
                     </span>
-                    <span className="badge">{vehicle.license_plate ?? 'No plate'}</span>
+                    <span className="badge">{vehicle.license_plate ?? adminMessages.assignments.noPlate}</span>
                   </button>
                 ))}
               </div>
@@ -1833,18 +1822,18 @@ export function AdminDashboard({
           </section>
 
           <section className="panel">
-            <h2>Technical specialists</h2>
+            <h2>{adminMessages.assignments.technicalSpecialists}</h2>
             {specialists.length === 0 ? (
               <p className="empty-state">
-                No active technical specialists are available for assignment yet.
+                {adminMessages.assignments.noSpecialists}
               </p>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Email</th>
-                      <th>Name</th>
+                      <th>{adminMessages.assignments.email}</th>
+                      <th>{adminMessages.assignments.name}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1863,17 +1852,16 @@ export function AdminDashboard({
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Specialist competencies</h2>
+                <h2>{adminMessages.assignments.specialistCompetencies}</h2>
                 <p className="muted">
-                  Positive strong sides used later for recommendation logic based
-                  on vehicle alerts.
+                  {adminMessages.assignments.competencyHelper}
                 </p>
               </div>
               {isLoadingCompetencies && <span className="badge">{commonMessages.refreshing}</span>}
             </div>
 
             <label className="select-label">
-              Technical specialist
+              {adminMessages.assignments.selectSpecialist}
               <select
                 disabled={specialists.length === 0 || isSavingCompetencies}
                 value={selectedCompetencySpecialistID ?? ''}
@@ -1882,7 +1870,7 @@ export function AdminDashboard({
                   setMessage(null);
                 }}
               >
-                <option value="">Select specialist</option>
+                <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                 {specialists.map((specialist) => (
                   <option key={specialist.id} value={specialist.id}>
                     {specialist.email}
@@ -1902,15 +1890,14 @@ export function AdminDashboard({
                       onChange={() => handleToggleCompetency(competency.code)}
                     />
                     <span>
-                      <strong>{competency.name}</strong>
-                      <small>{formatStructuredLabel(competency.code)}</small>
+                      <strong>{formatStructuredLabel(competency.code, competency.name, localeMessages.structuredLabels)}</strong>
                     </span>
                   </label>
                 ))}
               </div>
             ) : (
               <p className="empty-state">
-                Select a technical specialist to view and edit competencies.
+                {adminMessages.assignments.selectSpecialistForCompetencies}
               </p>
             )}
 
@@ -1920,7 +1907,7 @@ export function AdminDashboard({
               type="button"
               onClick={() => void handleSaveCompetencies()}
             >
-              {isSavingCompetencies ? 'Saving...' : 'Save competencies'}
+              {isSavingCompetencies ? adminMessages.assignments.saving : adminMessages.assignments.saveCompetencies}
             </button>
           </section>
         </div>
@@ -1929,13 +1916,13 @@ export function AdminDashboard({
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Selected vehicle</h2>
+                <h2>{adminMessages.assignments.selectedVehicle}</h2>
                 {selectedVehicle ? (
                   <p className="muted">
-                    {selectedVehicle.brand} {selectedVehicle.model} ({selectedVehicle.license_plate ?? 'No plate'})
+                    {selectedVehicle.brand} {selectedVehicle.model} ({selectedVehicle.license_plate ?? adminMessages.assignments.noPlate})
                   </p>
                 ) : (
-                  <p className="muted">Select a vehicle to manage access.</p>
+                  <p className="muted">{adminMessages.assignments.selectVehicle}</p>
                 )}
               </div>
               {isLoadingAssignments && <span className="badge">{commonMessages.refreshing}</span>}
@@ -1943,7 +1930,7 @@ export function AdminDashboard({
 
             <div className="form-grid">
               <label className="select-label">
-                Assign technical specialist
+                {adminMessages.assignments.assignTechnicalSpecialist}
                 <select
                   disabled={
                     !selectedVehicleID ||
@@ -1953,7 +1940,7 @@ export function AdminDashboard({
                   value={selectedSpecialistID}
                   onChange={(event) => setSelectedSpecialistID(event.target.value)}
                 >
-                  <option value="">Select specialist</option>
+                  <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                   {availableSpecialists.map((specialist) => (
                     <option key={specialist.id} value={specialist.id}>
                       {specialist.email}
@@ -1967,14 +1954,13 @@ export function AdminDashboard({
                 type="button"
                 onClick={() => void handleAssign()}
               >
-                {isAssigning ? 'Assigning...' : 'Assign specialist'}
+                {isAssigning ? adminMessages.assignments.assigning : adminMessages.assignments.assignSpecialist}
               </button>
             </div>
 
             {availableSpecialists.length === 0 && specialists.length > 0 && (
               <p className="muted">
-                All available technical specialists are already assigned to this
-                vehicle.
+                {adminMessages.assignments.allAssigned}
               </p>
             )}
           </section>
@@ -1982,10 +1968,9 @@ export function AdminDashboard({
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Recommended specialists</h2>
+                <h2>{adminMessages.assignments.recommendedSpecialists}</h2>
                 <p className="muted">
-                  Rule-based advisory ranking from active alerts and positive
-                  specialist competencies. Administrator makes the final assignment.
+                  {adminMessages.assignments.recommendationDescription}
                 </p>
               </div>
               {isLoadingRecommendations && <span className="badge">{commonMessages.refreshing}</span>}
@@ -1993,7 +1978,7 @@ export function AdminDashboard({
 
             {recommendations.length === 0 ? (
               <p className="empty-state">
-                No recommendations are available for this vehicle yet.
+                {adminMessages.assignments.noRecommendations}
               </p>
             ) : (
               <div className="list-stack">
@@ -2002,28 +1987,28 @@ export function AdminDashboard({
                     <div>
                       <div className="alert-title-row">
                         <strong>{recommendation.specialist.email}</strong>
-                        <span className="badge">Score {recommendation.score}</span>
+                        <span className="badge">{adminMessages.assignments.score} {recommendation.score}</span>
                         {recommendation.already_assigned && (
-                          <span className="status-pill normal">Assigned</span>
+                          <span className="status-pill normal">{formatStructuredLabel('assigned', undefined, localeMessages.structuredLabels)}</span>
                         )}
                       </div>
                       <p className="muted">
-                        Active assignments:{' '}
+                        {adminMessages.assignments.activeAssignments}{' '}
                         {recommendation.active_assignment_count}
                       </p>
                       <p>
-                        <strong>Matched competencies:</strong>{' '}
+                        <strong>{adminMessages.assignments.matchedCompetencies}</strong>{' '}
                         {recommendation.matched_competencies.length > 0
-                          ? recommendation.matched_competencies.map((competency) => formatStructuredLabel(competency)).join(', ')
-                          : 'No direct matches'}
+                          ? recommendation.matched_competencies.map((competency) => formatStructuredLabel(competency, undefined, localeMessages.structuredLabels)).join(', ')
+                          : adminMessages.assignments.noDirectMatches}
                       </p>
                       <p>
-                        <strong>All competencies:</strong>{' '}
+                        <strong>{adminMessages.assignments.allCompetencies}</strong>{' '}
                         {recommendation.competencies.length > 0
                           ? recommendation.competencies
-                              .map((competency) => competency.name)
+                              .map((competency) => formatStructuredLabel(competency.code, competency.name, localeMessages.structuredLabels))
                               .join(', ')
-                          : 'No competencies configured'}
+                          : adminMessages.assignments.noCompetencies}
                       </p>
                       {recommendation.reasons.length > 0 && (
                         <ul className="reason-list">
@@ -2045,10 +2030,10 @@ export function AdminDashboard({
                       }
                     >
                       {recommendation.already_assigned
-                        ? 'Already assigned'
+                        ? adminMessages.assignments.alreadyAssigned
                         : assigningRecommendationID === recommendation.specialist.id
-                          ? 'Assigning...'
-                          : 'Assign'}
+                          ? adminMessages.assignments.assigning
+                          : adminMessages.serviceRequests.assign}
                     </button>
                   </div>
                 ))}
@@ -2057,20 +2042,20 @@ export function AdminDashboard({
           </section>
 
           <section className="panel">
-            <h2>Assigned specialists</h2>
+            <h2>{adminMessages.assignments.assignedSpecialists}</h2>
             {assignments.length === 0 ? (
               <p className="empty-state">
-                No technical specialists are assigned to this vehicle yet.
+                {adminMessages.assignments.noAssignments}
               </p>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Email</th>
-                      <th>Name</th>
-                      <th>Assigned at</th>
-                      <th>Action</th>
+                      <th>{adminMessages.assignments.email}</th>
+                      <th>{adminMessages.assignments.name}</th>
+                      <th>{adminMessages.assignments.assignedAt}</th>
+                      <th>{adminMessages.users.action}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2093,8 +2078,8 @@ export function AdminDashboard({
                             }
                           >
                             {removingSpecialistID === assignment.specialist_id
-                              ? 'Removing...'
-                              : 'Remove'}
+                              ? adminMessages.assignments.removing
+                              : adminMessages.assignments.remove}
                           </button>
                         </td>
                       </tr>
@@ -2106,11 +2091,9 @@ export function AdminDashboard({
           </section>
 
           <section className="panel">
-            <h2>Planned admin functions</h2>
+            <h2>{adminMessages.assignments.plannedAdminFunctions}</h2>
             <p className="muted">
-              Role editing, administrator provisioning, anonymization workflows, and
-              specialist threshold editing are intentionally left for later steps.
-              No threshold editing is available in this dashboard foundation.
+              {adminMessages.assignments.plannedAdminFunctionsText}
             </p>
           </section>
         </div>
