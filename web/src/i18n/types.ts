@@ -151,6 +151,7 @@ export type LocaleMessages = {
     brandHeading: string;
     brandBody: string;
     emailDivider: string;
+    backToHome: string;
     modeLabel: string;
     loginTab: string;
     registerTab: string;

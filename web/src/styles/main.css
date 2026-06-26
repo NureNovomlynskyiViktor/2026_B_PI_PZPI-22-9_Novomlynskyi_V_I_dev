@@ -2480,6 +2480,10 @@ html {
   width: 100%;
 }
 
+.auth-home-link {
+  justify-self: start;
+}
+
 .public-language-selector {
   white-space: nowrap;
 }

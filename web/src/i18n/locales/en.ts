@@ -136,6 +136,7 @@ export const en = {
     brandHeading: 'Vehicle technical condition monitoring',
     brandBody: 'Sign in to view your vehicles, IoT devices, telemetry, alerts, and current status.',
     emailDivider: 'or continue with email',
+    backToHome: 'Back to home',
     modeLabel: 'Authentication mode',
     loginTab: 'Login',
     registerTab: 'Register',

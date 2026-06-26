@@ -1,7 +1,8 @@
-﻿import { FormEvent, useCallback, useRef, useState } from 'react';
+import { FormEvent, useCallback, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { AuthResponse } from '../api/types';
 import { useMessages } from '../i18n';
+import { navigatePublic } from '../navigation/publicNavigation';
 import { GoogleSignInButton } from './auth/GoogleSignInButton';
 import { BrandMark } from './brand';
 import { LanguageSelector } from './i18n/LanguageSelector';
@@ -87,6 +88,14 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
   return (
     <main className="auth-layout">
       <section className="auth-card">
+        <button
+          className="secondary-button auth-home-link"
+          type="button"
+          onClick={() => navigatePublic('/')}
+        >
+          {authMessages.backToHome}
+        </button>
+
         <div className="brand-block">
           <BrandMark size={48} />
           <h1>{authMessages.brandHeading}</h1>

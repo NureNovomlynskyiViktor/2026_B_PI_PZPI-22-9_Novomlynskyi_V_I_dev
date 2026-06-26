@@ -92,21 +92,28 @@ export function App() {
     setUser(response.user);
   }
 
-  function handleSessionExpired() {
+  function clearSessionState() {
     localStorage.removeItem(tokenStorageKey);
     setIsAccountPanelOpen(false);
     setToken(null);
     setUser(null);
+  }
+
+  function handleSessionExpired() {
+    clearSessionState();
     setError(t.app.sessionExpired);
     navigatePublic('/login', { replace: true });
   }
 
   function handleLogout() {
-    localStorage.removeItem(tokenStorageKey);
-    setIsAccountPanelOpen(false);
+    clearSessionState();
     setError(null);
-    setToken(null);
-    setUser(null);
+    navigatePublic('/', { replace: true });
+  }
+
+  function handleBackToLogin() {
+    clearSessionState();
+    setError(null);
     navigatePublic('/login', { replace: true });
   }
 
@@ -137,7 +144,7 @@ export function App() {
           <p className="eyebrow">Autonexis</p>
           <h1>{t.app.sessionErrorTitle}</h1>
           <p className="error-box">{error}</p>
-          <button className="primary-button" type="button" onClick={handleLogout}>
+          <button className="primary-button" type="button" onClick={handleBackToLogin}>
             {t.app.backToLogin}
           </button>
         </section>
