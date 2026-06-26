@@ -35,13 +35,13 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-const specialistWorkspaceSections = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'assigned-vehicles', label: 'Assigned vehicles' },
-  { id: 'diagnostics', label: 'Diagnostics' },
-  { id: 'service-requests', label: 'Service requests' },
-  { id: 'maintenance', label: 'Maintenance' },
-  { id: 'incident-resolution', label: 'Incident resolution' },
+const specialistWorkspaceSectionIDs = [
+  'overview',
+  'assigned-vehicles',
+  'diagnostics',
+  'service-requests',
+  'maintenance',
+  'incident-resolution',
 ] as const;
 const requestStatusOrder: Record<string, number> = {
   in_progress: 0,
@@ -81,6 +81,8 @@ export function SpecialistDashboard({
   const localeMessages = useMessages();
   const accountMessages = localeMessages.account;
   const commonMessages = localeMessages.common;
+  const workspaceMessages = localeMessages.workspace.specialist;
+  const sharedWorkspaceMessages = localeMessages.workspace;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -122,6 +124,21 @@ export function SpecialistDashboard({
   const [activeWorkspaceSection, setActiveWorkspaceSection] = useState('overview');
   const diagnosticRequestRef = useRef(0);
 
+  const specialistWorkspaceSections = useMemo(
+    () =>
+      specialistWorkspaceSectionIDs.map((id) => ({
+        id,
+        label:
+          id === 'assigned-vehicles'
+            ? workspaceMessages.sections.assignedVehicles
+            : id === 'service-requests'
+              ? workspaceMessages.sections.serviceRequests
+              : id === 'incident-resolution'
+                ? workspaceMessages.sections.incidentResolution
+                : workspaceMessages.sections[id],
+      })),
+    [workspaceMessages],
+  );
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [vehicles, selectedVehicleID],
@@ -674,11 +691,11 @@ export function SpecialistDashboard({
 
   return (
     <WorkspaceShell
-      eyebrow="Autonexis specialist workspace"
-      title="Technical specialist workspace"
-      description="Review assigned vehicles, diagnostics, service requests, maintenance notes, and incident resolution."
+      eyebrow={workspaceMessages.kicker}
+      title={workspaceMessages.title}
+      description={workspaceMessages.description}
       userEmail={user.email}
-      userRole={user.role}
+      userRole={formatStructuredLabel(user.role, commonMessages.notAvailable, localeMessages.structuredLabels)}
       sections={specialistWorkspaceSections}
       activeSection={activeWorkspaceSection}
       onSectionChange={setActiveWorkspaceSection}
@@ -686,15 +703,18 @@ export function SpecialistDashboard({
       onLogout={onLogout}
       accountLabel={accountMessages.button}
       logoutLabel={commonMessages.logout}
+      navigationLabel={sharedWorkspaceMessages.navigationLabel}
+      sectionsLabel={sharedWorkspaceMessages.sectionsLabel}
+      metricsLabel={sharedWorkspaceMessages.metricsLabel}
       metrics={[
-        { label: 'Assigned vehicles', value: vehicles.length },
-        { label: 'Assigned requests', value: serviceRequests.length },
-        { label: 'Active conditions', value: activeAlerts.length },
-        { label: 'Cleared incidents', value: clearedAlerts.length },
+        { label: workspaceMessages.metrics.assignedVehicles, value: vehicles.length },
+        { label: workspaceMessages.metrics.assignedRequests, value: serviceRequests.length },
+        { label: workspaceMessages.metrics.activeConditions, value: activeAlerts.length },
+        { label: workspaceMessages.metrics.clearedIncidents, value: clearedAlerts.length },
       ]}
     >
       {error && <div className="error-box">{error}</div>}
-      {isLoading && <div className="info-box">Loading assigned vehicles...</div>}
+      {isLoading && <div className="info-box">{commonMessages.loadingAssignedVehicles}</div>}
 
       <div className="panel selected-vehicle workspace-context-panel">
         <div>
@@ -715,7 +735,7 @@ export function SpecialistDashboard({
           type="button"
           onClick={() => void loadDashboard()}
         >
-          Manual refresh
+          {commonMessages.manualRefresh}
         </button>
       </div>
 
@@ -780,7 +800,7 @@ export function SpecialistDashboard({
               type="button"
               onClick={() => void loadServiceRequests()}
             >
-              {isLoadingServiceRequests ? 'Refreshing...' : 'Refresh requests'}
+              {isLoadingServiceRequests ? commonMessages.refreshing : commonMessages.refreshRequests}
             </button>
           </div>
 
@@ -788,7 +808,7 @@ export function SpecialistDashboard({
           {serviceRequestError && <div className="error-box inline">{serviceRequestError}</div>}
 
           {isLoadingServiceRequests ? (
-            <p className="info-box">Loading service requests...</p>
+            <p className="info-box">{commonMessages.loadingServiceRequests}</p>
           ) : serviceRequests.length === 0 ? (
             <p className="empty-state">No service requests are assigned to you yet.</p>
           ) : (
@@ -827,7 +847,7 @@ export function SpecialistDashboard({
               <p className="muted">Current working context for the selected assigned vehicle.</p>
             </div>
             {(isPollingDiagnostics || isLoadingDiagnostics) && (
-              <span className="badge">{isPollingDiagnostics ? 'Polling' : 'Loading'}</span>
+              <span className="badge">{isPollingDiagnostics ? commonMessages.polling : commonMessages.loading}</span>
             )}
           </div>
           <div className="metric-grid compact diagnostic-summary-grid">
@@ -859,7 +879,7 @@ export function SpecialistDashboard({
           title="Diagnostic telemetry history"
           description="Newest 50 telemetry records for the selected assigned vehicle."
           emptyMessage="No telemetry records are available for this assigned vehicle yet."
-          loadingMessage="Loading diagnostic telemetry..."
+          loadingMessage={commonMessages.loadingDiagnosticTelemetry}
         />
         <AlertIncidentPanel
           title="Active conditions"

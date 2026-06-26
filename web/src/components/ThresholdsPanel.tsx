@@ -1,3 +1,5 @@
+﻿import { useMessages } from '../i18n';
+import { formatStructuredLabel } from '../utils/presentation';
 import type { ThresholdRule } from '../api/types';
 
 type Props = {
@@ -11,6 +13,7 @@ export function ThresholdsPanel({
   isLoading,
   audience = 'owner',
 }: Props) {
+  const { common, structuredLabels } = useMessages();
   const description =
     audience === 'specialist'
       ? 'Technical limits used for warning and critical alert evaluation. Thresholds are read-only in this foundation step; editing will be added later with a safer access model.'
@@ -23,7 +26,7 @@ export function ThresholdsPanel({
           <h2>Monitoring thresholds</h2>
           <p className="muted">{description}</p>
         </div>
-        {isLoading && <span className="badge">Refreshing</span>}
+        {isLoading && <span className="badge">{common.refreshing}</span>}
       </div>
 
       {thresholds.length === 0 ? (
@@ -45,16 +48,16 @@ export function ThresholdsPanel({
             <tbody>
               {thresholds.map((threshold) => (
                 <tr key={`${threshold.id}-${threshold.severity}`}>
-                  <td>{threshold.metric}</td>
+                  <td>{formatStructuredLabel(threshold.metric, common.notAvailable, structuredLabels)}</td>
                   <td>
                     <span className={`status-pill ${threshold.severity}`}>
-                      {threshold.severity}
+                      {formatStructuredLabel(threshold.severity, common.notAvailable, structuredLabels)}
                     </span>
                   </td>
                   <td>
                     {formatValue(threshold.value)} {threshold.unit}
                   </td>
-                  <td>{threshold.rule_type}</td>
+                  <td>{formatStructuredLabel(threshold.rule_type, common.notAvailable, structuredLabels)}</td>
                   <td>{threshold.description}</td>
                 </tr>
               ))}

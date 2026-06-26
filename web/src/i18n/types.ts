@@ -1,5 +1,45 @@
-﻿export type Locale = 'en' | 'uk';
+export type Locale = 'en' | 'uk';
 export type LanguageMode = 'system' | Locale;
+
+export type StructuredLabelKey =
+  | 'active'
+  | 'administrator'
+  | 'assigned'
+  | 'battery_and_electrical'
+  | 'battery_voltage'
+  | 'battery_voltage_critical'
+  | 'battery_voltage_warning'
+  | 'cancelled'
+  | 'cleared'
+  | 'completed'
+  | 'critical'
+  | 'engine_diagnostics'
+  | 'engine_temperature'
+  | 'engine_temperature_critical'
+  | 'engine_temperature_warning'
+  | 'fuel_level'
+  | 'fuel_level_critical'
+  | 'fuel_level_warning'
+  | 'fuel_system'
+  | 'general_maintenance'
+  | 'high'
+  | 'in_progress'
+  | 'iot_device_setup'
+  | 'low'
+  | 'normal'
+  | 'pending'
+  | 'resolved'
+  | 'rpm'
+  | 'rpm_critical'
+  | 'rpm_warning'
+  | 'speed'
+  | 'technical_specialist'
+  | 'vehicle_owner'
+  | 'vibration_analysis'
+  | 'vibration_level'
+  | 'vibration_level_critical'
+  | 'vibration_level_warning'
+  | 'warning';
 
 type TextBlock = {
   title: string;
@@ -28,6 +68,76 @@ export type LocaleMessages = {
     account: string;
     logout: string;
     close: string;
+    refresh: string;
+    refreshing: string;
+    refreshAll: string;
+    refreshUsers: string;
+    refreshRequests: string;
+    manualRefresh: string;
+    loading: string;
+    notSet: string;
+    notAssigned: string;
+    noData: string;
+    notAvailable: string;
+    loadingStatus: string;
+    loadingIncidents: string;
+    loadingTelemetryHistory: string;
+    loadingAuditLogs: string;
+    loadingUsers: string;
+    loadingServiceRequests: string;
+    loadingAssignedVehicles: string;
+    loadingDiagnosticTelemetry: string;
+    polling: string;
+    created: string;
+    assignedAt: string;
+    started: string;
+    completedAt: string;
+    cancelledAt: string;
+    measuredAt: string;
+  };
+  structuredLabels: Record<StructuredLabelKey, string>;
+  workspace: {
+    admin: {
+      kicker: string;
+      title: string;
+      description: string;
+      sections: {
+        overview: string;
+        vehicleOnboarding: string;
+        serviceRequests: string;
+        specialistAssignments: string;
+        users: string;
+        auditLog: string;
+      };
+      metrics: {
+        vehicles: string;
+        technicalSpecialists: string;
+        openServiceRequests: string;
+        usersInCurrentFilter: string;
+      };
+    };
+    specialist: {
+      kicker: string;
+      title: string;
+      description: string;
+      sections: {
+        overview: string;
+        assignedVehicles: string;
+        diagnostics: string;
+        serviceRequests: string;
+        maintenance: string;
+        incidentResolution: string;
+      };
+      metrics: {
+        assignedVehicles: string;
+        assignedRequests: string;
+        activeConditions: string;
+        clearedIncidents: string;
+      };
+    };
+    navigationLabel: string;
+    sectionsLabel: string;
+    metricsLabel: string;
   };
   app: {
     loadingWorkspaceTitle: string;

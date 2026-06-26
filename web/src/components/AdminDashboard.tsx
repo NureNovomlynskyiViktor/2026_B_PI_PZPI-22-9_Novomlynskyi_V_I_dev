@@ -23,13 +23,13 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-const adminWorkspaceSections = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'vehicle-onboarding', label: 'Vehicle onboarding' },
-  { id: 'service-requests', label: 'Service requests' },
-  { id: 'specialist-assignments', label: 'Specialist assignments' },
-  { id: 'users', label: 'Users' },
-  { id: 'audit-log', label: 'Audit log' },
+const adminWorkspaceSectionIDs = [
+  'overview',
+  'vehicle-onboarding',
+  'service-requests',
+  'specialist-assignments',
+  'users',
+  'audit-log',
 ] as const;
 
 const supportedCompetencies = [
@@ -163,6 +163,8 @@ export function AdminDashboard({
   const localeMessages = useMessages();
   const accountMessages = localeMessages.account;
   const commonMessages = localeMessages.common;
+  const workspaceMessages = localeMessages.workspace.admin;
+  const sharedWorkspaceMessages = localeMessages.workspace;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
@@ -220,6 +222,23 @@ export function AdminDashboard({
   const [message, setMessage] = useState<string | null>(null);
   const [activeWorkspaceSection, setActiveWorkspaceSection] = useState('overview');
 
+  const adminWorkspaceSections = useMemo(
+    () =>
+      adminWorkspaceSectionIDs.map((id) => ({
+        id,
+        label:
+          id === 'vehicle-onboarding'
+            ? workspaceMessages.sections.vehicleOnboarding
+            : id === 'service-requests'
+              ? workspaceMessages.sections.serviceRequests
+              : id === 'specialist-assignments'
+                ? workspaceMessages.sections.specialistAssignments
+                : id === 'audit-log'
+                  ? workspaceMessages.sections.auditLog
+                  : workspaceMessages.sections[id],
+      })),
+    [workspaceMessages],
+  );
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === selectedVehicleID) ?? null,
     [selectedVehicleID, vehicles],
@@ -679,7 +698,7 @@ export function AdminDashboard({
 
   function specialistLabel(specialistID?: string | null) {
     if (!specialistID) {
-      return 'Not assigned';
+      return commonMessages.notAssigned;
     }
 
     const specialist = specialistsByID.get(specialistID);
@@ -1107,11 +1126,11 @@ export function AdminDashboard({
 
   return (
     <WorkspaceShell
-      eyebrow="Autonexis administration"
-      title="Administrator workspace"
-      description="Manage vehicle onboarding, assignments, users, service requests, and audit history."
+      eyebrow={workspaceMessages.kicker}
+      title={workspaceMessages.title}
+      description={workspaceMessages.description}
       userEmail={user.email}
-      userRole={user.role}
+      userRole={formatStructuredLabel(user.role, commonMessages.notAvailable, localeMessages.structuredLabels)}
       sections={adminWorkspaceSections}
       activeSection={activeWorkspaceSection}
       onSectionChange={setActiveWorkspaceSection}
@@ -1119,11 +1138,14 @@ export function AdminDashboard({
       onLogout={onLogout}
       accountLabel={accountMessages.button}
       logoutLabel={commonMessages.logout}
+      navigationLabel={sharedWorkspaceMessages.navigationLabel}
+      sectionsLabel={sharedWorkspaceMessages.sectionsLabel}
+      metricsLabel={sharedWorkspaceMessages.metricsLabel}
       metrics={[
-        { label: 'Vehicles', value: vehicles.length },
-        { label: 'Technical specialists', value: specialists.length },
-        { label: 'Open service requests', value: openServiceRequestCount },
-        { label: 'Users in current filter', value: adminUsers.length },
+        { label: workspaceMessages.metrics.vehicles, value: vehicles.length },
+        { label: workspaceMessages.metrics.technicalSpecialists, value: specialists.length },
+        { label: workspaceMessages.metrics.openServiceRequests, value: openServiceRequestCount },
+        { label: workspaceMessages.metrics.usersInCurrentFilter, value: adminUsers.length },
       ]}
     >
       {error && <p className="error-box">{error}</p>}
@@ -1145,7 +1167,7 @@ export function AdminDashboard({
               type="button"
               onClick={() => void handleRefresh()}
             >
-              {isLoading ? 'Refreshing...' : 'Refresh all'}
+              {isLoading ? commonMessages.refreshing : commonMessages.refreshAll}
             </button>
           </div>
 
@@ -1249,7 +1271,7 @@ export function AdminDashboard({
             type="button"
             onClick={() => void handleRefreshAdminUsers()}
           >
-            {isLoadingAdminUsers ? 'Refreshing...' : 'Refresh users'}
+            {isLoadingAdminUsers ? commonMessages.refreshing : commonMessages.refreshUsers}
           </button>
         </div>
 
@@ -1382,7 +1404,7 @@ export function AdminDashboard({
         )}
 
         {isLoadingAdminUsers ? (
-          <p className="info-box">Loading users...</p>
+          <p className="info-box">{commonMessages.loadingUsers}</p>
         ) : adminUsers.length === 0 ? (
           <div className="empty-state">
             <p>No users match the selected filters.</p>
@@ -1530,7 +1552,7 @@ export function AdminDashboard({
           </div>
 
           {isLoadingServiceRequests ? (
-            <p className="info-box">Loading service requests...</p>
+            <p className="info-box">{commonMessages.loadingServiceRequests}</p>
           ) : serviceRequests.length === 0 ? (
             <p className="empty-state">
               No service requests match the selected filter.
@@ -1847,7 +1869,7 @@ export function AdminDashboard({
                   on vehicle alerts.
                 </p>
               </div>
-              {isLoadingCompetencies && <span className="badge">Refreshing</span>}
+              {isLoadingCompetencies && <span className="badge">{commonMessages.refreshing}</span>}
             </div>
 
             <label className="select-label">
@@ -1916,7 +1938,7 @@ export function AdminDashboard({
                   <p className="muted">Select a vehicle to manage access.</p>
                 )}
               </div>
-              {isLoadingAssignments && <span className="badge">Refreshing</span>}
+              {isLoadingAssignments && <span className="badge">{commonMessages.refreshing}</span>}
             </div>
 
             <div className="form-grid">
@@ -1966,7 +1988,7 @@ export function AdminDashboard({
                   specialist competencies. Administrator makes the final assignment.
                 </p>
               </div>
-              {isLoadingRecommendations && <span className="badge">Refreshing</span>}
+              {isLoadingRecommendations && <span className="badge">{commonMessages.refreshing}</span>}
             </div>
 
             {recommendations.length === 0 ? (

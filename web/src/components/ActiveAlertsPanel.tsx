@@ -1,3 +1,4 @@
+﻿import { useMessages } from '../i18n';
 import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type { Alert } from '../api/types';
 
@@ -14,6 +15,8 @@ export function ActiveAlertsPanel({
   resolvingAlertID,
   onResolve,
 }: Props) {
+  const { common, structuredLabels } = useMessages();
+
   return (
     <section className="panel">
       <div className="panel-header">
@@ -23,7 +26,7 @@ export function ActiveAlertsPanel({
             Owner-protected alert lifecycle for the selected vehicle.
           </p>
         </div>
-        {isLoading && <span className="badge">Refreshing</span>}
+        {isLoading && <span className="badge">{common.refreshing}</span>}
       </div>
 
       {alerts.length === 0 ? (
@@ -34,15 +37,15 @@ export function ActiveAlertsPanel({
             <article className="alert-card" key={alert.id}>
               <div>
                 <div className="alert-title-row">
-                  <strong>{formatStructuredLabel(alert.type)}</strong>
+                  <strong>{formatStructuredLabel(alert.type, common.notAvailable, structuredLabels)}</strong>
                   <span className={`status-pill ${alert.severity}`}>
-                    {formatStructuredLabel(alert.severity)}
+                    {formatStructuredLabel(alert.severity, common.notAvailable, structuredLabels)}
                   </span>
                 </div>
                 <p>{alert.message}</p>
                 {alert.recommendation && <small>{alert.recommendation}</small>}
                 <small>
-                  Created at {formatTimestamp(alert.created_at)}
+                  {common.created} {formatTimestamp(alert.created_at, common.notAvailable)}
                 </small>
               </div>
               <button

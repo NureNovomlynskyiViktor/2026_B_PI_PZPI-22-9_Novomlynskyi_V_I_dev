@@ -24,6 +24,9 @@ type WorkspaceShellProps = {
   onLogout: () => void;
   accountLabel: string;
   logoutLabel: string;
+  navigationLabel: string;
+  sectionsLabel: string;
+  metricsLabel: string;
   metrics?: ReadonlyArray<WorkspaceMetric>;
   children: ReactNode;
 };
@@ -41,14 +44,17 @@ export function WorkspaceShell({
   onLogout,
   accountLabel,
   logoutLabel,
+  navigationLabel,
+  sectionsLabel,
+  metricsLabel,
   metrics = [],
   children,
 }: WorkspaceShellProps) {
   return (
     <main className="workspace-shell">
-      <aside className="workspace-sidebar" aria-label="Workspace navigation">
+      <aside className="workspace-sidebar" aria-label={navigationLabel}>
         <BrandMark mode="full" size={42} label="Autonexis" />
-        <nav className="workspace-nav" aria-label={`${title} sections`}>
+        <nav className="workspace-nav" aria-label={sectionsLabel.replace('{title}', title)}>
           {sections.map((section) => (
             <button
               className={section.id === activeSection ? 'active' : undefined}
@@ -82,7 +88,7 @@ export function WorkspaceShell({
         </header>
 
         {metrics.length > 0 && (
-          <div className="workspace-metrics" aria-label="Workspace metrics">
+          <div className="workspace-metrics" aria-label={metricsLabel}>
             {metrics.map((metric) => (
               <article className="metric-card" key={metric.label}>
                 <span>{metric.label}</span>

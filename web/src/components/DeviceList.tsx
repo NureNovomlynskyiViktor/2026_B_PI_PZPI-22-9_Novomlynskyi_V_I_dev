@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n';
 import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type { Device } from '../api/types';
 
@@ -6,6 +7,7 @@ type Props = {
 };
 
 export function DeviceList({ devices }: Props) {
+  const { common, structuredLabels } = useMessages();
   return (
     <section className="panel">
       <h2>Assigned devices</h2>
@@ -26,11 +28,11 @@ export function DeviceList({ devices }: Props) {
               {devices.map((device) => (
                 <tr key={device.id}>
                   <td>{device.device_uid}</td>
-                  <td>{device.name ?? '-'}</td>
+                  <td>{device.name ?? common.notSet}</td>
                   <td>
-                    <span className="badge">{formatStructuredLabel(device.status)}</span>
+                    <span className="badge">{formatStructuredLabel(device.status, common.notAvailable, structuredLabels)}</span>
                   </td>
-                  <td>{formatTimestamp(device.last_seen_at, '-')}</td>
+                  <td>{formatTimestamp(device.last_seen_at, common.notAvailable)}</td>
                 </tr>
               ))}
             </tbody>

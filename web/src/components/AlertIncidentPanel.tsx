@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+﻿import type { ReactNode } from 'react';
 import type { Alert } from '../api/types';
+import { useMessages } from '../i18n';
 import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 
 type AlertIncidentPanelProps = {
@@ -19,17 +20,14 @@ type AlertIncidentPanelProps = {
 
 const knownAlertStatuses = new Set(['active', 'cleared', 'resolved']);
 
-export function formatAlertParameter(parameter: string) {
-  return formatStructuredLabel(parameter);
+export function formatAlertParameter(parameter: string, labels?: Partial<Record<string, string>>) {
+  return formatStructuredLabel(parameter, undefined, labels);
 }
 
-export function formatAlertTimestamp(timestamp: string | null) {
-  return formatTimestamp(timestamp, 'not recorded');
+export function formatAlertTimestamp(timestamp: string | null, fallback = 'not recorded') {
+  return formatTimestamp(timestamp, fallback);
 }
 
-function formatLabel(value: string | null) {
-  return formatStructuredLabel(value, 'not reported').toLowerCase();
-}
 function statusClass(status: string) {
   return knownAlertStatuses.has(status) ? status : 'unknown';
 }
@@ -57,6 +55,11 @@ export function AlertIncidentPanel({
   renderAction,
   renderExtra,
 }: AlertIncidentPanelProps) {
+  const { common, structuredLabels } = useMessages();
+  const label = (value: string | null) =>
+    formatStructuredLabel(value, common.notAvailable, structuredLabels).toLowerCase();
+  const timestamp = (value: string | null) => formatTimestamp(value, common.notAvailable);
+
   return (
     <section className="panel">
       <div className="panel-header">
@@ -64,11 +67,11 @@ export function AlertIncidentPanel({
           <h2>{title}</h2>
           <p className="muted">{description}</p>
         </div>
-        {isRefreshing && <span className="badge">Refreshing</span>}
+        {isRefreshing && <span className="badge">{common.refreshing}</span>}
       </div>
 
       {isLoading && alerts.length === 0 ? (
-        <p className="info-box">Loading incidents...</p>
+        <p className="info-box">{common.loadingIncidents}</p>
       ) : alerts.length === 0 ? (
         <p className="empty-state">{emptyMessage}</p>
       ) : (
@@ -77,12 +80,12 @@ export function AlertIncidentPanel({
             <article className="alert-card" key={alert.id}>
               <div>
                 <div className="alert-title-row">
-                  <strong>{formatAlertParameter(alert.type)}</strong>
+                  <strong>{formatAlertParameter(alert.type, structuredLabels)}</strong>
                   <span className={`alert-status-pill ${statusClass(alert.status)}`}>
-                    {formatLabel(alert.status)}
+                    {label(alert.status)}
                   </span>
                   <span className={`status-pill ${alert.severity}`}>
-                    max {formatLabel(alert.severity)}
+                    max {label(alert.severity)}
                   </span>
                   {alert.status === 'active' && (
                     <span
@@ -90,7 +93,7 @@ export function AlertIncidentPanel({
                         alert.current_severity ?? 'unknown'
                       }`}
                     >
-                      current {formatLabel(alert.current_severity)}
+                      current {label(alert.current_severity)}
                     </span>
                   )}
                 </div>
@@ -101,27 +104,25 @@ export function AlertIncidentPanel({
                     <strong>{alert.occurrence_count}</strong>
                   </span>
                   <span>
-                    Created
-                    <strong>{formatAlertTimestamp(alert.created_at)}</strong>
+                    {common.created}
+                    <strong>{timestamp(alert.created_at)}</strong>
                   </span>
                   {alert.last_triggered_at && (
                     <span>
                       Last triggered
-                      <strong>
-                        {formatAlertTimestamp(alert.last_triggered_at)}
-                      </strong>
+                      <strong>{timestamp(alert.last_triggered_at)}</strong>
                     </span>
                   )}
                   {alert.cleared_at && (
                     <span>
-                      Cleared
-                      <strong>{formatAlertTimestamp(alert.cleared_at)}</strong>
+                      {structuredLabels.cleared}
+                      <strong>{timestamp(alert.cleared_at)}</strong>
                     </span>
                   )}
                   {alert.resolved_at && (
                     <span>
-                      Resolved
-                      <strong>{formatAlertTimestamp(alert.resolved_at)}</strong>
+                      {structuredLabels.resolved}
+                      <strong>{timestamp(alert.resolved_at)}</strong>
                     </span>
                   )}
                 </div>

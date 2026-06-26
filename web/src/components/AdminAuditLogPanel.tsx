@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
+import { useMessages } from '../i18n';
 import type { AdminAuditFilters, AdminAuditListResponse } from '../api/types';
 import { formatRoleLabel, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 
@@ -44,6 +45,7 @@ export function AdminAuditLogPanel({
   refreshKey,
   onSessionExpired,
 }: Props) {
+  const { common, structuredLabels } = useMessages();
   const [draft, setDraft] = useState<FilterDraft>(emptyDraft);
   const [appliedFilters, setAppliedFilters] =
     useState<AdminAuditFilters>({});
@@ -56,13 +58,13 @@ export function AdminAuditLogPanel({
   const pagination = response?.pagination;
   const rangeLabel = useMemo(() => {
     if (!pagination || pagination.total === 0) {
-      return 'No records';
+      return common.noData;
     }
 
     const start = pagination.offset + 1;
     const end = Math.min(pagination.offset + pagination.limit, pagination.total);
     return `${start}-${end} of ${pagination.total}`;
-  }, [pagination]);
+  }, [common.noData, pagination]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -147,7 +149,7 @@ export function AdminAuditLogPanel({
           type="button"
           onClick={handleRefresh}
         >
-          {isLoading ? 'Refreshing...' : 'Refresh'}
+          {isLoading ? common.refreshing : common.refresh}
         </button>
       </div>
 
@@ -227,7 +229,7 @@ export function AdminAuditLogPanel({
       {error && <p className="error-box">{error}</p>}
 
       {isLoading ? (
-        <p className="info-box">Loading audit logs...</p>
+        <p className="info-box">{common.loadingAuditLogs}</p>
       ) : response && response.items.length === 0 ? (
         <p className="empty-state">No audit log records match the filters.</p>
       ) : response ? (
@@ -254,7 +256,7 @@ export function AdminAuditLogPanel({
                           </strong>
                           <small>{item.actor.email}</small>
                           <span className="badge">
-                            {formatRoleLabel(item.actor.role)}
+                            {formatRoleLabel(item.actor.role, structuredLabels)}
                           </span>
                         </div>
                       ) : (
@@ -267,10 +269,10 @@ export function AdminAuditLogPanel({
                       </span>
                     </td>
                     <td>
-                      <strong>{formatStructuredLabel(item.entity_type)}</strong>
-                      <small>{item.entity_id ?? 'No entity ID'}</small>
+                      <strong>{formatStructuredLabel(item.entity_type, common.notAvailable, structuredLabels)}</strong>
+                      <small>{item.entity_id ?? common.notAvailable}</small>
                     </td>
-                    <td>{formatTimestamp(item.created_at)}</td>
+                    <td>{formatTimestamp(item.created_at, common.notAvailable)}</td>
                     <td>
                       <details className="metadata-details">
                         <summary>View JSON</summary>

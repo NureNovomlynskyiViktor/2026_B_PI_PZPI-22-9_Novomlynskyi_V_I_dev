@@ -1,3 +1,4 @@
+import { useMessages } from '../i18n';
 import { formatNumberWithUnit, formatTimestamp } from '../utils/presentation';
 import type { TelemetryRecord } from '../api/types';
 
@@ -48,32 +49,34 @@ export function TelemetryHistory({
   title = 'Telemetry history',
   description = 'Newest records for the selected vehicle.',
   emptyMessage = 'No telemetry records yet. Send demo telemetry for the selected device to fill this table.',
-  loadingMessage = 'Loading telemetry history...',
+  loadingMessage,
 }: Props) {
+  const { common, structuredLabels } = useMessages();
+  const initialLoadingMessage = loadingMessage ?? common.loadingTelemetryHistory;
   const latest = records[0];
   const previous = records[1];
   const summaries: MetricSummary[] = latest
     ? [
         {
-          label: 'Temperature',
+          label: structuredLabels.engine_temperature,
           value: latest.engine_temperature,
           previous: previous?.engine_temperature,
           unit: '\u00b0C',
         },
         {
-          label: 'RPM',
+          label: structuredLabels.rpm,
           value: latest.rpm,
           previous: previous?.rpm,
           unit: 'rpm',
         },
         {
-          label: 'Speed',
+          label: structuredLabels.speed,
           value: latest.speed,
           previous: previous?.speed,
           unit: 'km/h',
         },
         {
-          label: 'Fuel',
+          label: structuredLabels.fuel_level,
           value: latest.fuel_level,
           previous: previous?.fuel_level,
           unit: '%',
@@ -88,7 +91,7 @@ export function TelemetryHistory({
           <h2>{title}</h2>
           <p className="muted">{description}</p>
         </div>
-        {isLoading && <span className="badge">Refreshing</span>}
+        {isLoading && <span className="badge">{common.refreshing}</span>}
       </div>
 
       {summaries.length > 0 && (
@@ -108,7 +111,7 @@ export function TelemetryHistory({
       )}
 
       {isLoading && records.length === 0 ? (
-        <p className="info-box">{loadingMessage}</p>
+        <p className="info-box">{initialLoadingMessage}</p>
       ) : records.length === 0 ? (
         <p className="empty-state">{emptyMessage}</p>
       ) : (
@@ -116,19 +119,19 @@ export function TelemetryHistory({
           <table>
             <thead>
               <tr>
-                <th>Measured at</th>
+                <th>{common.measuredAt}</th>
                 <th>Temp</th>
-                <th>Battery</th>
-                <th>Vibration</th>
-                <th>RPM</th>
-                <th>Speed</th>
-                <th>Fuel</th>
+                <th>{structuredLabels.battery_voltage}</th>
+                <th>{structuredLabels.vibration_level}</th>
+                <th>{structuredLabels.rpm}</th>
+                <th>{structuredLabels.speed}</th>
+                <th>{structuredLabels.fuel_level}</th>
               </tr>
             </thead>
             <tbody>
               {records.map((record) => (
                 <tr key={record.id}>
-                  <td>{formatTimestamp(record.measured_at)}</td>
+                  <td>{formatTimestamp(record.measured_at, common.notAvailable)}</td>
                   <td>{formatNumberWithUnit(record.engine_temperature, '\u00b0C')}</td>
                   <td>{formatNumber(record.battery_voltage)} V</td>
                   <td>{formatNumber(record.vibration_level)}</td>
