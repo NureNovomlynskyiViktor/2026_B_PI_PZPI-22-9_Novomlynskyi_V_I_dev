@@ -2190,6 +2190,87 @@ html {
   margin: 0;
 }
 
+
+.telemetry-trends-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.telemetry-trends-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.telemetry-trend-card {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.telemetry-trend-card-header {
+  align-items: start;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.telemetry-trend-card-header span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 800;
+}
+
+.telemetry-trend-card-header strong {
+  color: var(--color-text-primary);
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+.telemetry-trend-chart {
+  background: linear-gradient(180deg, var(--color-surface), var(--color-surface-muted));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  height: 86px;
+  width: 100%;
+}
+
+.telemetry-trend-grid-line {
+  stroke: var(--color-border);
+  stroke-dasharray: 4 5;
+  stroke-width: 1;
+}
+
+.telemetry-trend-line {
+  stroke: var(--color-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.telemetry-trend-marker {
+  fill: var(--color-accent-text);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.telemetry-trend-empty {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  display: grid;
+  font-size: var(--font-size-sm);
+  min-height: 86px;
+  padding: var(--space-3);
+  text-align: center;
+}
+
 .specialist-diagnostic-summary .metric-card strong {
   font-size: 1rem;
   line-height: 1.25;
@@ -2231,6 +2312,10 @@ html {
 }
 
 @media (max-width: 920px) {
+  .telemetry-trends-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .specialist-request-card,
   .specialist-request-card.readonly,
   .specialist-request-card.actionable,
@@ -2510,6 +2595,10 @@ html {
 }
 
 @media (max-width: 640px) {
+  .telemetry-trends-grid {
+    grid-template-columns: 1fr;
+  }
+
   .auth-layout {
     align-items: flex-start;
     padding: 12px;

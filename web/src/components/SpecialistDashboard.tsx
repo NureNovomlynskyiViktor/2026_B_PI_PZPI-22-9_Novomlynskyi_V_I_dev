@@ -21,6 +21,7 @@ import {
 } from './AlertIncidentPanel';
 import { StatusPanel } from './StatusPanel';
 import { TelemetryHistory } from './TelemetryHistory';
+import { TelemetryTrendsPanel } from './TelemetryTrendsPanel';
 import { ThresholdsPanel } from './ThresholdsPanel';
 import { VehicleList } from './VehicleList';
 import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
@@ -893,6 +894,7 @@ export function SpecialistDashboard({
         )}
         <ThresholdsPanel thresholds={thresholds} isLoading={isLoadingVehicle} audience="specialist" />
         {diagnosticError && <div className="error-box inline">{diagnosticError}</div>}
+        <TelemetryTrendsPanel records={telemetryHistory} isLoading={isLoadingDiagnostics} />
         <TelemetryHistory
           records={telemetryHistory}
           isLoading={isLoadingDiagnostics}
