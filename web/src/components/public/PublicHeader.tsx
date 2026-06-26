@@ -1,6 +1,7 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { navigatePublic } from '../../navigation/publicNavigation';
 import type { LocaleMessages } from '../../i18n';
+import { AppearanceSelector } from '../appearance/AppearanceSelector';
 import { BrandMark } from '../brand';
 import { LanguageSelector } from '../i18n/LanguageSelector';
 
@@ -45,6 +46,7 @@ export function PublicHeader({ navigation }: Props) {
           <a href="#how-it-works" onClick={closeMenu}>{navigation.howItWorks}</a>
           <a href="#connect" onClick={closeMenu}>{navigation.connectVehicle}</a>
           <LanguageSelector className="public-language-selector" />
+          <AppearanceSelector className="public-language-selector" />
           <button className="primary-button public-signin-button" type="button" onClick={goToLogin}>
             {navigation.signIn}
           </button>

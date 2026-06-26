@@ -11,6 +11,12 @@ export const en = {
     english: 'English',
     ukrainian: 'Українська',
   },
+  appearance: {
+    label: 'Appearance',
+    system: 'System default',
+    light: 'Light',
+    dark: 'Dark',
+  },
   common: {
     account: 'Account',
     logout: 'Log out',

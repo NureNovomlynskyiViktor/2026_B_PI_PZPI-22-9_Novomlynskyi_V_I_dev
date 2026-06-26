@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { AuthResponse } from '../api/types';
 import { useMessages } from '../i18n';
 import { navigatePublic } from '../navigation/publicNavigation';
+import { AppearanceSelector } from './appearance/AppearanceSelector';
 import { GoogleSignInButton } from './auth/GoogleSignInButton';
 import { BrandMark } from './brand';
 import { LanguageSelector } from './i18n/LanguageSelector';
@@ -129,7 +130,10 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
 
         {sessionMessage && <p className="info-box">{sessionMessage}</p>}
 
-        <LanguageSelector className="auth-language-selector" />
+        <div className="auth-preference-grid">
+          <LanguageSelector className="auth-language-selector" />
+          <AppearanceSelector className="auth-language-selector" />
+        </div>
 
         <div className="tab-row" role="tablist" aria-label={authMessages.modeLabel}>
           <button

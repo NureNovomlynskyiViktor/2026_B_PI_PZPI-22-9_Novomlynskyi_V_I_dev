@@ -64,6 +64,12 @@ export type LocaleMessages = {
     english: string;
     ukrainian: string;
   };
+  appearance: {
+    label: string;
+    system: string;
+    light: string;
+    dark: string;
+  };
   common: {
     account: string;
     logout: string;

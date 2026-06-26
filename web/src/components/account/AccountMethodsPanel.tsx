@@ -1,7 +1,8 @@
-﻿import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../../api/client';
 import type { AuthenticationMethods, User } from '../../api/types';
 import { useMessages } from '../../i18n';
+import { AppearanceSelector } from '../appearance/AppearanceSelector';
 import { GoogleSignInButton } from '../auth/GoogleSignInButton';
 import { LanguageSelector } from '../i18n/LanguageSelector';
 
@@ -144,8 +145,9 @@ export function AccountMethodsPanel({
           </div>
         </div>
 
-        <div className="account-preference-section">
+        <div className="account-preference-section account-preference-grid">
           <LanguageSelector />
+          <AppearanceSelector />
         </div>
 
         {isLoading ? (

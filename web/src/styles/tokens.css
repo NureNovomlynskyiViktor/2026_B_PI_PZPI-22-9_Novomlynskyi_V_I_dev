@@ -25,6 +25,7 @@
   --color-primary-border: #bfdbfe;
   --color-primary-text: #1d4ed8;
   --color-on-primary: #ffffff;
+  --color-on-danger: #ffffff;
   --color-accent-surface: #e0f2fe;
   --color-accent-text: #0369a1;
 
@@ -98,6 +99,7 @@
   --color-primary-border: #2563eb;
   --color-primary-text: #bfdbfe;
   --color-on-primary: #0b132b;
+  --color-on-danger: #ffffff;
   --color-accent-surface: #12304f;
   --color-accent-text: #bae6fd;
 

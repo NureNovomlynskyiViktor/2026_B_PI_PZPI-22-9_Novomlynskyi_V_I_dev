@@ -11,6 +11,12 @@ export const uk = {
     english: 'English',
     ukrainian: 'Українська',
   },
+  appearance: {
+    label: 'Вигляд',
+    system: 'Системна',
+    light: 'Світла',
+    dark: 'Темна',
+  },
   common: {
     account: 'Акаунт',
     logout: 'Вийти',
