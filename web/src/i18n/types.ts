@@ -1,4 +1,5 @@
-export type Locale = 'en' | 'uk';
+﻿export type Locale = 'en' | 'uk';
+export type LanguageMode = 'system' | Locale;
 
 type TextBlock = {
   title: string;
@@ -17,8 +18,40 @@ export type LocaleMessages = {
     name: string;
     purpose: string;
   };
+  language: {
+    label: string;
+    system: string;
+    english: string;
+    ukrainian: string;
+  };
+  common: {
+    account: string;
+    logout: string;
+    close: string;
+  };
+  app: {
+    loadingWorkspaceTitle: string;
+    loadingWorkspaceBody: string;
+    sessionErrorTitle: string;
+    sessionExpired: string;
+    failedToLoadUser: string;
+    backToLogin: string;
+  };
   auth: {
+    brandHeading: string;
+    brandBody: string;
     emailDivider: string;
+    modeLabel: string;
+    loginTab: string;
+    registerTab: string;
+    emailLabel: string;
+    passwordLabel: string;
+    firstNameLabel: string;
+    lastNameLabel: string;
+    submitLogin: string;
+    submitRegister: string;
+    submitting: string;
+    failed: string;
     googleRegionLabel: string;
     googleLoading: string;
     googleExchangeInProgress: string;
@@ -50,7 +83,14 @@ export type LocaleMessages = {
     googleExchangeInProgress: string;
     googleUnavailable: string;
     googleInvalidCredential: string;
-  };  landing: {
+    roles: {
+      vehicleOwner: string;
+      technicalSpecialist: string;
+      administrator: string;
+      unknown: string;
+    };
+  };
+  landing: {
     navigation: {
       ariaLabel: string;
       menu: string;
@@ -114,5 +154,33 @@ export type LocaleMessages = {
       navigationLabel: string;
       copyright: string;
     };
+  };
+  ownerOnboarding: {
+    account: string;
+    logout: string;
+    eyebrow: string;
+    heading: string;
+    body: string;
+    signedInAs: string;
+    downloadKicker: string;
+    downloadHeading: string;
+    qrAlt: string;
+    qrPreparing: string;
+    qrError: string;
+    downloadAction: string;
+    downloadNote: string;
+    apkNotConfigured: string;
+    distinctionKicker: string;
+    distinctionHeading: string;
+    apkQrTitle: string;
+    apkQrBody: string;
+    activationQrTitle: string;
+    activationQrBody: string;
+    setupKicker: string;
+    setupHeading: string;
+    steps: ReadonlyArray<TextBlock>;
+    iotKicker: string;
+    iotHeading: string;
+    iotBody: string;
   };
 };

@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BrandMark } from './brand';
 
 type WorkspaceSectionItem = {
@@ -23,6 +23,7 @@ type WorkspaceShellProps = {
   onOpenAccount: () => void;
   onLogout: () => void;
   accountLabel: string;
+  logoutLabel: string;
   metrics?: ReadonlyArray<WorkspaceMetric>;
   children: ReactNode;
 };
@@ -39,6 +40,7 @@ export function WorkspaceShell({
   onOpenAccount,
   onLogout,
   accountLabel,
+  logoutLabel,
   metrics = [],
   children,
 }: WorkspaceShellProps) {
@@ -74,7 +76,7 @@ export function WorkspaceShell({
               {accountLabel}
             </button>
             <button className="secondary-button" type="button" onClick={onLogout}>
-              Logout
+              {logoutLabel}
             </button>
           </div>
         </header>

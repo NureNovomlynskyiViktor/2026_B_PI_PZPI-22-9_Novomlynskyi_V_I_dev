@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
-import { messages, defaultLocale } from '../i18n';
+import { useMessages } from '../i18n';
 import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import type {
   Alert,
@@ -34,8 +34,6 @@ type Props = {
   onOpenAccount: () => void;
   onSessionExpired: () => void;
 };
-
-const accountMessages = messages[defaultLocale].account;
 
 const specialistWorkspaceSections = [
   { id: 'overview', label: 'Overview' },
@@ -80,6 +78,9 @@ export function SpecialistDashboard({
   onOpenAccount,
   onSessionExpired,
 }: Props) {
+  const localeMessages = useMessages();
+  const accountMessages = localeMessages.account;
+  const commonMessages = localeMessages.common;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -684,6 +685,7 @@ export function SpecialistDashboard({
       onOpenAccount={onOpenAccount}
       onLogout={onLogout}
       accountLabel={accountMessages.button}
+      logoutLabel={commonMessages.logout}
       metrics={[
         { label: 'Assigned vehicles', value: vehicles.length },
         { label: 'Assigned requests', value: serviceRequests.length },

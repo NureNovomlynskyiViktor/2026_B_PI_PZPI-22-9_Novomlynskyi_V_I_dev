@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
-import { messages, defaultLocale } from '../i18n';
+import { useMessages } from '../i18n';
 import { formatRoleLabel, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { WorkspaceSection, WorkspaceShell } from './WorkspaceShell';
@@ -22,8 +22,6 @@ type Props = {
   onOpenAccount: () => void;
   onSessionExpired: () => void;
 };
-
-const accountMessages = messages[defaultLocale].account;
 
 const adminWorkspaceSections = [
   { id: 'overview', label: 'Overview' },
@@ -162,6 +160,9 @@ export function AdminDashboard({
   onOpenAccount,
   onSessionExpired,
 }: Props) {
+  const localeMessages = useMessages();
+  const accountMessages = localeMessages.account;
+  const commonMessages = localeMessages.common;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [specialists, setSpecialists] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<SpecialistAssignment[]>([]);
@@ -1117,6 +1118,7 @@ export function AdminDashboard({
       onOpenAccount={onOpenAccount}
       onLogout={onLogout}
       accountLabel={accountMessages.button}
+      logoutLabel={commonMessages.logout}
       metrics={[
         { label: 'Vehicles', value: vehicles.length },
         { label: 'Technical specialists', value: specialists.length },

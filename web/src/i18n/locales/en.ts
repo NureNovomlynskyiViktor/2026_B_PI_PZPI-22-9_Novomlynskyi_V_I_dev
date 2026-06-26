@@ -1,12 +1,44 @@
-import type { LocaleMessages } from '../types';
+﻿import type { LocaleMessages } from '../types';
 
 export const en = {
   brand: {
     name: 'Autonexis',
     purpose: 'Vehicle technical condition monitoring',
   },
+  language: {
+    label: 'Language',
+    system: 'System default',
+    english: 'English',
+    ukrainian: 'Українська',
+  },
+  common: {
+    account: 'Account',
+    logout: 'Log out',
+    close: 'Close',
+  },
+  app: {
+    loadingWorkspaceTitle: 'Loading workspace...',
+    loadingWorkspaceBody: 'Checking your role and access permissions.',
+    sessionErrorTitle: 'Session error',
+    sessionExpired: 'Your session expired. Please sign in again.',
+    failedToLoadUser: 'Failed to load user',
+    backToLogin: 'Back to login',
+  },
   auth: {
+    brandHeading: 'Vehicle technical condition monitoring',
+    brandBody: 'Sign in to view your vehicles, IoT devices, telemetry, alerts, and current status.',
     emailDivider: 'or continue with email',
+    modeLabel: 'Authentication mode',
+    loginTab: 'Login',
+    registerTab: 'Register',
+    emailLabel: 'Email',
+    passwordLabel: 'Password',
+    firstNameLabel: 'First name',
+    lastNameLabel: 'Last name',
+    submitLogin: 'Login',
+    submitRegister: 'Create account',
+    submitting: 'Please wait...',
+    failed: 'Authentication failed',
     googleRegionLabel: 'Google sign-in',
     googleLoading: 'Loading Google sign-in...',
     googleExchangeInProgress: 'Signing in with Google...',
@@ -38,6 +70,12 @@ export const en = {
     googleExchangeInProgress: 'Connecting Google account...',
     googleUnavailable: 'Google linking is temporarily unavailable.',
     googleInvalidCredential: 'Google did not return a valid credential. Please try again.',
+    roles: {
+      vehicleOwner: 'Vehicle owner',
+      technicalSpecialist: 'Technical specialist',
+      administrator: 'Administrator',
+      unknown: 'Unknown role',
+    },
   },
   landing: {
     navigation: {
@@ -65,7 +103,7 @@ export const en = {
       overallStatus: 'Overall status: Normal',
       updated: 'Updated a few seconds ago',
       metrics: [
-        { label: 'Engine temperature', value: '84.9 °C' },
+        { label: 'Engine temperature', value: '84.9 \u00b0C' },
         { label: 'Battery voltage', value: '12.6 V' },
         { label: 'Vibration level', value: '0.8' },
       ],
@@ -188,7 +226,56 @@ export const en = {
     footer: {
       description: 'Vehicle telemetry, incident tracking, service requests, and specialist-confirmed resolution in one monitoring workflow.',
       navigationLabel: 'Footer navigation',
-      copyright: '© {year} Autonexis. All rights reserved.',
+      copyright: '\u00a9 {year} Autonexis. All rights reserved.',
     },
+  },
+  ownerOnboarding: {
+    account: 'Account',
+    logout: 'Log out',
+    eyebrow: 'Owner mobile onboarding',
+    heading: 'Use Autonexis from the Android app.',
+    body: 'Web is the onboarding and information channel for vehicle owners. Your daily monitoring workspace is the Android app, where vehicles, telemetry, alerts, service requests, notifications, and maintenance history are available.',
+    signedInAs: 'Signed in as',
+    downloadKicker: 'Download channel',
+    downloadHeading: 'Download Android app',
+    qrAlt: 'QR code for downloading the Autonexis demo Android APK',
+    qrPreparing: 'Preparing APK QR...',
+    qrError: 'Could not generate the APK download QR for this environment.',
+    downloadAction: 'Download APK',
+    downloadNote: 'This QR downloads the demo Android APK. It does not connect a vehicle.',
+    apkNotConfigured: 'Demo APK link is not configured for this environment.',
+    distinctionKicker: 'Two different QR codes',
+    distinctionHeading: 'APK download QR and vehicle activation QR are not the same.',
+    apkQrTitle: 'APK QR',
+    apkQrBody: 'Downloads the Android application package for this demo environment.',
+    activationQrTitle: 'Vehicle activation QR',
+    activationQrBody: 'Connects one registered vehicle and IoT module to your authenticated owner account.',
+    setupKicker: 'Owner setup',
+    setupHeading: 'Five steps to start monitoring.',
+    steps: [
+      {
+        title: 'Download Android app',
+        body: 'Install the Autonexis owner app on your Android phone. The mobile app is the owner workspace for vehicles, telemetry, alerts, service requests, notifications, and maintenance history.',
+      },
+      {
+        title: 'Install and sign in',
+        body: 'Sign in with your Autonexis owner account. New Google accounts are created as vehicle-owner accounts; administrator and specialist access is provided separately.',
+      },
+      {
+        title: 'Get vehicle activation QR from administrator',
+        body: 'A service center or administrator registers the vehicle and IoT module first, then issues a one-time vehicle activation QR for that specific vehicle.',
+      },
+      {
+        title: 'Scan activation QR in Android',
+        body: 'Use Connect vehicle in the Android app to scan the activation QR. This connects the registered vehicle to your owner account.',
+      },
+      {
+        title: 'Start monitoring',
+        body: 'After the IoT module starts sending telemetry, the Android app shows current status, incidents, service requests, notifications, and maintenance history.',
+      },
+    ],
+    iotKicker: 'IoT setup',
+    iotHeading: 'The IoT module is prepared by the administrator or service center.',
+    iotBody: 'In production, the vehicle device is installed and registered before the owner receives an activation QR. In the bachelor-project demo, this device can be represented by the verified Wokwi/ESP32 simulator publishing telemetry through MQTT.',
   },
 } satisfies LocaleMessages;

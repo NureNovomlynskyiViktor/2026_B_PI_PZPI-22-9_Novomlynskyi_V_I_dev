@@ -1,4 +1,4 @@
-import { defaultLocale, messages } from '../../i18n';
+import { useMessages } from '../../i18n';
 import { navigatePublic } from '../../navigation/publicNavigation';
 import { PublicFooter } from './PublicFooter';
 import { PublicHeader } from './PublicHeader';
@@ -36,7 +36,7 @@ function CapabilityIcon({ index }: { index: number }) {
 }
 
 export function LandingPage() {
-  const t = messages[defaultLocale].landing;
+  const t = useMessages().landing;
   const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
 
   return (

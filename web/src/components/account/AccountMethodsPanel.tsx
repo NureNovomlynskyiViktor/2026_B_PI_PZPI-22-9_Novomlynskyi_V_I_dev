@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../../api/client';
 import type { AuthenticationMethods, User } from '../../api/types';
-import { messages, defaultLocale } from '../../i18n';
+import { useMessages } from '../../i18n';
 import { GoogleSignInButton } from '../auth/GoogleSignInButton';
+import { LanguageSelector } from '../i18n/LanguageSelector';
 
 type Props = {
   token: string;
@@ -11,7 +12,6 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-const accountMessages = messages[defaultLocale].account;
 const googleClientID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
 export function AccountMethodsPanel({
@@ -20,6 +20,7 @@ export function AccountMethodsPanel({
   onClose,
   onSessionExpired,
 }: Props) {
+  const accountMessages = useMessages().account;
   const headingID = useId();
   const linkInFlightRef = useRef(false);
   const [methods, setMethods] = useState<AuthenticationMethods | null>(null);
@@ -45,7 +46,7 @@ export function AccountMethodsPanel({
     } finally {
       setIsLoading(false);
     }
-  }, [onSessionExpired, token]);
+  }, [accountMessages.refreshError, onSessionExpired, token]);
 
   useEffect(() => {
     void loadMethods();
@@ -97,7 +98,13 @@ export function AccountMethodsPanel({
         setIsGoogleExchangeInProgress(false);
       }
     },
-    [onSessionExpired, token],
+    [
+      accountMessages.googleInvalidCredential,
+      accountMessages.googleUnavailable,
+      accountMessages.linkSuccess,
+      onSessionExpired,
+      token,
+    ],
   );
 
   return (
@@ -133,8 +140,12 @@ export function AccountMethodsPanel({
           </div>
           <div>
             <span>{accountMessages.roleLabel}</span>
-            <strong>{formatRole(user.role)}</strong>
+            <strong>{formatRole(user.role, accountMessages.roles)}</strong>
           </div>
+        </div>
+
+        <div className="account-preference-section">
+          <LanguageSelector />
         </div>
 
         {isLoading ? (
@@ -213,15 +224,23 @@ function MethodRow({
   );
 }
 
-function formatRole(role: string) {
+function formatRole(
+  role: string,
+  labels: {
+    vehicleOwner: string;
+    technicalSpecialist: string;
+    administrator: string;
+    unknown: string;
+  },
+) {
   switch (role) {
     case 'vehicle_owner':
-      return 'Vehicle owner';
+      return labels.vehicleOwner;
     case 'technical_specialist':
-      return 'Technical specialist';
+      return labels.technicalSpecialist;
     case 'administrator':
-      return 'Administrator';
+      return labels.administrator;
     default:
-      return role;
+      return role || labels.unknown;
   }
 }

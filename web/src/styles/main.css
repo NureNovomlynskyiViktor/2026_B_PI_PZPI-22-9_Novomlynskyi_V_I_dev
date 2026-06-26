@@ -2456,3 +2456,42 @@ html {
     flex-direction: column;
   }
 }
+
+.language-selector {
+  align-items: center;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  font-size: 0.9rem;
+  font-weight: 700;
+  gap: 8px;
+}
+
+.language-selector select {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  min-height: 40px;
+  padding: 8px 34px 8px 12px;
+}
+
+.auth-language-selector {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.public-language-selector {
+  white-space: nowrap;
+}
+
+.account-preference-section {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+.account-preference-section .language-selector {
+  justify-content: space-between;
+  width: 100%;
+}

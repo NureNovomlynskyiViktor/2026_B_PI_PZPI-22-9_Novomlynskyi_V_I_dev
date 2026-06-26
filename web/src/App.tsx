@@ -8,6 +8,7 @@ import { Dashboard } from './components/Dashboard';
 import { OwnerMobileOnboarding } from './components/OwnerMobileOnboarding';
 import { LandingPage } from './components/public';
 import { SpecialistDashboard } from './components/SpecialistDashboard';
+import { useMessages } from './i18n';
 import {
   getCurrentPublicPath,
   navigatePublic,
@@ -17,9 +18,8 @@ import {
 
 const tokenStorageKey = 'autonexis_access_token';
 const enableOwnerWebDashboard = import.meta.env.VITE_ENABLE_OWNER_WEB_DASHBOARD === 'true';
-const sessionExpiredMessage = 'Your session expired. Please sign in again.';
-
 export function App() {
+  const t = useMessages();
   const [publicPath, setPublicPath] = useState<PublicPath>(() => getCurrentPublicPath());
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(tokenStorageKey),
@@ -71,7 +71,7 @@ export function App() {
           return;
         }
 
-        setError(err instanceof Error ? err.message : 'Failed to load user');
+        setError(err instanceof Error ? err.message : t.app.failedToLoadUser);
       })
       .finally(() => {
         if (isCurrent) {
@@ -97,7 +97,7 @@ export function App() {
     setIsAccountPanelOpen(false);
     setToken(null);
     setUser(null);
-    setError(sessionExpiredMessage);
+    setError(t.app.sessionExpired);
     navigatePublic('/login', { replace: true });
   }
 
@@ -123,8 +123,8 @@ export function App() {
       <main className="auth-layout">
         <section className="auth-card">
           <p className="eyebrow">Autonexis</p>
-          <h1>Loading workspace...</h1>
-          <p className="muted">Checking your role and access permissions.</p>
+          <h1>{t.app.loadingWorkspaceTitle}</h1>
+          <p className="muted">{t.app.loadingWorkspaceBody}</p>
         </section>
       </main>
     );
@@ -135,10 +135,10 @@ export function App() {
       <main className="auth-layout">
         <section className="auth-card">
           <p className="eyebrow">Autonexis</p>
-          <h1>Session error</h1>
+          <h1>{t.app.sessionErrorTitle}</h1>
           <p className="error-box">{error}</p>
           <button className="primary-button" type="button" onClick={handleLogout}>
-            Back to login
+            {t.app.backToLogin}
           </button>
         </section>
       </main>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, errorMessage, isUnauthorizedError } from '../api/client';
-import { messages, defaultLocale } from '../i18n';
+import { useMessages } from '../i18n';
 import type {
   Alert,
   CreateDeviceRequest,
@@ -35,14 +35,15 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-const accountMessages = messages[defaultLocale].account;
-
 export function Dashboard({
   token,
   onLogout,
   onOpenAccount,
   onSessionExpired,
 }: Props) {
+  const localeMessages = useMessages();
+  const accountMessages = localeMessages.account;
+  const commonMessages = localeMessages.common;
   const [user, setUser] = useState<User | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleID, setSelectedVehicleID] = useState<string | null>(null);
@@ -317,7 +318,7 @@ export function Dashboard({
             {accountMessages.button}
           </button>
           <button className="secondary-button" type="button" onClick={onLogout}>
-            Logout
+            {commonMessages.logout}
           </button>
         </div>
       </header>

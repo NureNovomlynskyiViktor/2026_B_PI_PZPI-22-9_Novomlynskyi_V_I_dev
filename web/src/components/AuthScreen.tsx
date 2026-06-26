@@ -1,19 +1,20 @@
-import { FormEvent, useCallback, useRef, useState } from 'react';
+﻿import { FormEvent, useCallback, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { AuthResponse } from '../api/types';
-import { messages, defaultLocale } from '../i18n';
+import { useMessages } from '../i18n';
 import { GoogleSignInButton } from './auth/GoogleSignInButton';
 import { BrandMark } from './brand';
+import { LanguageSelector } from './i18n/LanguageSelector';
 
 type Props = {
   onAuthenticated: (response: AuthResponse) => void;
   sessionMessage?: string | null;
 };
 
-const authMessages = messages[defaultLocale].auth;
 const googleClientID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
 export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
+  const authMessages = useMessages().auth;
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,7 +49,7 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
 
       onAuthenticated(response);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed');
+      setError(err instanceof Error ? err.message : authMessages.failed);
     } finally {
       authInFlightRef.current = false;
       setIsSubmitting(false);
@@ -74,13 +75,13 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
         const response = await api.googleLogin({ id_token: credential });
         onAuthenticated(response);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Authentication failed');
+        setError(err instanceof Error ? err.message : authMessages.failed);
       } finally {
         authInFlightRef.current = false;
         setIsGoogleExchangeInProgress(false);
       }
     },
-    [onAuthenticated],
+    [authMessages.failed, authMessages.googleInvalidCredential, onAuthenticated],
   );
 
   return (
@@ -88,11 +89,8 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
       <section className="auth-card">
         <div className="brand-block">
           <BrandMark size={48} />
-          <h1>Vehicle technical condition monitoring</h1>
-          <p>
-            Sign in to view your vehicles, IoT devices, telemetry, alerts, and
-            current status.
-          </p>
+          <h1>{authMessages.brandHeading}</h1>
+          <p>{authMessages.brandBody}</p>
         </div>
 
         {googleClientID ? (
@@ -122,26 +120,28 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
 
         {sessionMessage && <p className="info-box">{sessionMessage}</p>}
 
-        <div className="tab-row" role="tablist" aria-label="Authentication mode">
+        <LanguageSelector className="auth-language-selector" />
+
+        <div className="tab-row" role="tablist" aria-label={authMessages.modeLabel}>
           <button
             className={mode === 'login' ? 'tab active' : 'tab'}
             type="button"
             onClick={() => setMode('login')}
           >
-            Login
+            {authMessages.loginTab}
           </button>
           <button
             className={mode === 'register' ? 'tab active' : 'tab'}
             type="button"
             onClick={() => setMode('register')}
           >
-            Register
+            {authMessages.registerTab}
           </button>
         </div>
 
         <form className="form-grid" onSubmit={handleSubmit}>
           <label>
-            Email
+            {authMessages.emailLabel}
             <input
               autoComplete="email"
               type="email"
@@ -152,7 +152,7 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
           </label>
 
           <label>
-            Password
+            {authMessages.passwordLabel}
             <input
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               type="password"
@@ -165,7 +165,7 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
           {mode === 'register' && (
             <div className="two-column">
               <label>
-                First name
+                {authMessages.firstNameLabel}
                 <input
                   value={firstName}
                   onChange={(event) => setFirstName(event.target.value)}
@@ -173,7 +173,7 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
                 />
               </label>
               <label>
-                Last name
+                {authMessages.lastNameLabel}
                 <input
                   value={lastName}
                   onChange={(event) => setLastName(event.target.value)}
@@ -191,10 +191,10 @@ export function AuthScreen({ onAuthenticated, sessionMessage = null }: Props) {
             disabled={isSubmitting || isGoogleExchangeInProgress}
           >
             {isSubmitting
-              ? 'Please wait...'
+              ? authMessages.submitting
               : mode === 'login'
-                ? 'Login'
-                : 'Create account'}
+                ? authMessages.submitLogin
+                : authMessages.submitRegister}
           </button>
         </form>
       </section>
