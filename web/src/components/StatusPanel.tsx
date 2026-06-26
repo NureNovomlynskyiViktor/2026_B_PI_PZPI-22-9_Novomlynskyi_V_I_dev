@@ -8,12 +8,13 @@ type Props = {
 };
 
 export function StatusPanel({ status, isLoading }: Props) {
-  const { common, structuredLabels } = useMessages();
+  const { common, specialist, structuredLabels } = useMessages();
+  const diagnosticsMessages = specialist.diagnostics;
 
   if (isLoading && !status) {
     return (
       <section className="panel">
-        <h2>Vehicle status</h2>
+        <h2>{diagnosticsMessages.vehicleStatus}</h2>
         <p className="muted">{common.loadingStatus}</p>
       </section>
     );
@@ -22,8 +23,8 @@ export function StatusPanel({ status, isLoading }: Props) {
   if (!status) {
     return (
       <section className="panel">
-        <h2>Vehicle status</h2>
-        <p className="empty-state">Select a vehicle to load its status.</p>
+        <h2>{diagnosticsMessages.vehicleStatus}</h2>
+        <p className="empty-state">{diagnosticsMessages.selectVehicleStatus}</p>
       </section>
     );
   }
@@ -32,7 +33,7 @@ export function StatusPanel({ status, isLoading }: Props) {
     <section className="panel status-panel">
       <div className="panel-header">
         <div>
-          <h2>Vehicle status</h2>
+          <h2>{diagnosticsMessages.vehicleStatus}</h2>
           <p className="muted">
             {status.vehicle.brand} {status.vehicle.model} /{' '}
             {status.vehicle.license_plate ?? common.notAvailable}
@@ -49,11 +50,12 @@ export function StatusPanel({ status, isLoading }: Props) {
 }
 
 function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
-  const { common, structuredLabels } = useMessages();
+  const { common, specialist, structuredLabels } = useMessages();
+  const diagnosticsMessages = specialist.diagnostics;
 
   if (!telemetry) {
     return (
-      <p className="empty-state">Waiting for the first telemetry reading.</p>
+      <p className="empty-state">{diagnosticsMessages.waitingForTelemetry}</p>
     );
   }
 
@@ -62,7 +64,7 @@ function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
     [structuredLabels.battery_voltage, `${telemetry.battery_voltage} V`],
     [structuredLabels.vibration_level, telemetry.vibration_level.toString()],
     [structuredLabels.rpm, telemetry.rpm.toString()],
-    ['Speed', `${telemetry.speed} km/h`],
+    [structuredLabels.speed, `${telemetry.speed} km/h`],
     [structuredLabels.fuel_level, `${telemetry.fuel_level}%`],
   ];
 

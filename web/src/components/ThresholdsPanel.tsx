@@ -1,5 +1,5 @@
-﻿import { useMessages } from '../i18n';
-import { formatStructuredLabel } from '../utils/presentation';
+import { useMessages } from '../i18n';
+import { formatNumberWithUnit, formatStructuredLabel } from '../utils/presentation';
 import type { ThresholdRule } from '../api/types';
 
 type Props = {
@@ -13,17 +13,18 @@ export function ThresholdsPanel({
   isLoading,
   audience = 'owner',
 }: Props) {
-  const { common, structuredLabels } = useMessages();
+  const { common, specialist, structuredLabels } = useMessages();
+  const diagnosticsMessages = specialist.diagnostics;
   const description =
     audience === 'specialist'
-      ? 'Technical limits used for warning and critical alert evaluation. Thresholds are read-only in this foundation step; editing will be added later with a safer access model.'
-      : 'Technical limits used for warning and critical alert evaluation. Vehicle owners can view them, but editing is reserved for future technical specialist and administrator workflows.';
+      ? diagnosticsMessages.specialistThresholdDescription
+      : diagnosticsMessages.ownerThresholdDescription;
 
   return (
     <section className="panel thresholds-panel">
       <div className="panel-header">
         <div>
-          <h2>Monitoring thresholds</h2>
+          <h2>{diagnosticsMessages.monitoringThresholds}</h2>
           <p className="muted">{description}</p>
         </div>
         {isLoading && <span className="badge">{common.refreshing}</span>}
@@ -31,18 +32,18 @@ export function ThresholdsPanel({
 
       {thresholds.length === 0 ? (
         <p className="empty-state">
-          No thresholds are configured for this vehicle yet.
+          {diagnosticsMessages.noThresholds}
         </p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Metric</th>
-                <th>Severity</th>
-                <th>Value</th>
-                <th>Rule type</th>
-                <th>Description</th>
+                <th>{diagnosticsMessages.metric}</th>
+                <th>{diagnosticsMessages.severity}</th>
+                <th>{diagnosticsMessages.value}</th>
+                <th>{diagnosticsMessages.ruleType}</th>
+                <th>{diagnosticsMessages.description}</th>
               </tr>
             </thead>
             <tbody>
@@ -55,7 +56,7 @@ export function ThresholdsPanel({
                     </span>
                   </td>
                   <td>
-                    {formatValue(threshold.value)} {threshold.unit}
+                    {formatNumberWithUnit(threshold.value, threshold.unit, Number.isInteger(threshold.value) ? 0 : 1)}
                   </td>
                   <td>{formatStructuredLabel(threshold.rule_type, common.notAvailable, structuredLabels)}</td>
                   <td>{threshold.description}</td>
@@ -67,8 +68,4 @@ export function ThresholdsPanel({
       )}
     </section>
   );
-}
-
-function formatValue(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
 }

@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Alert } from '../api/types';
 import { useMessages } from '../i18n';
 import { formatStructuredLabel, formatTimestamp } from '../utils/presentation';
@@ -51,11 +51,13 @@ export function AlertIncidentPanel({
   actionLabel,
   actingAlertID = null,
   onAction,
-  clearedNote = 'Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Technical inspection is still recommended.',
+  clearedNote,
   renderAction,
   renderExtra,
 }: AlertIncidentPanelProps) {
-  const { common, structuredLabels } = useMessages();
+  const { common, specialist, structuredLabels } = useMessages();
+  const incidentMessages = specialist.incidents;
+  const resolvedClearedNote = clearedNote ?? incidentMessages.clearedNote;
   const label = (value: string | null) =>
     formatStructuredLabel(value, common.notAvailable, structuredLabels).toLowerCase();
   const timestamp = (value: string | null) => formatTimestamp(value, common.notAvailable);
@@ -85,7 +87,7 @@ export function AlertIncidentPanel({
                     {label(alert.status)}
                   </span>
                   <span className={`status-pill ${alert.severity}`}>
-                    max {label(alert.severity)}
+                    {incidentMessages.max} {label(alert.severity)}
                   </span>
                   {alert.status === 'active' && (
                     <span
@@ -93,14 +95,14 @@ export function AlertIncidentPanel({
                         alert.current_severity ?? 'unknown'
                       }`}
                     >
-                      current {label(alert.current_severity)}
+                      {incidentMessages.current} {label(alert.current_severity)}
                     </span>
                   )}
                 </div>
 
                 <div className="alert-meta-grid">
                   <span>
-                    Occurrences
+                    {incidentMessages.occurrences}
                     <strong>{alert.occurrence_count}</strong>
                   </span>
                   <span>
@@ -109,7 +111,7 @@ export function AlertIncidentPanel({
                   </span>
                   {alert.last_triggered_at && (
                     <span>
-                      Last triggered
+                      {incidentMessages.lastTriggered}
                       <strong>{timestamp(alert.last_triggered_at)}</strong>
                     </span>
                   )}
@@ -132,26 +134,28 @@ export function AlertIncidentPanel({
 
                 {alert.recovery_streak > 0 && (
                   <div className="alert-stabilization">
-                    Stabilization progress: {alert.recovery_streak} consecutive
-                    recovery sample{alert.recovery_streak === 1 ? '' : 's'}.
+                    {incidentMessages.stabilizationProgress.replace(
+                      '{count}',
+                      String(alert.recovery_streak),
+                    )}
                   </div>
                 )}
 
                 {alert.status === 'cleared' && (
                   <div className="alert-cleared-note">
-                    {clearedNote}
+                    {resolvedClearedNote}
                   </div>
                 )}
 
                 {alert.status === 'resolved' && alert.resolved_by_user_id && (
                   <div className="alert-resolution-note">
-                    Resolved by technical specialist
+                    {incidentMessages.resolvedBySpecialist}
                   </div>
                 )}
 
                 {alert.status === 'resolved' && alert.resolution_note && (
                   <div className="alert-resolution-note">
-                    <strong>Resolution note:</strong> {alert.resolution_note}
+                    <strong>{incidentMessages.resolutionNoteLabel}</strong> {alert.resolution_note}
                   </div>
                 )}
 
@@ -167,7 +171,7 @@ export function AlertIncidentPanel({
                   type="button"
                   onClick={() => onAction(alert.id)}
                 >
-                  {actingAlertID === alert.id ? 'Saving...' : actionLabel}
+                  {actingAlertID === alert.id ? incidentMessages.saving : actionLabel}
                 </button>
               )}
             </article>

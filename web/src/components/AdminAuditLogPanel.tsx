@@ -55,6 +55,7 @@ export function AdminAuditLogPanel({
     { value: 'service_request.reassigned', label: auditMessages.serviceRequestReassigned },
     { value: 'service_request.cancelled', label: auditMessages.serviceRequestCancelled },
     { value: 'vehicle.activation_created', label: auditMessages.vehicleActivationCreated },
+    { value: 'alert.resolution_confirmed', label: auditMessages.alertResolutionConfirmed },
   ];
 
   const pagination = response?.pagination;
@@ -272,7 +273,7 @@ export function AdminAuditLogPanel({
                       </span>
                     </td>
                     <td>
-                      <strong>{formatStructuredLabel(item.entity_type, common.notAvailable, structuredLabels)}</strong>
+                      <strong>{entityLabel(item.entity_type, auditMessages, common.notAvailable, structuredLabels)}</strong>
                       <small>{item.entity_id ?? common.notAvailable}</small>
                     </td>
                     <td>{formatTimestamp(item.created_at, common.notAvailable)}</td>
@@ -359,21 +360,51 @@ function toRFC3339(value: string) {
   return date.toISOString();
 }
 
+function normalizeAuditCode(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
 function actionLabel(action: string, labels: Record<string, string>) {
-  switch (action) {
-    case 'user.deactivated':
+  switch (normalizeAuditCode(action)) {
+    case 'user_deactivated':
       return labels.userDeactivated;
-    case 'user.reactivated':
+    case 'user_reactivated':
       return labels.userReactivated;
-    case 'service_request.assigned':
+    case 'service_request_assigned':
       return labels.serviceRequestAssigned;
-    case 'service_request.reassigned':
+    case 'service_request_reassigned':
       return labels.serviceRequestReassigned;
-    case 'service_request.cancelled':
+    case 'service_request_cancelled':
       return labels.serviceRequestCancelled;
-    case 'vehicle.activation_created':
+    case 'vehicle_activation_created':
       return labels.vehicleActivationCreated;
+    case 'alert_resolution_confirmed':
+      return labels.alertResolutionConfirmed;
     default:
       return action;
+  }
+}
+
+function entityLabel(
+  entityType: string,
+  labels: Record<string, string>,
+  fallback: string,
+  structuredLabels: Partial<Record<string, string>>,
+) {
+  switch (normalizeAuditCode(entityType)) {
+    case 'alert':
+      return labels.entityAlert;
+    case 'service_request':
+      return labels.entityServiceRequest;
+    case 'user':
+      return labels.entityUser;
+    case 'vehicle':
+      return labels.entityVehicle;
+    default:
+      return formatStructuredLabel(entityType, fallback, structuredLabels);
   }
 }

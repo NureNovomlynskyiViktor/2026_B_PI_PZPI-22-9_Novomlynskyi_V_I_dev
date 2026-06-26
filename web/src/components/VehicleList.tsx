@@ -1,17 +1,29 @@
 import type { Vehicle } from '../api/types';
 
+type VehicleListLabels = {
+  title?: string;
+  empty?: string;
+  vinNotSet?: string;
+  noPlate?: string;
+};
+
 type Props = {
   vehicles: Vehicle[];
   selectedVehicleID: string | null;
   onSelect: (vehicleID: string) => void;
+  labels?: VehicleListLabels;
 };
 
-export function VehicleList({ vehicles, selectedVehicleID, onSelect }: Props) {
+export function VehicleList({ vehicles, selectedVehicleID, onSelect, labels }: Props) {
+  const title = labels?.title ?? 'My vehicles';
+  const empty = labels?.empty ?? 'No vehicles yet. Create the first one.';
+  const vinNotSet = labels?.vinNotSet ?? 'VIN not set';
+  const noPlate = labels?.noPlate ?? 'No plate';
   return (
     <section className="panel">
-      <h2>My vehicles</h2>
+      <h2>{title}</h2>
       {vehicles.length === 0 ? (
-        <p className="empty-state">No vehicles yet. Create the first one.</p>
+        <p className="empty-state">{empty}</p>
       ) : (
         <div className="list-stack">
           {vehicles.map((vehicle) => (
@@ -29,9 +41,9 @@ export function VehicleList({ vehicles, selectedVehicleID, onSelect }: Props) {
                 <strong>
                   {vehicle.brand} {vehicle.model}
                 </strong>
-                <small>{vehicle.vin ?? 'VIN not set'}</small>
+                <small>{vehicle.vin ?? vinNotSet}</small>
               </span>
-              <span className="badge">{vehicle.license_plate ?? 'No plate'}</span>
+              <span className="badge">{vehicle.license_plate ?? noPlate}</span>
             </button>
           ))}
         </div>

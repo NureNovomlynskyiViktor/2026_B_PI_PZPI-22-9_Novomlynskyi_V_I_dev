@@ -207,7 +207,16 @@ export type LocaleMessages = {
     assignments: Record<string, string>;
     users: Record<string, string>;
     audit: Record<string, string>;
-  };  landing: {
+  };
+  specialist: {
+    overview: Record<string, string>;
+    assignedVehicles: Record<string, string>;
+    diagnostics: Record<string, string>;
+    serviceRequests: Record<string, string>;
+    maintenance: Record<string, string>;
+    incidents: Record<string, string>;
+  };
+  landing: {
     navigation: {
       ariaLabel: string;
       menu: string;

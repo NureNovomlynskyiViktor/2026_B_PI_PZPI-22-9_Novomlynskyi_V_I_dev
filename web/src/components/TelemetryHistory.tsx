@@ -22,14 +22,18 @@ function formatNumber(value: number, fractionDigits = 1): string {
   return value.toFixed(fractionDigits);
 }
 
-function formatDelta(current: number, previous?: number): string {
+function formatDelta(
+  current: number,
+  previous: number | undefined,
+  messages: Record<string, string>,
+): string {
   if (previous === undefined) {
-    return 'First sample';
+    return messages.firstSample;
   }
 
   const delta = current - previous;
   if (Math.abs(delta) < 0.05) {
-    return 'No change';
+    return messages.noChange;
   }
 
   return `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
@@ -46,12 +50,16 @@ function deltaClass(current: number, previous?: number): string {
 export function TelemetryHistory({
   records,
   isLoading,
-  title = 'Telemetry history',
-  description = 'Newest records for the selected vehicle.',
-  emptyMessage = 'No telemetry records yet. Send demo telemetry for the selected device to fill this table.',
+  title,
+  description,
+  emptyMessage,
   loadingMessage,
 }: Props) {
-  const { common, structuredLabels } = useMessages();
+  const { common, specialist, structuredLabels } = useMessages();
+  const diagnosticsMessages = specialist.diagnostics;
+  const resolvedTitle = title ?? diagnosticsMessages.telemetryTitle;
+  const resolvedDescription = description ?? diagnosticsMessages.telemetryDescription;
+  const resolvedEmptyMessage = emptyMessage ?? diagnosticsMessages.telemetryEmpty;
   const initialLoadingMessage = loadingMessage ?? common.loadingTelemetryHistory;
   const latest = records[0];
   const previous = records[1];
@@ -88,8 +96,8 @@ export function TelemetryHistory({
     <section className="panel telemetry-history">
       <div className="panel-header">
         <div>
-          <h2>{title}</h2>
-          <p className="muted">{description}</p>
+          <h2>{resolvedTitle}</h2>
+          <p className="muted">{resolvedDescription}</p>
         </div>
         {isLoading && <span className="badge">{common.refreshing}</span>}
       </div>
@@ -103,7 +111,7 @@ export function TelemetryHistory({
                 {formatNumberWithUnit(summary.value, summary.unit)}
               </strong>
               <small className={deltaClass(summary.value, summary.previous)}>
-                {formatDelta(summary.value, summary.previous)}
+                {formatDelta(summary.value, summary.previous, diagnosticsMessages)}
               </small>
             </div>
           ))}
@@ -113,14 +121,14 @@ export function TelemetryHistory({
       {isLoading && records.length === 0 ? (
         <p className="info-box">{initialLoadingMessage}</p>
       ) : records.length === 0 ? (
-        <p className="empty-state">{emptyMessage}</p>
+        <p className="empty-state">{resolvedEmptyMessage}</p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>{common.measuredAt}</th>
-                <th>Temp</th>
+                <th>{diagnosticsMessages.temperatureShort}</th>
                 <th>{structuredLabels.battery_voltage}</th>
                 <th>{structuredLabels.vibration_level}</th>
                 <th>{structuredLabels.rpm}</th>

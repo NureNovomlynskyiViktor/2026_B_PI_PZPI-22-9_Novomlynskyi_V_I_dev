@@ -81,6 +81,7 @@ export function SpecialistDashboard({
   const localeMessages = useMessages();
   const accountMessages = localeMessages.account;
   const commonMessages = localeMessages.common;
+  const specialistMessages = localeMessages.specialist;
   const workspaceMessages = localeMessages.workspace.specialist;
   const sharedWorkspaceMessages = localeMessages.workspace;
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -254,7 +255,7 @@ export function SpecialistDashboard({
           return;
         }
 
-        const message = errorMessage(err, 'Failed to load vehicle diagnostics');
+        const message = errorMessage(err, specialistMessages.diagnostics.diagnosticsLoadError);
         setDiagnosticError(message);
         if (!background) {
           setError(message);
@@ -270,7 +271,7 @@ export function SpecialistDashboard({
         }
       }
     },
-    [token],
+    [specialistMessages.diagnostics, token],
   );
 
   const loadDashboard = useCallback(async () => {
@@ -297,11 +298,11 @@ export function SpecialistDashboard({
         setDiagnosticError(null);
       }
     } catch (err) {
-      handleSpecialistError(err, 'Failed to load dashboard');
+      handleSpecialistError(err, specialistMessages.overview.dashboardLoadError);
     } finally {
       setIsLoading(false);
     }
-  }, [loadSelectedVehicle, selectedVehicleID, token]);
+  }, [loadSelectedVehicle, selectedVehicleID, specialistMessages.overview, token]);
 
   useEffect(() => {
     if (!selectedVehicleID) {
@@ -326,11 +327,11 @@ export function SpecialistDashboard({
       const assignedRequests = await api.listSpecialistServiceRequests(token);
       setServiceRequests(assignedRequests);
     } catch (err) {
-      handleSpecialistError(err, 'Failed to load service requests', setServiceRequestError);
+      handleSpecialistError(err, specialistMessages.serviceRequests.loadError, setServiceRequestError);
     } finally {
       setIsLoadingServiceRequests(false);
     }
-  }, [token]);
+  }, [specialistMessages.serviceRequests, token]);
 
   useEffect(() => {
     void loadDashboard();
@@ -368,9 +369,9 @@ export function SpecialistDashboard({
     try {
       await api.startSpecialistServiceRequest(token, requestID);
       await loadServiceRequests();
-      setServiceRequestMessage('Service request moved to in progress.');
+      setServiceRequestMessage(specialistMessages.serviceRequests.movedInProgress);
     } catch (err) {
-      handleSpecialistError(err, 'Failed to start service request', setServiceRequestError);
+      handleSpecialistError(err, specialistMessages.serviceRequests.startError, setServiceRequestError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -379,7 +380,7 @@ export function SpecialistDashboard({
   async function handleCompleteServiceRequest(requestID: string) {
     const resultSummary = (resultSummaries[requestID] ?? '').trim();
     if (!resultSummary) {
-      setServiceRequestError('Result summary is required to complete a request.');
+      setServiceRequestError(specialistMessages.serviceRequests.resultRequired);
       return;
     }
 
@@ -393,9 +394,9 @@ export function SpecialistDashboard({
       });
       await loadServiceRequests();
       setResultSummaries((current) => ({ ...current, [requestID]: '' }));
-      setServiceRequestMessage('Service request completed.');
+      setServiceRequestMessage(specialistMessages.serviceRequests.completedMessage);
     } catch (err) {
-      handleSpecialistError(err, 'Failed to complete service request', setServiceRequestError);
+      handleSpecialistError(err, specialistMessages.serviceRequests.completeError, setServiceRequestError);
     } finally {
       setActingServiceRequestID(null);
     }
@@ -407,14 +408,14 @@ export function SpecialistDashboard({
     setMaintenanceError(null);
 
     if (!selectedVehicleID) {
-      setMaintenanceError('Select an assigned vehicle before creating a record.');
+      setMaintenanceError(specialistMessages.maintenance.selectVehicle);
       return;
     }
 
     const title = maintenanceTitle.trim();
     const description = maintenanceDescription.trim();
     if (!title || !description || !maintenanceServiceDate) {
-      setMaintenanceError('Title, description, and service date are required.');
+      setMaintenanceError(specialistMessages.maintenance.requiredFields);
       return;
     }
 
@@ -433,9 +434,9 @@ export function SpecialistDashboard({
       setMaintenanceTitle('');
       setMaintenanceDescription('');
       setMaintenanceServiceDate('');
-      setMaintenanceMessage('Maintenance record created. The owner can now view it in Android maintenance history.');
+      setMaintenanceMessage(specialistMessages.maintenance.success);
     } catch (err) {
-      handleSpecialistError(err, 'Failed to create maintenance record', setMaintenanceError);
+      handleSpecialistError(err, specialistMessages.maintenance.error, setMaintenanceError);
     } finally {
       setIsCreatingMaintenance(false);
     }
@@ -473,7 +474,7 @@ export function SpecialistDashboard({
     setResolutionError(null);
 
     if (trimmedNote.length < 10 || trimmedNote.length > 2000) {
-      setResolutionError('Resolution note must be 10-2000 characters.');
+      setResolutionError(specialistMessages.incidents.noteValidation);
       return;
     }
 
@@ -494,9 +495,9 @@ export function SpecialistDashboard({
       }
 
       resetResolutionForm();
-      setResolutionMessage('Incident resolution confirmed.');
+      setResolutionMessage(specialistMessages.incidents.success);
     } catch (err) {
-      handleSpecialistError(err, 'Failed to resolve incident', setResolutionError);
+      handleSpecialistError(err, specialistMessages.incidents.error, setResolutionError);
     } finally {
       setIsResolvingAlert(false);
     }
@@ -518,21 +519,21 @@ export function SpecialistDashboard({
               <p className="muted">{vehicleLabel(request.vehicle_id)}</p>
             </div>
             <div className="specialist-request-badges">
-              <span className={`priority-pill ${request.priority}`}>{formatStructuredLabel(request.priority)}</span>
-              <span className={`status-pill ${request.status}`}>{formatStructuredLabel(request.status)}</span>
+              <span className={`priority-pill ${request.priority}`}>{formatStructuredLabel(request.priority, commonMessages.notAvailable, localeMessages.structuredLabels)}</span>
+              <span className={`status-pill ${request.status}`}>{formatStructuredLabel(request.status, commonMessages.notAvailable, localeMessages.structuredLabels)}</span>
             </div>
           </div>
 
           <div className="specialist-request-time-row">
-            <span>Created {formatTimestamp(request.created_at)}</span>
-            {request.assigned_at && <span>Assigned {formatTimestamp(request.assigned_at)}</span>}
+            <span>{commonMessages.created} {formatTimestamp(request.created_at, commonMessages.notAvailable)}</span>
+            {request.assigned_at && <span>{commonMessages.assignedAt} {formatTimestamp(request.assigned_at, commonMessages.notAvailable)}</span>}
           </div>
 
           <p className="specialist-request-description">{previewText(request.description)}</p>
 
           {request.result_summary && (
             <div className="specialist-result-summary">
-              <strong>Result</strong>
+              <strong>{specialistMessages.serviceRequests.result}</strong>
               <span>{request.result_summary}</span>
             </div>
           )}
@@ -547,14 +548,14 @@ export function SpecialistDashboard({
                 type="button"
                 onClick={() => void handleStartServiceRequest(request.id)}
               >
-                {isActing ? 'Starting...' : 'Start work'}
+                {isActing ? specialistMessages.serviceRequests.starting : specialistMessages.serviceRequests.startWork}
               </button>
             )}
 
             {canComplete && (
               <>
                 <label>
-                  Result summary
+                  {specialistMessages.serviceRequests.resultSummary}
                   <textarea
                     disabled={isActing}
                     onChange={(event) =>
@@ -563,7 +564,7 @@ export function SpecialistDashboard({
                         [request.id]: event.target.value,
                       }))
                     }
-                    placeholder="Describe the diagnostic result."
+                    placeholder={specialistMessages.serviceRequests.resultPlaceholder}
                     rows={3}
                     value={resultSummaries[request.id] ?? ''}
                   />
@@ -574,7 +575,7 @@ export function SpecialistDashboard({
                   type="button"
                   onClick={() => void handleCompleteServiceRequest(request.id)}
                 >
-                  {isActing ? 'Completing...' : 'Complete'}
+                  {isActing ? specialistMessages.serviceRequests.completing : specialistMessages.serviceRequests.complete}
                 </button>
               </>
             )}
@@ -597,7 +598,7 @@ export function SpecialistDashboard({
             setResolutionMessage(null);
           }}
         >
-          Resolve incident
+          {specialistMessages.incidents.resolveIncident}
         </button>
       );
     }
@@ -610,26 +611,26 @@ export function SpecialistDashboard({
         onSubmit={(event) => void handleResolveIncident(event, alert)}
       >
         <label>
-          Diagnostic resolution note
+          {specialistMessages.incidents.resolutionNote}
           <textarea
             disabled={isResolvingAlert}
             maxLength={2000}
             onChange={(event) => setResolutionNote(event.target.value)}
-            placeholder="Describe the confirmed repair or diagnostic conclusion."
+            placeholder={specialistMessages.incidents.resolutionPlaceholder}
             rows={4}
             value={resolutionNote}
           />
         </label>
-        <small>{resolutionNote.trim().length}/2000 characters</small>
+        <small>{specialistMessages.incidents.noteLength.replace('{count}', String(resolutionNote.trim().length))}</small>
 
         <label>
-          Linked completed service request
+          {specialistMessages.incidents.linkedCompletedRequest}
           <select
             disabled={isResolvingAlert}
             onChange={(event) => setResolutionServiceRequestID(event.target.value)}
             value={resolutionServiceRequestID}
           >
-            <option value="">No linked service request</option>
+            <option value="">{specialistMessages.incidents.noLinkedRequest}</option>
             {linkedRequests.map((request) => (
               <option key={request.id} value={request.id}>
                 {request.title}
@@ -639,7 +640,7 @@ export function SpecialistDashboard({
         </label>
         {linkedRequests.length === 0 && (
           <small>
-            No completed service request is linked to this incident yet.
+            {specialistMessages.incidents.noCompletedLinked}
           </small>
         )}
 
@@ -650,14 +651,14 @@ export function SpecialistDashboard({
             type="button"
             onClick={resetResolutionForm}
           >
-            Cancel
+            {specialistMessages.incidents.cancel}
           </button>
           <button
             className="primary-button"
             disabled={isResolvingAlert}
             type="submit"
           >
-            {isResolvingAlert ? 'Confirming...' : 'Confirm resolution'}
+            {isResolvingAlert ? specialistMessages.incidents.confirming : specialistMessages.incidents.confirm}
           </button>
         </div>
       </form>
@@ -675,15 +676,15 @@ export function SpecialistDashboard({
       <div className="alert-linked-service-request">
         {request ? (
           <>
-            <strong>Linked service request:</strong> {request.title}
+            <strong>{specialistMessages.incidents.linkedServiceRequest}</strong> {request.title}
             {request.result_summary && (
               <span>
-                <strong>Result:</strong> {request.result_summary}
+                <strong>{specialistMessages.incidents.result}</strong> {request.result_summary}
               </span>
             )}
           </>
         ) : (
-          <span>Linked service request is not available in this workspace.</span>
+          <span>{specialistMessages.incidents.linkedUnavailable}</span>
         )}
       </div>
     );
@@ -718,49 +719,41 @@ export function SpecialistDashboard({
 
       <div className="panel selected-vehicle workspace-context-panel">
         <div>
-          <h2>Selected vehicle</h2>
+          <h2>{specialistMessages.overview.selectedVehicle}</h2>
           {selectedVehicle ? (
             <p>
               {selectedVehicle.brand} {selectedVehicle.model} -{' '}
-              {selectedVehicle.vin ?? 'VIN not set'}
+              {selectedVehicle.vin ?? specialistMessages.assignedVehicles.vinNotSet}
             </p>
           ) : (
             <p className="muted">
-              No assigned vehicle selected. Ask an administrator to assign you to a vehicle for diagnostics.
+              {specialistMessages.overview.noVehicleSelected}
             </p>
           )}
         </div>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => void loadDashboard()}
-        >
-          {commonMessages.manualRefresh}
-        </button>
       </div>
 
       <WorkspaceSection active={activeWorkspaceSection === 'overview'}>
         <section className="panel">
-          <h2>Workspace overview</h2>
+          <h2>{specialistMessages.overview.title}</h2>
           <p className="muted">
-            Use the navigation to move between assigned vehicles, diagnostic telemetry,
-            service-request work, maintenance notes, and specialist-confirmed incident resolution.
+            {specialistMessages.overview.description}
           </p>
           <div className="metric-grid">
             <div className="metric-card">
-              <span>Selected vehicle</span>
-              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : 'None'}</strong>
+              <span>{specialistMessages.overview.selectedVehicle}</span>
+              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : specialistMessages.overview.none}</strong>
             </div>
             <div className="metric-card">
-              <span>Telemetry records loaded</span>
+              <span>{specialistMessages.overview.telemetryRecordsLoaded}</span>
               <strong>{telemetryHistory.length}</strong>
             </div>
             <div className="metric-card">
-              <span>Thresholds</span>
+              <span>{specialistMessages.overview.thresholds}</span>
               <strong>{thresholds.length}</strong>
             </div>
             <div className="metric-card">
-              <span>Open requests</span>
+              <span>{specialistMessages.overview.openRequests}</span>
               <strong>{serviceRequests.filter((request) => ['assigned', 'in_progress'].includes(request.status)).length}</strong>
             </div>
           </div>
@@ -771,15 +764,21 @@ export function SpecialistDashboard({
         <section className="dashboard-grid workspace-dashboard-grid">
           <aside className="side-column">
             <section className="panel">
-              <h2>Specialist access</h2>
+              <h2>{specialistMessages.assignedVehicles.specialistAccess}</h2>
               <p className="muted">
-                You can view only vehicles assigned by an administrator. Thresholds are read-only in this step.
+                {specialistMessages.assignedVehicles.accessExplanation}
               </p>
             </section>
             <VehicleList
               vehicles={vehicles}
               selectedVehicleID={selectedVehicleID}
               onSelect={handleSelectVehicle}
+              labels={{
+                title: specialistMessages.assignedVehicles.myVehicles,
+                empty: specialistMessages.assignedVehicles.noVehicles,
+                vinNotSet: specialistMessages.assignedVehicles.vinNotSet,
+                noPlate: specialistMessages.assignedVehicles.noPlate,
+              }}
             />
           </aside>
         </section>
@@ -789,9 +788,9 @@ export function SpecialistDashboard({
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2>Assigned service requests</h2>
+              <h2>{specialistMessages.serviceRequests.title}</h2>
               <p className="muted">
-                Work through administrator-assigned owner requests and record the final diagnostic result.
+                {specialistMessages.serviceRequests.description}
               </p>
             </div>
             <button
@@ -810,27 +809,27 @@ export function SpecialistDashboard({
           {isLoadingServiceRequests ? (
             <p className="info-box">{commonMessages.loadingServiceRequests}</p>
           ) : serviceRequests.length === 0 ? (
-            <p className="empty-state">No service requests are assigned to you yet.</p>
+            <p className="empty-state">{specialistMessages.serviceRequests.noAssigned}</p>
           ) : (
             <div className="specialist-request-queues">
               <RequestQueue
-                title="Needs action"
-                description="Assigned and in-progress requests that are waiting for your next step."
-                emptyMessage="No requests currently need action."
+                title={specialistMessages.serviceRequests.needsAction}
+                description={specialistMessages.serviceRequests.needsActionDescription}
+                emptyMessage={specialistMessages.serviceRequests.needsActionEmpty}
                 requests={serviceRequestQueues.needsAction}
                 renderRequest={renderServiceRequestCard}
               />
               <RequestQueue
-                title="Completed"
-                description="Finished requests with recorded diagnostic results."
-                emptyMessage="No completed requests yet."
+                title={specialistMessages.serviceRequests.completed}
+                description={specialistMessages.serviceRequests.completedDescription}
+                emptyMessage={specialistMessages.serviceRequests.completedEmpty}
                 requests={serviceRequestQueues.completed}
                 renderRequest={renderServiceRequestCard}
               />
               <RequestQueue
-                title="Cancelled / archived"
-                description="Requests that no longer require specialist action."
-                emptyMessage="No cancelled or archived requests."
+                title={specialistMessages.serviceRequests.archived}
+                description={specialistMessages.serviceRequests.archivedDescription}
+                emptyMessage={specialistMessages.serviceRequests.archivedEmpty}
                 requests={serviceRequestQueues.archived}
                 renderRequest={renderServiceRequestCard}
               />
@@ -843,49 +842,70 @@ export function SpecialistDashboard({
         <section className="panel specialist-diagnostic-summary">
           <div className="panel-header">
             <div>
-              <h2>Diagnostic summary</h2>
-              <p className="muted">Current working context for the selected assigned vehicle.</p>
+              <h2>{specialistMessages.diagnostics.summaryTitle}</h2>
+              <p className="muted">{specialistMessages.diagnostics.summaryDescription}</p>
             </div>
-            {(isPollingDiagnostics || isLoadingDiagnostics) && (
-              <span className="badge">{isPollingDiagnostics ? commonMessages.polling : commonMessages.loading}</span>
-            )}
+            <div className="button-row compact">
+              {(isPollingDiagnostics || isLoadingDiagnostics) && (
+                <span className="badge">{isPollingDiagnostics ? commonMessages.polling : commonMessages.loading}</span>
+              )}
+              <button
+                className="secondary-button"
+                disabled={!selectedVehicleID || isLoadingDiagnostics}
+                type="button"
+                onClick={() => {
+                  if (selectedVehicleID) {
+                    void loadSelectedVehicle(selectedVehicleID);
+                  }
+                }}
+              >
+                {isLoadingDiagnostics ? commonMessages.refreshing : specialistMessages.diagnostics.refreshDiagnostics}
+              </button>
+            </div>
           </div>
           <div className="metric-grid compact diagnostic-summary-grid">
             <div className="metric-card">
-              <span>Vehicle</span>
-              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : 'None selected'}</strong>
+              <span>{specialistMessages.diagnostics.vehicle}</span>
+              <strong>{selectedVehicle ? `${selectedVehicle.brand} ${selectedVehicle.model}` : specialistMessages.assignedVehicles.noneSelected}</strong>
             </div>
             <div className="metric-card">
-              <span>Overall status</span>
-              <strong>{formatStructuredLabel(status?.overall_status)}</strong>
+              <span>{specialistMessages.diagnostics.overallStatus}</span>
+              <strong>{formatStructuredLabel(status?.overall_status, commonMessages.notAvailable, localeMessages.structuredLabels)}</strong>
             </div>
             <div className="metric-card">
-              <span>Active conditions</span>
+              <span>{specialistMessages.diagnostics.activeConditions}</span>
               <strong>{activeAlerts.length}</strong>
             </div>
             <div className="metric-card">
-              <span>Latest telemetry</span>
-              <strong>{formatTimestamp(latestTelemetryTimestamp)}</strong>
+              <span>{specialistMessages.diagnostics.latestTelemetry}</span>
+              <strong>{formatTimestamp(latestTelemetryTimestamp, commonMessages.notAvailable)}</strong>
             </div>
           </div>
         </section>
         <StatusPanel status={status} isLoading={isLoadingVehicle} />
-        {shouldShowInspectionBanner && <ClearedCriticalAttentionBanner alerts={clearedCriticalAlerts} />}
+        {shouldShowInspectionBanner && (
+          <ClearedCriticalAttentionBanner
+            alerts={clearedCriticalAlerts}
+            labels={localeMessages.structuredLabels}
+            messages={specialistMessages.incidents}
+            timestampFallback={commonMessages.notAvailable}
+          />
+        )}
         <ThresholdsPanel thresholds={thresholds} isLoading={isLoadingVehicle} audience="specialist" />
         {diagnosticError && <div className="error-box inline">{diagnosticError}</div>}
         <TelemetryHistory
           records={telemetryHistory}
           isLoading={isLoadingDiagnostics}
-          title="Diagnostic telemetry history"
-          description="Newest 50 telemetry records for the selected assigned vehicle."
-          emptyMessage="No telemetry records are available for this assigned vehicle yet."
+          title={specialistMessages.diagnostics.telemetryTitle}
+          description={specialistMessages.diagnostics.telemetryDescription}
+          emptyMessage={specialistMessages.diagnostics.telemetryEmpty}
           loadingMessage={commonMessages.loadingDiagnosticTelemetry}
         />
         <AlertIncidentPanel
-          title="Active conditions"
-          description="Current warning and critical conditions for this assigned vehicle. Specialist access is read-only."
+          title={specialistMessages.diagnostics.activeConditions}
+          description={specialistMessages.diagnostics.activeDescription}
           alerts={activeAlerts}
-          emptyMessage="No active conditions for this assigned vehicle."
+          emptyMessage={specialistMessages.diagnostics.activeEmpty}
           isLoading={isLoadingDiagnostics}
           isRefreshing={isPollingDiagnostics}
         />
@@ -893,26 +913,26 @@ export function SpecialistDashboard({
 
       <WorkspaceSection active={activeWorkspaceSection === 'maintenance'}>
         <section className="panel">
-          <h2>Create maintenance record</h2>
-          <p className="muted">Record the completed service work for the selected vehicle. The owner will see this note in Android maintenance history.</p>
+          <h2>{specialistMessages.maintenance.title}</h2>
+          <p className="muted">{specialistMessages.maintenance.helper}</p>
 
           {maintenanceMessage && <div className="success-box">{maintenanceMessage}</div>}
           {maintenanceError && <div className="error-box inline">{maintenanceError}</div>}
 
           <form className="form-grid specialist-maintenance-form" onSubmit={handleCreateMaintenanceRecord}>
             <label>
-              Title
+              {specialistMessages.maintenance.fieldTitle}
               <input
                 disabled={!selectedVehicleID || isCreatingMaintenance}
                 maxLength={255}
                 onChange={(event) => setMaintenanceTitle(event.target.value)}
-                placeholder="Oil and filter replacement"
+                placeholder={specialistMessages.maintenance.titlePlaceholder}
                 value={maintenanceTitle}
               />
             </label>
 
             <label>
-              Service date
+              {specialistMessages.maintenance.serviceDate}
               <input
                 disabled={!selectedVehicleID || isCreatingMaintenance}
                 onChange={(event) => setMaintenanceServiceDate(event.target.value)}
@@ -922,24 +942,26 @@ export function SpecialistDashboard({
             </label>
 
             <label>
-              Description
+              {specialistMessages.maintenance.description}
               <textarea
                 disabled={!selectedVehicleID || isCreatingMaintenance}
                 onChange={(event) => setMaintenanceDescription(event.target.value)}
-                placeholder="Describe what was inspected or repaired."
+                placeholder={specialistMessages.maintenance.descriptionPlaceholder}
                 rows={4}
                 value={maintenanceDescription}
               />
             </label>
 
             <button className="primary-button full-width-action" disabled={!selectedVehicleID || isCreatingMaintenance} type="submit">
-              {isCreatingMaintenance ? 'Creating...' : 'Create maintenance record'}
+              {isCreatingMaintenance ? specialistMessages.maintenance.creating : specialistMessages.maintenance.create}
             </button>
           </form>
 
           {latestMaintenanceRecord && (
             <div className="info-box">
-              Created record visible to owner: {latestMaintenanceRecord.title} on {formatTimestamp(latestMaintenanceRecord.service_date)}
+              {specialistMessages.maintenance.latestCreated
+                .replace('{title}', latestMaintenanceRecord.title)
+                .replace('{date}', formatTimestamp(latestMaintenanceRecord.service_date, commonMessages.notAvailable))}
             </div>
           )}
         </section>
@@ -949,30 +971,30 @@ export function SpecialistDashboard({
         {resolutionMessage && <div className="success-box">{resolutionMessage}</div>}
         {resolutionError && <div className="error-box inline">{resolutionError}</div>}
         <AlertIncidentPanel
-          title="Cleared - awaiting inspection"
-          description="Telemetry has stabilized, but specialist confirmation is required before the incident is resolved."
+          title={specialistMessages.incidents.clearedTitle}
+          description={specialistMessages.incidents.clearedDescription}
           alerts={clearedAlerts}
-          emptyMessage="No cleared incidents are awaiting inspection."
+          emptyMessage={specialistMessages.incidents.clearedEmpty}
           isLoading={isLoadingDiagnostics}
           isRefreshing={isPollingDiagnostics}
-          clearedNote="Telemetry has stabilized, but the underlying cause has not been confirmed as repaired. Specialist confirmation is required."
+          clearedNote={specialistMessages.incidents.clearedNote}
           renderAction={renderResolutionForm}
         />
         <AlertIncidentPanel
-          title="Resolved incidents"
-          description="Previously confirmed alert incidents for this assigned vehicle."
+          title={specialistMessages.incidents.resolvedTitle}
+          description={specialistMessages.incidents.resolvedDescription}
           alerts={resolvedAlerts}
-          emptyMessage="No resolved incidents are recorded for this assigned vehicle."
+          emptyMessage={specialistMessages.incidents.resolvedEmpty}
           isLoading={isLoadingDiagnostics}
           isRefreshing={isPollingDiagnostics}
           renderExtra={renderResolvedIncidentDetails}
         />
         {otherAlerts.length > 0 && (
           <AlertIncidentPanel
-            title="Other incidents"
-            description="Incidents with a newer lifecycle state that this dashboard does not classify yet."
+            title={specialistMessages.incidents.otherTitle}
+            description={specialistMessages.incidents.otherDescription}
             alerts={otherAlerts}
-            emptyMessage="No other incidents are recorded for this assigned vehicle."
+            emptyMessage={specialistMessages.incidents.otherEmpty}
             isLoading={isLoadingDiagnostics}
             isRefreshing={isPollingDiagnostics}
           />
@@ -1012,25 +1034,34 @@ function RequestQueue({
     </section>
   );
 }
-function ClearedCriticalAttentionBanner({ alerts }: { alerts: Alert[] }) {
+function ClearedCriticalAttentionBanner({
+  alerts,
+  labels,
+  messages,
+  timestampFallback,
+}: {
+  alerts: Alert[];
+  labels: Record<string, string>;
+  messages: Record<string, string>;
+  timestampFallback: string;
+}) {
   return (
     <section className="attention-banner">
       <div>
-        <h2>Current telemetry is normal, but inspection is still recommended.</h2>
+        <h2>{messages.attentionTitle}</h2>
         <p className="muted">
-          A critical incident has cleared after telemetry stabilization, but the
-          underlying cause still needs confirmation.
+          {messages.attentionDescription}
         </p>
       </div>
       <div className="attention-list">
         {alerts.map((alert) => (
           <article key={alert.id}>
-            <strong>{formatAlertParameter(alert.type)}</strong>
-            <span>Occurrences: {alert.occurrence_count}</span>
+            <strong>{formatAlertParameter(alert.type, labels)}</strong>
+            <span>{messages.attentionOccurrences}: {alert.occurrence_count}</span>
             <span>
-              Last triggered: {formatAlertTimestamp(alert.last_triggered_at)}
+              {messages.attentionLastTriggered}: {formatAlertTimestamp(alert.last_triggered_at, timestampFallback)}
             </span>
-            <span>Cleared: {formatAlertTimestamp(alert.cleared_at)}</span>
+            <span>{messages.attentionCleared}: {formatAlertTimestamp(alert.cleared_at, timestampFallback)}</span>
           </article>
         ))}
       </div>
