@@ -261,20 +261,6 @@ export type VehicleActivationResponse = {
   device: Device;
 };
 
-export type CreateDeviceRequest = {
-  device_uid: string;
-  name: string;
-};
-
-export type TelemetryIngestionRequest = {
-  engine_temperature: number;
-  battery_voltage: number;
-  vibration_level: number;
-  rpm: number;
-  speed: number;
-  fuel_level: number;
-};
-
 export type CreateMaintenanceRecordRequest = {
   title: string;
   description: string;
@@ -288,11 +274,4 @@ export type CompleteServiceRequestRequest = {
 export type ResolveSpecialistAlertRequest = {
   resolution_note: string;
   service_request_id?: string | null;
-};
-
-export type TelemetryIngestionResponse = {
-  telemetry: TelemetryRecord;
-  created_alerts: Alert[];
-  existing_alerts: Alert[];
-  overall_result: string;
 };

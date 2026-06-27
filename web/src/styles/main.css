@@ -834,10 +834,6 @@ textarea:disabled {
   color: var(--color-text-secondary);
 }
 
-.demo-telemetry {
-  display: grid;
-  gap: 16px;
-}
 
 .alert-card {
   align-items: flex-start;

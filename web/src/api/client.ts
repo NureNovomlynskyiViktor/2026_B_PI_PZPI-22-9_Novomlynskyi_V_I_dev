@@ -5,13 +5,10 @@ import type {
   Alert,
   AuthenticationMethods,
   AuthResponse,
-  CreateDeviceRequest,
   CreateMaintenanceRecordRequest,
   CompleteServiceRequestRequest,
-  CreateVehicleRequest,
   CreateVehicleActivationRequest,
   DeactivateUserRequest,
-  Device,
   GoogleLinkRequest,
   GoogleLoginRequest,
   LoginRequest,
@@ -23,8 +20,6 @@ import type {
   SpecialistCompetency,
   SpecialistRecommendation,
   TelemetryRecord,
-  TelemetryIngestionRequest,
-  TelemetryIngestionResponse,
   ThresholdRule,
   User,
   Vehicle,
@@ -194,121 +189,6 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify(request),
-      },
-      token,
-    );
-  },
-
-  listVehicles(token: string): Promise<Vehicle[]> {
-    return apiRequest<Vehicle[]>('/api/v1/me/vehicles', {}, token);
-  },
-
-  createVehicle(token: string, request: CreateVehicleRequest): Promise<Vehicle> {
-    return apiRequest<Vehicle>(
-      '/api/v1/me/vehicles',
-      {
-        method: 'POST',
-        body: JSON.stringify(request),
-      },
-      token,
-    );
-  },
-
-  getVehicleStatus(token: string, vehicleID: string): Promise<VehicleStatus> {
-    return apiRequest<VehicleStatus>(
-      `/api/v1/me/vehicles/${vehicleID}/status`,
-      {},
-      token,
-    );
-  },
-
-  listVehicleDevices(token: string, vehicleID: string): Promise<Device[]> {
-    return apiRequest<Device[]>(
-      `/api/v1/me/vehicles/${vehicleID}/devices`,
-      {},
-      token,
-    );
-  },
-
-  listVehicleTelemetry(
-    token: string,
-    vehicleID: string,
-    limit = 50,
-  ): Promise<TelemetryRecord[]> {
-    return apiRequest<TelemetryRecord[]>(
-      `/api/v1/me/vehicles/${vehicleID}/telemetry?limit=${limit}`,
-      {},
-      token,
-    );
-  },
-
-  listVehicleAlerts(
-    token: string,
-    vehicleID: string,
-    limit = 50,
-    status = 'all',
-  ): Promise<Alert[]> {
-    return apiRequest<Alert[]>(
-      `/api/v1/me/vehicles/${vehicleID}/alerts?status=${encodeURIComponent(status)}&limit=${limit}`,
-      {},
-      token,
-    );
-  },
-
-  listActiveVehicleAlerts(token: string, vehicleID: string): Promise<Alert[]> {
-    return apiRequest<Alert[]>(
-      `/api/v1/me/vehicles/${vehicleID}/alerts/active`,
-      {},
-      token,
-    );
-  },
-
-  listVehicleThresholds(
-    token: string,
-    vehicleID: string,
-  ): Promise<ThresholdRule[]> {
-    return apiRequest<ThresholdRule[]>(
-      `/api/v1/me/vehicles/${vehicleID}/thresholds`,
-      {},
-      token,
-    );
-  },
-
-  listVehicleSpecialists(
-    token: string,
-    vehicleID: string,
-  ): Promise<SpecialistAssignment[]> {
-    return apiRequest<SpecialistAssignment[]>(
-      `/api/v1/me/vehicles/${vehicleID}/specialists`,
-      {},
-      token,
-    );
-  },
-
-  assignVehicleSpecialist(
-    token: string,
-    vehicleID: string,
-    email: string,
-  ): Promise<SpecialistAssignment> {
-    return apiRequest<SpecialistAssignment>(
-      `/api/v1/me/vehicles/${vehicleID}/specialists`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      },
-      token,
-    );
-  },
-
-  removeVehicleSpecialist(
-    token: string,
-    vehicleID: string,
-    specialistID: string,
-  ): Promise<void> {
-    return apiRequest<void>(
-      `/api/v1/me/vehicles/${vehicleID}/specialists/${specialistID}`,
-      {
-        method: 'DELETE',
       },
       token,
     );
@@ -621,35 +501,4 @@ export const api = {
     );
   },
 
-  listDevices(token: string): Promise<Device[]> {
-    return apiRequest<Device[]>('/api/v1/me/devices', {}, token);
-  },
-
-  createDevice(
-    token: string,
-    vehicleID: string,
-    request: CreateDeviceRequest,
-  ): Promise<Device> {
-    return apiRequest<Device>(
-      `/api/v1/me/vehicles/${vehicleID}/devices`,
-      {
-        method: 'POST',
-        body: JSON.stringify(request),
-      },
-      token,
-    );
-  },
-
-  ingestTelemetry(
-    deviceUID: string,
-    request: TelemetryIngestionRequest,
-  ): Promise<TelemetryIngestionResponse> {
-    return apiRequest<TelemetryIngestionResponse>(
-      `/api/v1/devices/${deviceUID}/telemetry`,
-      {
-        method: 'POST',
-        body: JSON.stringify(request),
-      },
-    );
-  },
 };
