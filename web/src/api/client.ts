@@ -5,8 +5,10 @@ import type {
   Alert,
   AuthenticationMethods,
   AuthResponse,
-  CreateMaintenanceRecordRequest,
   CompleteServiceRequestRequest,
+  CreateAdminSpecialistRequest,
+  CreateAdminSpecialistResponse,
+  CreateMaintenanceRecordRequest,
   CreateVehicleActivationRequest,
   DeactivateUserRequest,
   GoogleLinkRequest,
@@ -295,6 +297,20 @@ export const api = {
 
   listAdminSpecialists(token: string): Promise<User[]> {
     return apiRequest<User[]>('/api/v1/admin/specialists', {}, token);
+  },
+
+  createAdminSpecialist(
+    token: string,
+    request: CreateAdminSpecialistRequest,
+  ): Promise<CreateAdminSpecialistResponse> {
+    return apiRequest<CreateAdminSpecialistResponse>(
+      '/api/v1/admin/specialists',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      },
+      token,
+    );
   },
 
   listAdminUsers(

@@ -86,6 +86,20 @@ function compareServiceRequests(a: ServiceRequest, b: ServiceRequest) {
   return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
 }
 
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+function isStrongTemporaryPassword(value: string) {
+  return (
+    value.length >= 8 &&
+    /[A-Z]/.test(value) &&
+    /[a-z]/.test(value) &&
+    /\d/.test(value) &&
+    /[^A-Za-z0-9]/.test(value)
+  );
+}
+
 type ActivationFormState = {
   vin: string;
   brand: string;
@@ -96,6 +110,12 @@ type ActivationFormState = {
   device_name: string;
 };
 
+type CreateSpecialistFormState = {
+  name: string;
+  email: string;
+  password: string;
+};
+
 const emptyActivationForm: ActivationFormState = {
   vin: '',
   brand: '',
@@ -104,6 +124,12 @@ const emptyActivationForm: ActivationFormState = {
   license_plate: '',
   device_uid: '',
   device_name: '',
+};
+
+const emptyCreateSpecialistForm: CreateSpecialistFormState = {
+  name: '',
+  email: '',
+  password: '',
 };
 
 type AdminUserFilterState = {
@@ -159,6 +185,11 @@ export function AdminDashboard({
   const [selectedCompetencyCodes, setSelectedCompetencyCodes] = useState<string[]>(
     [],
   );
+  const [createSpecialistForm, setCreateSpecialistForm] = useState<CreateSpecialistFormState>(
+    emptyCreateSpecialistForm,
+  );
+  const [createSpecialistCompetencyCodes, setCreateSpecialistCompetencyCodes] =
+    useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
@@ -174,6 +205,7 @@ export function AdminDashboard({
     useState<PendingUserAction | null>(null);
   const [deactivationReason, setDeactivationReason] = useState('');
   const [isCreatingActivation, setIsCreatingActivation] = useState(false);
+  const [isCreatingSpecialist, setIsCreatingSpecialist] = useState(false);
   const [assigningRecommendationID, setAssigningRecommendationID] = useState<
     string | null
   >(null);
@@ -332,15 +364,19 @@ export function AdminDashboard({
     setAdminUsers(loadedUsers);
   }
 
-  async function refreshSpecialistDerivedData(loadedSpecialists?: User[]) {
+  async function refreshSpecialistDerivedData(
+    loadedSpecialists?: User[],
+    preferredCompetencySpecialistID?: string,
+  ) {
     const nextSpecialists = loadedSpecialists ?? (await api.listAdminSpecialists(token));
     const activeSpecialistIDs = new Set(
       nextSpecialists.map((specialist) => specialist.id),
     );
+    const preferredSpecialistID =
+      preferredCompetencySpecialistID ?? selectedCompetencySpecialistID;
     const nextCompetencySpecialistID =
-      selectedCompetencySpecialistID &&
-      activeSpecialistIDs.has(selectedCompetencySpecialistID)
-        ? selectedCompetencySpecialistID
+      preferredSpecialistID && activeSpecialistIDs.has(preferredSpecialistID)
+        ? preferredSpecialistID
         : nextSpecialists[0]?.id ?? null;
 
     setSpecialists(nextSpecialists);
@@ -721,6 +757,14 @@ export function AdminDashboard({
     return specialist?.full_name || specialist?.email || specialistID;
   }
 
+  function specialistOptionLabel(specialist: User) {
+    if (specialist.full_name && specialist.email) {
+      return specialist.full_name + ' - ' + specialist.email;
+    }
+
+    return specialist.full_name || specialist.email;
+  }
+
   function previewText(value: string, maxLength = 140) {
     const normalized = value.trim().replace(/\s+/g, ' ');
     if (normalized.length <= maxLength) {
@@ -801,7 +845,7 @@ export function AdminDashboard({
                   <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                   {specialists.map((specialist) => (
                     <option key={specialist.id} value={specialist.id}>
-                      {specialist.full_name || specialist.email}
+                      {specialistOptionLabel(specialist)}
                     </option>
                   ))}
                 </select>
@@ -1055,6 +1099,59 @@ export function AdminDashboard({
         ? current.filter((item) => item !== code)
         : [...current, code],
     );
+  }
+
+  function handleToggleCreateSpecialistCompetency(code: string) {
+    setCreateSpecialistCompetencyCodes((current) =>
+      current.includes(code)
+        ? current.filter((item) => item !== code)
+        : [...current, code],
+    );
+  }
+
+  async function handleCreateSpecialist(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = createSpecialistForm.name.trim();
+    const email = createSpecialistForm.email.trim().toLowerCase();
+    const password = createSpecialistForm.password;
+
+    setError(null);
+    setMessage(null);
+
+    if (!name || !email || !password) {
+      setError(adminMessages.assignments.createSpecialistRequired);
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setError(adminMessages.assignments.createSpecialistEmailInvalid);
+      return;
+    }
+
+    if (!isStrongTemporaryPassword(password)) {
+      setError(adminMessages.assignments.createSpecialistPasswordInvalid);
+      return;
+    }
+
+    setIsCreatingSpecialist(true);
+    try {
+      const createdSpecialist = await api.createAdminSpecialist(token, {
+        name,
+        email,
+        password,
+        competencies: createSpecialistCompetencyCodes,
+      });
+      setCreateSpecialistForm(emptyCreateSpecialistForm);
+      setCreateSpecialistCompetencyCodes([]);
+      await refreshSpecialistDerivedData(undefined, createdSpecialist.user.id);
+      await refreshAdminUsers();
+      setAuditLogRefreshKey((current) => current + 1);
+      setMessage(adminMessages.assignments.createSpecialistSuccess);
+    } catch (err) {
+      handleAdminError(err, adminMessages.assignments.createSpecialistError);
+    } finally {
+      setIsCreatingSpecialist(false);
+    }
   }
 
   async function handleSaveCompetencies() {
@@ -1786,8 +1883,8 @@ export function AdminDashboard({
       </WorkspaceSection>
 
       <WorkspaceSection active={activeWorkspaceSection === 'specialist-assignments'}>
-      <div className="dashboard-grid admin-assignment-grid">
-        <div className="side-column">
+      <div className="admin-specialist-layout">
+        <div className="admin-specialist-sidebar">
           <section className="panel">
             <h2>{adminMessages.assignments.vehicleMatching}</h2>
             {vehicles.length === 0 ? (
@@ -1828,7 +1925,7 @@ export function AdminDashboard({
                 {adminMessages.assignments.noSpecialists}
               </p>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap admin-specialist-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -1839,14 +1936,105 @@ export function AdminDashboard({
                   <tbody>
                     {specialists.map((specialist) => (
                       <tr key={specialist.id}>
-                        <td>{specialist.email}</td>
-                        <td>{specialist.full_name}</td>
+                        <td className="admin-specialist-email">{specialist.email}</td>
+                        <td className="admin-specialist-name">{specialist.full_name}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>{adminMessages.assignments.createSpecialistTitle}</h2>
+                <p className="muted">
+                  {adminMessages.assignments.createSpecialistDescription}
+                </p>
+              </div>
+            </div>
+            <form className="form-grid" onSubmit={(event) => void handleCreateSpecialist(event)}>
+              <label>
+                {adminMessages.assignments.fullName}
+                <input
+                  autoComplete="name"
+                  disabled={isCreatingSpecialist}
+                  value={createSpecialistForm.name}
+                  onChange={(event) =>
+                    setCreateSpecialistForm((current) => ({
+                      ...current,
+                      name: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label>
+                {adminMessages.assignments.email}
+                <input
+                  autoComplete="email"
+                  disabled={isCreatingSpecialist}
+                  inputMode="email"
+                  type="email"
+                  value={createSpecialistForm.email}
+                  onChange={(event) =>
+                    setCreateSpecialistForm((current) => ({
+                      ...current,
+                      email: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label>
+                {adminMessages.assignments.temporaryPassword}
+                <input
+                  autoComplete="new-password"
+                  disabled={isCreatingSpecialist}
+                  type="password"
+                  value={createSpecialistForm.password}
+                  onChange={(event) =>
+                    setCreateSpecialistForm((current) => ({
+                      ...current,
+                      password: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <p className="muted">
+                {adminMessages.assignments.temporaryPasswordHint}
+              </p>
+              <div>
+                <strong>{adminMessages.assignments.initialCompetencies}</strong>
+                <p className="muted">
+                  {adminMessages.assignments.initialCompetenciesDescription}
+                </p>
+                <div className="checkbox-grid">
+                  {supportedCompetencies.map((competency) => (
+                    <label className="checkbox-card" key={competency.code}>
+                      <input
+                        checked={createSpecialistCompetencyCodes.includes(competency.code)}
+                        disabled={isCreatingSpecialist}
+                        type="checkbox"
+                        onChange={() => handleToggleCreateSpecialistCompetency(competency.code)}
+                      />
+                      <span>
+                        <strong>{formatStructuredLabel(competency.code, competency.name, localeMessages.structuredLabels)}</strong>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <button
+                className="primary-button"
+                disabled={isCreatingSpecialist}
+                type="submit"
+              >
+                {isCreatingSpecialist
+                  ? adminMessages.assignments.creatingSpecialist
+                  : adminMessages.assignments.createSpecialist}
+              </button>
+            </form>
           </section>
 
           <section className="panel">
@@ -1873,7 +2061,7 @@ export function AdminDashboard({
                 <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                 {specialists.map((specialist) => (
                   <option key={specialist.id} value={specialist.id}>
-                    {specialist.email}
+                    {specialistOptionLabel(specialist)}
                   </option>
                 ))}
               </select>
@@ -1912,7 +2100,7 @@ export function AdminDashboard({
           </section>
         </div>
 
-        <div className="main-column">
+        <div className="admin-specialist-main">
           <section className="panel">
             <div className="panel-header">
               <div>
@@ -1943,7 +2131,7 @@ export function AdminDashboard({
                   <option value="">{adminMessages.serviceRequests.selectSpecialist}</option>
                   {availableSpecialists.map((specialist) => (
                     <option key={specialist.id} value={specialist.id}>
-                      {specialist.email}
+                      {specialistOptionLabel(specialist)}
                     </option>
                   ))}
                 </select>
@@ -1985,8 +2173,13 @@ export function AdminDashboard({
                 {recommendations.map((recommendation) => (
                   <div className="recommendation-card" key={recommendation.specialist.id}>
                     <div>
-                      <div className="alert-title-row">
-                        <strong>{recommendation.specialist.email}</strong>
+                      <div className="alert-title-row admin-recommendation-title">
+                        <span className="admin-specialist-identity">
+                          <strong>{recommendation.specialist.full_name || recommendation.specialist.email}</strong>
+                          {recommendation.specialist.full_name && (
+                            <small>{recommendation.specialist.email}</small>
+                          )}
+                        </span>
                         <span className="badge">{adminMessages.assignments.score} {recommendation.score}</span>
                         {recommendation.already_assigned && (
                           <span className="status-pill normal">{formatStructuredLabel('assigned', undefined, localeMessages.structuredLabels)}</span>

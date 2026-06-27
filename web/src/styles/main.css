@@ -445,6 +445,8 @@ textarea:disabled {
 .list-item span:first-child {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .list-item small,
@@ -816,18 +818,21 @@ textarea:disabled {
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   border-radius: 14px;
-  display: flex;
+  display: grid;
   gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
   padding: 12px;
 }
 
 .checkbox-card input {
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .checkbox-card span {
   display: grid;
   gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .checkbox-card small {
@@ -2478,11 +2483,13 @@ html {
   background: var(--color-surface);
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .admin-request-card.readonly {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .admin-request-card.actionable {
@@ -2527,6 +2534,7 @@ html {
   border-radius: var(--radius-lg);
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-3);
 }
 
@@ -2543,14 +2551,112 @@ html {
   border: 1px solid var(--color-border-strong);
   border-radius: 12px;
   color: var(--color-text-primary);
+  max-width: 100%;
+  min-width: 0;
   padding: 10px 12px;
+  width: 100%;
+}
+
+.admin-request-actions .button-row,
+.admin-request-actions .primary-button,
+.admin-request-actions .secondary-button {
+  min-width: 0;
+  width: 100%;
+}
+
+.admin-request-main,
+.admin-request-heading,
+.admin-request-specialist,
+.admin-request-description,
+.admin-request-actions label,
+.admin-specialist-layout,
+.admin-specialist-sidebar,
+.admin-specialist-main,
+.admin-specialist-layout .panel,
+.admin-specialist-layout .table-wrap,
+.admin-specialist-layout .list-stack,
+.admin-specialist-layout .recommendation-card,
+.admin-specialist-layout .alert-title-row {
+  min-width: 0;
+}
+
+.admin-request-heading > div,
+.admin-specialist-layout .recommendation-card > div,
+.admin-specialist-layout .list-item span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-specialist-layout {
+  align-items: start;
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+}
+
+.admin-specialist-sidebar,
+.admin-specialist-main {
+  align-content: start;
+  display: grid;
+  gap: var(--space-5);
+}
+
+.admin-specialist-layout .panel {
+  height: auto;
+  overflow: visible;
+}
+
+.admin-specialist-layout .checkbox-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-specialist-layout select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.admin-specialist-table-wrap {
+  overflow-x: visible;
+}
+
+.admin-specialist-table-wrap table {
+  table-layout: fixed;
+}
+
+.admin-specialist-layout th,
+.admin-specialist-layout td,
+.admin-specialist-email,
+.admin-specialist-name,
+.admin-specialist-identity,
+.admin-specialist-identity strong,
+.admin-specialist-identity small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-specialist-identity {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-specialist-identity small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.admin-recommendation-title {
+  align-items: flex-start;
 }
 
 .admin-vehicle-item {
   align-items: center;
 }
 
-.admin-assignment-grid .recommendation-card {
+.admin-specialist-layout .recommendation-card {
   background: var(--color-surface);
   border-left: 5px solid var(--color-primary-border);
 }
@@ -2569,6 +2675,21 @@ html {
   word-break: break-word;
 }
 
+@media (max-width: 1280px) {
+  .admin-specialist-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1200px) {
+  .admin-request-card,
+  .admin-request-card.readonly,
+  .admin-request-card.actionable {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 1080px) {
   .admin-overview-grid,
   .admin-onboarding-steps,
@@ -2577,10 +2698,7 @@ html {
   }
 
   .admin-overview-card.audit,
-  .activation-package-card,
-  .admin-request-card,
-  .admin-request-card.readonly,
-  .admin-request-card.actionable {
+  .activation-package-card {
     grid-column: auto;
     grid-template-columns: 1fr;
   }

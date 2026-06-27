@@ -20,6 +20,18 @@ export type DeactivateUserRequest = {
   reason?: string;
 };
 
+export type CreateAdminSpecialistRequest = {
+  email: string;
+  password: string;
+  name: string;
+  competencies: string[];
+};
+
+export type CreateAdminSpecialistResponse = {
+  user: User;
+  competencies: SpecialistCompetency[];
+};
+
 export type AdminAuditActor = {
   id: string;
   email: string;
