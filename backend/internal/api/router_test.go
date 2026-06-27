@@ -12,6 +12,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
@@ -318,6 +319,23 @@ func (serviceRequestService) Complete(
 		ID:            testID,
 		Status:        servicerequest.StatusCompleted,
 		ResultSummary: &summary,
+	}, nil
+}
+
+type adminSpecialistService struct{}
+
+func (adminSpecialistService) Create(
+	context.Context,
+	auth.User,
+	adminspecialist.CreateRequest,
+) (adminspecialist.CreateResult, error) {
+	return adminspecialist.CreateResult{
+		User: auth.User{
+			ID:       testID,
+			Role:     auth.TechnicalSpecialistRoleCode,
+			Email:    "specialist.new@example.com",
+			FullName: "New Specialist",
+		},
 	}, nil
 }
 
@@ -676,6 +694,7 @@ func TestRegisterRoutes(t *testing.T) {
 		serviceRequestService{},
 		logger,
 	)
+	adminSpecialistHandler := adminspecialist.NewHandler(adminSpecialistService{}, logger)
 	adminUserHandler := adminuser.NewHandler(adminUserService{}, logger)
 	adminAuditHandler := adminaudit.NewHandler(adminAuditService{}, logger)
 	adminHandler := admin.NewHandler(
@@ -712,6 +731,7 @@ func TestRegisterRoutes(t *testing.T) {
 		specialistServiceRequestHandler,
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
+		adminSpecialistHandler,
 		adminUserHandler,
 		adminAuditHandler,
 		adminHandler,
@@ -950,6 +970,10 @@ func TestRegisterRoutes(t *testing.T) {
 			path:   "/api/v1/admin/specialists",
 		},
 		{
+			method: http.MethodPost,
+			path:   "/api/v1/admin/specialists",
+		},
+		{
 			method: http.MethodGet,
 			path:   "/api/v1/admin/specialists/" + testID + "/competencies",
 		},
@@ -1086,6 +1110,14 @@ func TestRegisterRoutes(t *testing.T) {
 					"specialist_id":"11111111-1111-1111-1111-111111111111"
 				}`)
 			}
+			if route.method == http.MethodPost && route.path == "/api/v1/admin/specialists" {
+				body = strings.NewReader(`{
+					"email":"specialist.new@example.com",
+					"password":"StrongPassword123!",
+					"name":"New Specialist",
+					"competencies":["engine_diagnostics"]
+				}`)
+			}
 			if route.method == http.MethodPost && route.path == "/api/v1/admin/vehicle-activations" {
 				body = strings.NewReader(`{
 					"vin":"AUTONEXISDEMO0002",
@@ -1158,6 +1190,9 @@ func TestRegisterRoutes(t *testing.T) {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodPost && route.path == "/api/v1/admin/vehicle-activations" {
+				wantStatus = http.StatusCreated
+			}
+			if route.method == http.MethodPost && route.path == "/api/v1/admin/specialists" {
 				wantStatus = http.StatusCreated
 			}
 			if route.method == http.MethodDelete {

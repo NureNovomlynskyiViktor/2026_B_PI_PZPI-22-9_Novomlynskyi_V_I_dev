@@ -61,7 +61,7 @@ func (s *service) Replace(
 		return nil, err
 	}
 
-	competencies, err := normalizeCompetencyCodes(codes)
+	competencies, err := NormalizeCompetencyCodes(codes)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (s *service) ensureTechnicalSpecialist(
 	return nil
 }
 
-func normalizeCompetencyCodes(codes []string) ([]SupportedCompetency, error) {
+func NormalizeCompetencyCodes(codes []string) ([]SupportedCompetency, error) {
 	seen := make(map[string]struct{}, len(codes))
 	competencies := make([]SupportedCompetency, 0, len(codes))
 

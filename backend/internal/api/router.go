@@ -7,6 +7,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
@@ -57,6 +58,7 @@ func RegisterRoutes(
 	specialistServiceRequestHandler *specialistservicerequest.Handler,
 	specialistVehicleHandler *specialistvehicle.Handler,
 	adminServiceRequestHandler *adminservicerequest.Handler,
+	adminSpecialistHandler *adminspecialist.Handler,
 	adminUserHandler *adminuser.Handler,
 	adminAuditHandler *adminaudit.Handler,
 	adminHandler *admin.Handler,
@@ -258,6 +260,10 @@ func RegisterRoutes(
 	mux.HandleFunc(
 		"GET /api/v1/admin/specialists",
 		auth.RequireUser(authService, logger, adminHandler.ListSpecialists),
+	)
+	mux.HandleFunc(
+		"POST /api/v1/admin/specialists",
+		auth.RequireUser(authService, logger, adminSpecialistHandler.Create),
 	)
 	mux.HandleFunc(
 		"GET /api/v1/admin/specialists/{specialist_id}/competencies",

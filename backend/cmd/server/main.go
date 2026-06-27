@@ -13,6 +13,7 @@ import (
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/admin"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminaudit"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminservicerequest"
+	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminspecialist"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/adminuser"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alert"
 	"github.com/NureNovomlynskyiViktor/2026_B_PI_PZPI-22-9_Novomlynskyi_V_I/backend/internal/alertevaluation"
@@ -243,6 +244,12 @@ func main() {
 		serviceRequestService,
 		log,
 	)
+	adminSpecialistRepository := adminspecialist.NewPostgresRepository(db)
+	adminSpecialistService := adminspecialist.NewService(
+		adminSpecialistRepository,
+		auth.BcryptHasher{},
+	)
+	adminSpecialistHandler := adminspecialist.NewHandler(adminSpecialistService, log)
 	adminUserRepository := adminuser.NewPostgresRepository(db)
 	adminUserService := adminuser.NewService(adminUserRepository)
 	adminUserHandler := adminuser.NewHandler(adminUserService, log)
@@ -309,6 +316,7 @@ func main() {
 		specialistServiceRequestHandler,
 		specialistVehicleHandler,
 		adminServiceRequestHandler,
+		adminSpecialistHandler,
 		adminUserHandler,
 		adminAuditHandler,
 		adminHandler,

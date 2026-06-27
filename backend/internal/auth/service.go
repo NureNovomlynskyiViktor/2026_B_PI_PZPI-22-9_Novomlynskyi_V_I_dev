@@ -69,9 +69,9 @@ func (s *service) Register(
 	ctx context.Context,
 	request RegisterRequest,
 ) (AuthResponse, error) {
-	email := normalizeEmail(request.Email)
+	email := NormalizeEmail(request.Email)
 	fullName := normalizeFullName(request)
-	if !isEmail(email) || fullName == "" || !isStrongPassword(request.Password) {
+	if !IsEmail(email) || fullName == "" || !IsStrongPassword(request.Password) {
 		return AuthResponse{}, ErrInvalidInput
 	}
 
@@ -97,8 +97,8 @@ func (s *service) Login(
 	ctx context.Context,
 	request LoginRequest,
 ) (AuthResponse, error) {
-	email := normalizeEmail(request.Email)
-	if !isEmail(email) || request.Password == "" {
+	email := NormalizeEmail(request.Email)
+	if !IsEmail(email) || request.Password == "" {
 		return AuthResponse{}, ErrInvalidCredentials
 	}
 
@@ -140,9 +140,9 @@ func (s *service) GoogleLogin(
 	}
 
 	identity.Subject = strings.TrimSpace(identity.Subject)
-	identity.Email = normalizeEmail(identity.Email)
+	identity.Email = NormalizeEmail(identity.Email)
 	identity.FullName = strings.TrimSpace(identity.FullName)
-	if identity.Subject == "" || !identity.EmailVerified || !isEmail(identity.Email) {
+	if identity.Subject == "" || !identity.EmailVerified || !IsEmail(identity.Email) {
 		return AuthResponse{}, ErrInvalidGoogleToken
 	}
 
@@ -236,11 +236,11 @@ func (s *service) LinkGoogle(
 	}
 
 	identity.Subject = strings.TrimSpace(identity.Subject)
-	identity.Email = normalizeEmail(identity.Email)
-	if identity.Subject == "" || !identity.EmailVerified || !isEmail(identity.Email) {
+	identity.Email = NormalizeEmail(identity.Email)
+	if identity.Subject == "" || !identity.EmailVerified || !IsEmail(identity.Email) {
 		return AuthMethodStatus{}, ErrInvalidGoogleToken
 	}
-	if identity.Email != normalizeEmail(user.Email) {
+	if identity.Email != NormalizeEmail(user.Email) {
 		return AuthMethodStatus{}, ErrGoogleEmailMismatch
 	}
 
@@ -284,7 +284,7 @@ func (s *service) authResponse(user User) (AuthResponse, error) {
 	}, nil
 }
 
-func normalizeEmail(email string) string {
+func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
@@ -323,12 +323,12 @@ func googleFullName(identity GoogleIdentity) string {
 	return fallback
 }
 
-func isEmail(email string) bool {
+func IsEmail(email string) bool {
 	address, err := mail.ParseAddress(email)
 	return err == nil && address.Address == email
 }
 
-func isStrongPassword(password string) bool {
+func IsStrongPassword(password string) bool {
 	if len(password) < 8 {
 		return false
 	}
