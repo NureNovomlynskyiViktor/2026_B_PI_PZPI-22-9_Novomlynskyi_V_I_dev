@@ -1,5 +1,5 @@
-import { useMessages } from '../i18n';
-import { formatNumberWithUnit, formatStructuredLabel } from '../utils/presentation';
+import { useLocale, useMessages } from '../i18n';
+import { formatNumberWithUnit, formatStructuredLabel, formatThresholdDescription, structuredLabelKeyForValue } from '../utils/presentation';
 import type { ThresholdRule } from '../api/types';
 
 type Props = {
@@ -14,6 +14,7 @@ export function ThresholdsPanel({
   audience = 'owner',
 }: Props) {
   const { common, specialist, structuredLabels } = useMessages();
+  const { locale } = useLocale();
   const diagnosticsMessages = specialist.diagnostics;
   const description =
     audience === 'specialist'
@@ -56,10 +57,10 @@ export function ThresholdsPanel({
                     </span>
                   </td>
                   <td>
-                    {formatNumberWithUnit(threshold.value, threshold.unit, Number.isInteger(threshold.value) ? 0 : 1)}
+                    {formatThresholdValue(threshold, locale)}
                   </td>
                   <td>{formatStructuredLabel(threshold.rule_type, common.notAvailable, structuredLabels)}</td>
-                  <td>{threshold.description}</td>
+                  <td>{formatThresholdDescription(threshold.rule_type, threshold.description, locale)}</td>
                 </tr>
               ))}
             </tbody>
@@ -68,4 +69,13 @@ export function ThresholdsPanel({
       )}
     </section>
   );
+}
+
+function formatThresholdValue(threshold: ThresholdRule, locale: 'en' | 'uk') {
+  const fractionDigits = Number.isInteger(threshold.value) ? 0 : 1;
+  if (structuredLabelKeyForValue(threshold.metric) === 'vibration_level') {
+    return threshold.value.toFixed(fractionDigits);
+  }
+
+  return formatNumberWithUnit(threshold.value, threshold.unit, fractionDigits, locale);
 }

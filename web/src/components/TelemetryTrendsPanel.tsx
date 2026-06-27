@@ -1,20 +1,11 @@
-import { useMessages } from '../i18n';
-import { formatNumberWithUnit } from '../utils/presentation';
+import { useLocale, useMessages } from '../i18n';
+import { formatTelemetryMetricDelta, formatTelemetryMetricValue, type TelemetryMetricKey } from '../utils/presentation';
+import type { Locale } from '../i18n/types';
 import type { TelemetryRecord } from '../api/types';
 
-type MetricKey =
-  | 'engine_temperature'
-  | 'battery_voltage'
-  | 'rpm'
-  | 'speed'
-  | 'fuel_level'
-  | 'vibration_level';
-
 type MetricConfig = {
-  key: MetricKey;
+  key: TelemetryMetricKey;
   label: string;
-  unit: string;
-  fractionDigits: number;
   stableThreshold: number;
 };
 
@@ -27,7 +18,7 @@ const chartWidth = 220;
 const chartHeight = 72;
 const chartPadding = 8;
 
-function valueFor(record: TelemetryRecord, key: MetricKey): number {
+function valueFor(record: TelemetryRecord, key: TelemetryMetricKey): number {
   return record[key];
 }
 
@@ -61,20 +52,12 @@ function deltaClass(delta: number, stableThreshold: number): string {
   return delta > 0 ? 'trend-delta upward' : 'trend-delta downward';
 }
 
-function formatMetricValue(value: number, config: MetricConfig): string {
-  if (!config.unit) {
-    return value.toFixed(config.fractionDigits);
-  }
-
-  return formatNumberWithUnit(value, config.unit, config.fractionDigits);
-}
-
-function formatDelta(delta: number, config: MetricConfig, stableLabel: string): string {
+function formatDelta(delta: number, config: MetricConfig, stableLabel: string, locale: Locale): string {
   if (Math.abs(delta) <= config.stableThreshold) {
     return stableLabel;
   }
 
-  return `${delta > 0 ? '+' : '-'}${formatMetricValue(Math.abs(delta), config)}`;
+  return formatTelemetryMetricDelta(config.key, delta, locale);
 }
 
 function ChartCard({
@@ -82,11 +65,13 @@ function ChartCard({
   records,
   noDataMessage,
   stableLabel,
+  locale,
 }: {
   config: MetricConfig;
   records: TelemetryRecord[];
   noDataMessage: string;
   stableLabel: string;
+  locale: Locale;
 }) {
   const latest = records[0];
   const chronologicalValues = [...records]
@@ -107,7 +92,7 @@ function ChartCard({
         <strong>
           {latestValue === null
             ? noDataMessage
-            : formatMetricValue(latestValue, config)}
+            : formatTelemetryMetricValue(config.key, latestValue, locale)}
         </strong>
       </div>
 
@@ -128,7 +113,7 @@ function ChartCard({
       )}
 
       <small className={deltaClass(delta, config.stableThreshold)}>
-        {hasTrend ? formatDelta(delta, config, stableLabel) : noDataMessage}
+        {hasTrend ? formatDelta(delta, config, stableLabel, locale) : noDataMessage}
       </small>
     </article>
   );
@@ -136,48 +121,37 @@ function ChartCard({
 
 export function TelemetryTrendsPanel({ records, isLoading = false }: Props) {
   const { common, specialist, structuredLabels } = useMessages();
+  const { locale } = useLocale();
   const diagnosticsMessages = specialist.diagnostics;
   const metricConfigs: MetricConfig[] = [
     {
       key: 'engine_temperature',
       label: structuredLabels.engine_temperature,
-      unit: '°C',
-      fractionDigits: 1,
       stableThreshold: 0.05,
     },
     {
       key: 'battery_voltage',
       label: structuredLabels.battery_voltage,
-      unit: 'V',
-      fractionDigits: 1,
       stableThreshold: 0.05,
     },
     {
       key: 'rpm',
       label: structuredLabels.rpm,
-      unit: 'rpm',
-      fractionDigits: 0,
       stableThreshold: 1,
     },
     {
       key: 'speed',
       label: structuredLabels.speed,
-      unit: 'km/h',
-      fractionDigits: 0,
       stableThreshold: 0.5,
     },
     {
       key: 'fuel_level',
       label: structuredLabels.fuel_level,
-      unit: '%',
-      fractionDigits: 1,
       stableThreshold: 0.05,
     },
     {
       key: 'vibration_level',
       label: structuredLabels.vibration_level,
-      unit: '',
-      fractionDigits: 1,
       stableThreshold: 0.05,
     },
   ];
@@ -205,6 +179,7 @@ export function TelemetryTrendsPanel({ records, isLoading = false }: Props) {
               noDataMessage={diagnosticsMessages.trendsNoData}
               records={records}
               stableLabel={diagnosticsMessages.trendStable}
+              locale={locale}
             />
           ))}
         </div>

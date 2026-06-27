@@ -1,5 +1,5 @@
-import { useMessages } from '../i18n';
-import { formatNumberWithUnit, formatStructuredLabel, formatTimestamp } from '../utils/presentation';
+import { useLocale, useMessages } from '../i18n';
+import { formatStructuredLabel, formatTelemetryMetricValue, formatTimestamp } from '../utils/presentation';
 import type { TelemetryRecord, VehicleStatus } from '../api/types';
 
 type Props = {
@@ -51,6 +51,7 @@ export function StatusPanel({ status, isLoading }: Props) {
 
 function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
   const { common, specialist, structuredLabels } = useMessages();
+  const { locale } = useLocale();
   const diagnosticsMessages = specialist.diagnostics;
 
   if (!telemetry) {
@@ -60,12 +61,12 @@ function TelemetryGrid({ telemetry }: { telemetry: TelemetryRecord | null }) {
   }
 
   const items = [
-    [structuredLabels.engine_temperature, formatNumberWithUnit(telemetry.engine_temperature, '\u00b0C')],
-    [structuredLabels.battery_voltage, `${telemetry.battery_voltage} V`],
-    [structuredLabels.vibration_level, telemetry.vibration_level.toString()],
-    [structuredLabels.rpm, telemetry.rpm.toString()],
-    [structuredLabels.speed, `${telemetry.speed} km/h`],
-    [structuredLabels.fuel_level, `${telemetry.fuel_level}%`],
+    [structuredLabels.engine_temperature, formatTelemetryMetricValue('engine_temperature', telemetry.engine_temperature, locale)],
+    [structuredLabels.battery_voltage, formatTelemetryMetricValue('battery_voltage', telemetry.battery_voltage, locale)],
+    [structuredLabels.vibration_level, formatTelemetryMetricValue('vibration_level', telemetry.vibration_level, locale)],
+    [structuredLabels.rpm, formatTelemetryMetricValue('rpm', telemetry.rpm, locale)],
+    [structuredLabels.speed, formatTelemetryMetricValue('speed', telemetry.speed, locale)],
+    [structuredLabels.fuel_level, formatTelemetryMetricValue('fuel_level', telemetry.fuel_level, locale)],
   ];
 
   return (

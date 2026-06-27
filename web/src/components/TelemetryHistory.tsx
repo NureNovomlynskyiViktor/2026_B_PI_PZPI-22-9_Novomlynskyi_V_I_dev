@@ -1,5 +1,5 @@
-import { useMessages } from '../i18n';
-import { formatNumberWithUnit, formatTimestamp } from '../utils/presentation';
+import { useLocale, useMessages } from '../i18n';
+import { formatTelemetryMetricDelta, formatTelemetryMetricValue, formatTimestamp, type TelemetryMetricKey } from '../utils/presentation';
 import type { TelemetryRecord } from '../api/types';
 
 type Props = {
@@ -15,17 +15,15 @@ type MetricSummary = {
   label: string;
   value: number;
   previous?: number;
-  unit: string;
+  metric: TelemetryMetricKey;
 };
-
-function formatNumber(value: number, fractionDigits = 1): string {
-  return value.toFixed(fractionDigits);
-}
 
 function formatDelta(
   current: number,
   previous: number | undefined,
+  metric: TelemetryMetricKey,
   messages: Record<string, string>,
+  locale: 'en' | 'uk',
 ): string {
   if (previous === undefined) {
     return messages.firstSample;
@@ -36,7 +34,7 @@ function formatDelta(
     return messages.noChange;
   }
 
-  return `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
+  return formatTelemetryMetricDelta(metric, delta, locale);
 }
 
 function deltaClass(current: number, previous?: number): string {
@@ -56,6 +54,7 @@ export function TelemetryHistory({
   loadingMessage,
 }: Props) {
   const { common, specialist, structuredLabels } = useMessages();
+  const { locale } = useLocale();
   const diagnosticsMessages = specialist.diagnostics;
   const resolvedTitle = title ?? diagnosticsMessages.telemetryTitle;
   const resolvedDescription = description ?? diagnosticsMessages.telemetryDescription;
@@ -69,25 +68,25 @@ export function TelemetryHistory({
           label: structuredLabels.engine_temperature,
           value: latest.engine_temperature,
           previous: previous?.engine_temperature,
-          unit: '\u00b0C',
+          metric: 'engine_temperature',
         },
         {
           label: structuredLabels.rpm,
           value: latest.rpm,
           previous: previous?.rpm,
-          unit: 'rpm',
+          metric: 'rpm',
         },
         {
           label: structuredLabels.speed,
           value: latest.speed,
           previous: previous?.speed,
-          unit: 'km/h',
+          metric: 'speed',
         },
         {
           label: structuredLabels.fuel_level,
           value: latest.fuel_level,
           previous: previous?.fuel_level,
-          unit: '%',
+          metric: 'fuel_level',
         },
       ]
     : [];
@@ -108,10 +107,10 @@ export function TelemetryHistory({
             <div className="trend-card" key={summary.label}>
               <span>{summary.label}</span>
               <strong>
-                {formatNumberWithUnit(summary.value, summary.unit)}
+                {formatTelemetryMetricValue(summary.metric, summary.value, locale)}
               </strong>
               <small className={deltaClass(summary.value, summary.previous)}>
-                {formatDelta(summary.value, summary.previous, diagnosticsMessages)}
+                {formatDelta(summary.value, summary.previous, summary.metric, diagnosticsMessages, locale)}
               </small>
             </div>
           ))}
@@ -140,12 +139,12 @@ export function TelemetryHistory({
               {records.map((record) => (
                 <tr key={record.id}>
                   <td>{formatTimestamp(record.measured_at, common.notAvailable)}</td>
-                  <td>{formatNumberWithUnit(record.engine_temperature, '\u00b0C')}</td>
-                  <td>{formatNumber(record.battery_voltage)} V</td>
-                  <td>{formatNumber(record.vibration_level)}</td>
-                  <td>{record.rpm.toFixed(0)}</td>
-                  <td>{formatNumber(record.speed)} km/h</td>
-                  <td>{formatNumber(record.fuel_level)}%</td>
+                  <td>{formatTelemetryMetricValue('engine_temperature', record.engine_temperature, locale)}</td>
+                  <td>{formatTelemetryMetricValue('battery_voltage', record.battery_voltage, locale)}</td>
+                  <td>{formatTelemetryMetricValue('vibration_level', record.vibration_level, locale)}</td>
+                  <td>{formatTelemetryMetricValue('rpm', record.rpm, locale)}</td>
+                  <td>{formatTelemetryMetricValue('speed', record.speed, locale)}</td>
+                  <td>{formatTelemetryMetricValue('fuel_level', record.fuel_level, locale)}</td>
                 </tr>
               ))}
             </tbody>

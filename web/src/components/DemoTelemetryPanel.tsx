@@ -1,4 +1,5 @@
-import { formatStructuredLabel } from '../utils/presentation';
+import { useLocale } from '../i18n';
+import { formatStructuredLabel, formatTelemetryMetricValue, type TelemetryMetricKey } from '../utils/presentation';
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type {
@@ -29,6 +30,7 @@ export function DemoTelemetryPanel({
   onSelectDevice,
   onSubmitted,
 }: Props) {
+  const { locale, messages } = useLocale();
   const [payload, setPayload] =
     useState<TelemetryIngestionRequest>(baseTelemetry);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,8 +107,8 @@ export function DemoTelemetryPanel({
           <div className="metric-grid compact">
             {Object.entries(payload).map(([key, value]) => (
               <div className="metric-card" key={key}>
-                <span>{formatMetricName(key)}</span>
-                <strong>{value}</strong>
+                <span>{formatMetricName(key, messages.structuredLabels, locale)}</span>
+                <strong>{formatDemoMetricValue(key, value, locale)}</strong>
               </div>
             ))}
           </div>
@@ -158,6 +160,23 @@ function randomInteger(min: number, max: number) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function formatMetricName(value: string) {
-  return formatStructuredLabel(value);
+function isTelemetryMetricKey(value: string): value is TelemetryMetricKey {
+  return (
+    value === 'engine_temperature' ||
+    value === 'battery_voltage' ||
+    value === 'vibration_level' ||
+    value === 'rpm' ||
+    value === 'speed' ||
+    value === 'fuel_level'
+  );
+}
+
+function formatDemoMetricValue(key: string, value: number, locale: 'en' | 'uk') {
+  return isTelemetryMetricKey(key)
+    ? formatTelemetryMetricValue(key, value, locale)
+    : value.toString();
+}
+
+function formatMetricName(value: string, labels: Partial<Record<string, string>>, locale: 'en' | 'uk') {
+  return formatStructuredLabel(value, value, labels, locale);
 }
