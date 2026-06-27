@@ -129,6 +129,7 @@ func (r *PostgresRepository) Deactivate(
 			return User{}, ErrLastAdministrator
 		}
 	}
+	removedVehicleAssignments := 0
 	if current.Role == auth.TechnicalSpecialistRoleCode {
 		hasWork, err := r.hasActiveSpecialistWork(ctx, tx, targetID)
 		if err != nil {
@@ -136,6 +137,11 @@ func (r *PostgresRepository) Deactivate(
 		}
 		if hasWork {
 			return User{}, ErrSpecialistActiveWork
+		}
+
+		removedVehicleAssignments, err = cleanupActiveVehicleAssignments(ctx, tx, targetID)
+		if err != nil {
+			return User{}, err
 		}
 	}
 
@@ -171,6 +177,18 @@ func (r *PostgresRepository) Deactivate(
 		auditMetadata(current, item, reason),
 	); err != nil {
 		return User{}, err
+	}
+	if current.Role == auth.TechnicalSpecialistRoleCode {
+		if err := insertAuditLog(
+			ctx,
+			tx,
+			actorID,
+			ActionTechnicalSpecialistDeactivationCleanup,
+			targetID,
+			specialistDeactivationCleanupMetadata(item, removedVehicleAssignments),
+		); err != nil {
+			return User{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return User{}, fmt.Errorf("commit user deactivation transaction: %w", err)
@@ -321,6 +339,31 @@ func (r *PostgresRepository) hasActiveSpecialistWork(
 	return exists, nil
 }
 
+func cleanupActiveVehicleAssignments(
+	ctx context.Context,
+	executor auditlog.Executor,
+	specialistID string,
+) (int, error) {
+	result, err := executor.ExecContext(
+		ctx,
+		`
+			DELETE FROM vehicle_specialist_assignments
+			WHERE specialist_id = $1
+		`,
+		specialistID,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("delete active specialist vehicle assignments: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("read removed specialist vehicle assignment count: %w", err)
+	}
+
+	return int(rowsAffected), nil
+}
+
 func insertAuditLog(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -356,6 +399,14 @@ func auditMetadata(previous User, next User, reason *string) map[string]any {
 	}
 
 	return metadata
+}
+
+func specialistDeactivationCleanupMetadata(specialist User, removedVehicleAssignments int) map[string]any {
+	return map[string]any{
+		"specialist_id":               specialist.ID,
+		"email":                       specialist.Email,
+		"removed_vehicle_assignments": removedVehicleAssignments,
+	}
 }
 
 type queryer interface {

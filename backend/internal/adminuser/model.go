@@ -3,9 +3,10 @@ package adminuser
 import "time"
 
 const (
-	ActionUserDeactivated = "user.deactivated"
-	ActionUserReactivated = "user.reactivated"
-	EntityTypeUser        = "user"
+	ActionUserDeactivated                        = "user.deactivated"
+	ActionUserReactivated                        = "user.reactivated"
+	ActionTechnicalSpecialistDeactivationCleanup = "technical_specialist.deactivation_cleanup"
+	EntityTypeUser                               = "user"
 )
 
 type User struct {
