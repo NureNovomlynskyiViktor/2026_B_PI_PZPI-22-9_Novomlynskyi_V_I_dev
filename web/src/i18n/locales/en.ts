@@ -303,6 +303,7 @@ export const en = {
       createSpecialistError: 'Specialist account could not be created.',
       createSpecialistRequired: 'Full name, email, and temporary password are required.',
       createSpecialistEmailInvalid: 'Enter a valid specialist email address.',
+      createSpecialistDuplicateEmail: 'An account with this email already exists.',
       createSpecialistPasswordInvalid: 'Temporary password must be at least 8 characters and include uppercase, lowercase, digit, and special character.',
       fullName: 'Full name',
       temporaryPassword: 'Temporary password',

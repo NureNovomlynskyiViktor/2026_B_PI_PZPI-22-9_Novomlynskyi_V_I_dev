@@ -303,6 +303,7 @@ export const uk = {
       createSpecialistError: 'Не вдалося створити акаунт спеціаліста.',
       createSpecialistRequired: 'Повне ім’я, email і тимчасовий пароль обов’язкові.',
       createSpecialistEmailInvalid: 'Введіть коректний email спеціаліста.',
+      createSpecialistDuplicateEmail: 'Обліковий запис із таким email уже існує.',
       createSpecialistPasswordInvalid: 'Тимчасовий пароль має містити щонайменше 8 символів, велику й малу літеру, цифру та спеціальний символ.',
       fullName: 'Повне ім’я',
       temporaryPassword: 'Тимчасовий пароль',

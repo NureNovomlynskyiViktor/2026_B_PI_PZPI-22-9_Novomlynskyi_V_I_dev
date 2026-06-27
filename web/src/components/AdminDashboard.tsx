@@ -900,6 +900,22 @@ export function AdminDashboard({
     setError(errorMessage(err, fallback));
   }
 
+  function isDuplicateEmailError(err: unknown) {
+    return err instanceof Error && err.message.toLowerCase().includes('email already exists');
+  }
+
+  function handleCreateSpecialistError(err: unknown) {
+    if (handleUnauthorizedError(err)) {
+      return;
+    }
+
+    setError(
+      isDuplicateEmailError(err)
+        ? adminMessages.assignments.createSpecialistDuplicateEmail
+        : errorMessage(err, adminMessages.assignments.createSpecialistError),
+    );
+  }
+
   function userLifecycleErrorMessage(err: unknown, action: PendingUserAction['action']) {
     const fallback =
       action === 'deactivate'
@@ -1148,7 +1164,7 @@ export function AdminDashboard({
       setAuditLogRefreshKey((current) => current + 1);
       setMessage(adminMessages.assignments.createSpecialistSuccess);
     } catch (err) {
-      handleAdminError(err, adminMessages.assignments.createSpecialistError);
+      handleCreateSpecialistError(err);
     } finally {
       setIsCreatingSpecialist(false);
     }
