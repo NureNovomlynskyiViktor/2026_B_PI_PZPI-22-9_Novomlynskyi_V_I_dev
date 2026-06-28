@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor Admin as Administrator
+    participant Web as Admin web workspace
+    participant API as Go backend
+    participant DB as PostgreSQL
+    actor Owner as Vehicle owner
+    participant Android as Android owner app
+
+    Admin->>Web: Register unclaimed vehicle and IoT device
+    Web->>API: POST /api/v1/admin/vehicle-activations
+    API->>DB: Create vehicle, device, thresholds, activation hash
+    DB-->>API: Transaction committed
+    API-->>Web: Activation code and activation URI
+    Web-->>Admin: Show one-time code and QR
+
+    Admin-->>Owner: Provide vehicle activation QR or code
+    Owner->>Android: Open Connect vehicle
+    Android->>Android: Scan QR or enter code
+    Owner->>Android: Confirm connection
+    Android->>API: POST /api/v1/me/vehicle-activations/claim
+    API->>DB: Lock activation, assign owner, activate device, mark claimed
+    DB-->>API: Transaction committed
+    API-->>Android: Claimed vehicle
+    Android-->>Owner: Vehicle appears in owner app
+
+    Note over Web,Android: APK download QR and vehicle activation QR are different QR codes.
+

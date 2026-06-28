@@ -1,0 +1,39 @@
+flowchart TB
+    subgraph Laptop["Demo laptop"]
+        Backend["Go backend<br/>0.0.0.0:8080"]
+        Web["Vite web app<br/>localhost:5173"]
+        ApkServer["Optional local APK server<br/>0.0.0.0:8000"]
+        Postgres["PostgreSQL"]
+    end
+
+    subgraph Phone["Physical Android phone"]
+        Browser["Phone browser / QR scanner"]
+        Android["Autonexis owner app"]
+    end
+
+    subgraph MQTT["MQTT broker"]
+        Broker["broker.hivemq.com:1883<br/>or local Mosquitto"]
+    end
+
+    subgraph Wokwi["Wokwi cloud simulator"]
+        Esp32["ESP32 telemetry sketch"]
+    end
+
+    Web -->|"shows APK QR when VITE_ANDROID_APK_URL is configured"| Browser
+    Browser -->|"downloads debug APK"| ApkServer
+    Android -->|"REST API<br/>http://laptop-ip:8080"| Backend
+    Backend --> Postgres
+    Esp32 -->|"MQTT telemetry"| Broker
+    Broker -->|"autonexis/devices/+/telemetry"| Backend
+
+    note1["Use the current laptop Wi-Fi IP in local.properties and VITE_ANDROID_APK_URL. Do not commit local IP configuration or APK files."]
+    note1 -.-> Web
+    note1 -.-> Android
+
+    classDef local fill:#eff6ff,stroke:#2563eb,color:#0b132b
+    classDef external fill:#f0fdf4,stroke:#16a34a,color:#0b132b
+    classDef warning fill:#fff7ed,stroke:#f97316,color:#0b132b
+    class Backend,Web,ApkServer,Postgres,Browser,Android local
+    class Broker,Esp32 external
+    class note1 warning
+

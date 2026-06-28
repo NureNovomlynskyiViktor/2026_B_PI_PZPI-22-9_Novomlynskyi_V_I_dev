@@ -1,0 +1,54 @@
+flowchart LR
+    subgraph IoT["IoT telemetry layer"]
+        Wokwi["ESP32 / Wokwi simulator"]
+        Sensors["Vehicle sensor controls"]
+        Sensors --> Wokwi
+    end
+
+    subgraph Broker["MQTT broker"]
+        MQTT["HiveMQ public broker or local Mosquitto"]
+    end
+
+    subgraph Backend["Go backend modular monolith"]
+        Consumer["MQTT telemetry consumer"]
+        REST["REST API"]
+        Evaluation["Threshold and alert evaluation"]
+        Notifications["In-app notifications"]
+        Auth["JWT and Google Sign-In foundation"]
+    end
+
+    subgraph Data["Data storage"]
+        Postgres["PostgreSQL"]
+    end
+
+    subgraph Web["Web application"]
+        Public["Public landing and owner Android onboarding"]
+        Admin["Administrator workspace"]
+        Specialist["Technical specialist workspace"]
+    end
+
+    subgraph Mobile["Android owner app"]
+        Owner["Vehicle owner daily interface"]
+    end
+
+    Wokwi -->|"MQTT telemetry JSON"| MQTT
+    MQTT -->|"topic: autonexis/devices/+/telemetry"| Consumer
+    Consumer --> Evaluation
+    REST --> Evaluation
+    Evaluation --> Postgres
+    Notifications --> Postgres
+    Auth --> Postgres
+    REST <--> Postgres
+
+    Admin -->|"HTTPS/REST"| REST
+    Specialist -->|"HTTPS/REST"| REST
+    Public -->|"APK download and activation guidance"| Owner
+    Owner -->|"HTTPS/REST"| REST
+
+    classDef client fill:#eff6ff,stroke:#2563eb,color:#0b132b
+    classDef backend fill:#ecfeff,stroke:#0891b2,color:#0b132b
+    classDef data fill:#f8fafc,stroke:#475569,color:#0b132b
+    class Wokwi,Sensors,MQTT,Public,Admin,Specialist,Owner client
+    class Consumer,REST,Evaluation,Notifications,Auth backend
+    class Postgres data
+

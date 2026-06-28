@@ -1,0 +1,27 @@
+stateDiagram-v2
+    [*] --> Pending: Owner creates request
+    Pending --> Assigned: Administrator assigns specialist
+    Assigned --> Assigned: Administrator reassigns specialist
+    Assigned --> InProgress: Specialist starts work
+    InProgress --> Completed: Specialist completes with result summary
+    Pending --> Cancelled: Owner or administrator cancels
+    Assigned --> Cancelled: Administrator cancels
+    Completed --> [*]
+    Cancelled --> [*]
+
+    note right of Pending
+        Owner can create manual requests
+        or requests linked to active/cleared alerts.
+    end note
+
+    note right of Assigned
+        Assignment uses an active
+        technical specialist and preserves
+        specialist assignment history.
+    end note
+
+    note right of Completed
+        Owner can view status and result
+        in the Android app.
+    end note
+

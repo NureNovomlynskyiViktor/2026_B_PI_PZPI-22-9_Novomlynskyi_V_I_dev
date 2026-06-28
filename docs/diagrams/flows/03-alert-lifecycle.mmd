@@ -1,0 +1,35 @@
+stateDiagram-v2
+    [*] --> ActiveWarning: Warning threshold violation
+    [*] --> ActiveCritical: Critical threshold violation
+
+    ActiveWarning --> ActiveWarning: Repeated warning sample
+    ActiveWarning --> ActiveCritical: Escalation to critical
+    ActiveCritical --> ActiveWarning: Current severity downgrades to warning
+    ActiveCritical --> ActiveCritical: Repeated critical sample
+
+    ActiveWarning --> ActiveWarning: Recovery sample below required count
+    ActiveCritical --> ActiveCritical: Recovery sample below required count
+    ActiveWarning --> Cleared: Recovery streak reaches threshold
+    ActiveCritical --> Cleared: Recovery streak reaches threshold
+
+    Cleared --> ActiveWarning: Warning recurrence
+    Cleared --> ActiveCritical: Critical recurrence
+    Cleared --> Resolved: Specialist confirms repair
+    Resolved --> [*]
+
+    note right of ActiveCritical
+        severity stores maximum severity.
+        current_severity stores active level.
+    end note
+
+    note right of Cleared
+        Telemetry stabilized, but repair
+        is not confirmed until specialist
+        resolution.
+    end note
+
+    note right of Resolved
+        Resolved incidents are terminal.
+        Later violations create a new incident.
+    end note
+
