@@ -108,6 +108,19 @@ class ComposeAuthStateTest {
     }
 
     @Test
+    fun statusMessageCanBeClearedAfterItIsShown() {
+        val viewModel = AuthViewModel()
+        viewModel.showLogin(message = "Session expired", baseUrl = "http://10.0.2.2:8080")
+
+        assertEquals("Session expired", viewModel.uiState.statusMessage)
+
+        viewModel.clearStatusMessage()
+
+        assertNull(viewModel.uiState.statusMessage)
+        assertEquals(AuthScreenMode.LOGIN, viewModel.uiState.screen)
+    }
+
+    @Test
     fun googleUnavailableStateIsSafeAndCredentialFree() {
         val secret = "raw-google-id-token"
         val viewModel = AuthViewModel()

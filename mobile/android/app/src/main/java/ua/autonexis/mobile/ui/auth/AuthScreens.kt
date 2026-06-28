@@ -65,6 +65,7 @@ internal fun AuthRoot(
         confirmPassword: String,
     ) -> Unit,
     onShowLogin: (baseUrl: String) -> Unit,
+    onDismissStatusMessage: () -> Unit,
     onLogout: () -> Unit,
 ) {
     Surface(
@@ -79,11 +80,13 @@ internal fun AuthRoot(
                 onLogin = onLogin,
                 onGoogleSignIn = onGoogleSignIn,
                 onShowRegister = onShowRegister,
+                onDismissStatusMessage = onDismissStatusMessage,
             )
             AuthScreenMode.REGISTER -> RegisterScreen(
                 state = state,
                 onRegister = onRegister,
                 onShowLogin = onShowLogin,
+                onDismissStatusMessage = onDismissStatusMessage,
             )
             AuthScreenMode.UNSUPPORTED_ROLE -> UnsupportedRoleScreen(
                 user = state.unsupportedUser,
@@ -100,6 +103,7 @@ private fun LoginScreen(
     onLogin: (baseUrl: String, email: String, password: String) -> Unit,
     onGoogleSignIn: (baseUrl: String) -> Unit,
     onShowRegister: (baseUrl: String) -> Unit,
+    onDismissStatusMessage: () -> Unit,
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(state.initialBaseUrl) }
     var email by rememberSaveable { mutableStateOf("owner@example.com") }
@@ -188,8 +192,7 @@ private fun LoginScreen(
         ) {
             Text(stringResource(R.string.create_account))
         }
-        StatusArea(state)
-        SupportMessage(stringResource(R.string.local_url_hint))
+        StatusArea(state, onDismissStatusMessage)
     }
 }
 
@@ -204,6 +207,7 @@ private fun RegisterScreen(
         confirmPassword: String,
     ) -> Unit,
     onShowLogin: (baseUrl: String) -> Unit,
+    onDismissStatusMessage: () -> Unit,
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(state.initialBaseUrl) }
     var fullName by rememberSaveable { mutableStateOf("") }
@@ -319,7 +323,7 @@ private fun RegisterScreen(
         ) {
             Text(stringResource(R.string.back_to_login))
         }
-        StatusArea(state)
+        StatusArea(state, onDismissStatusMessage)
     }
 }
 
@@ -465,9 +469,15 @@ private fun PasswordRequirements(password: String) {
 }
 
 @Composable
-private fun StatusArea(state: AuthUiState) {
+private fun StatusArea(state: AuthUiState, onDismissStatusMessage: () -> Unit) {
     state.errorMessage?.let { ErrorMessage(it) }
-    state.statusMessage?.let { SupportMessage(it) }
+    state.statusMessage?.let {
+        SupportMessage(
+            message = it,
+            actionLabel = stringResource(R.string.dismiss),
+            onAction = onDismissStatusMessage,
+        )
+    }
 }
 
 @Composable
@@ -484,15 +494,32 @@ private fun ErrorMessage(message: String) {
 }
 
 @Composable
-private fun SupportMessage(message: String) {
-    Text(
-        text = message,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Start,
+private fun SupportMessage(
+    message: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
             .padding(AutonexisSpacing.md),
-    )
+        verticalArrangement = Arrangement.spacedBy(AutonexisSpacing.xs),
+    ) {
+        Text(
+            text = message,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(
+                modifier = Modifier.align(Alignment.End),
+                onClick = onAction,
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
 }

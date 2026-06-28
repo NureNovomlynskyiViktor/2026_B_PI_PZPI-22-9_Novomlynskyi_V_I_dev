@@ -33,6 +33,7 @@
     <string name="notifications_unread_overflow_cd">Сповіщення, 99 або більше непрочитаних</string>
     <string name="refresh">Оновити</string>
     <string name="retry">Повторити</string>
+    <string name="dismiss">Закрити</string>
     <string name="back">Назад</string>
     <string name="logout">Вийти</string>
     <string name="login">Увійти</string>
@@ -56,7 +57,6 @@
     <string name="google_role_note">Нові Google-акаунти реєструються як акаунти власників автомобілів.</string>
     <string name="google_not_configured">Вхід через Google не налаштовано для цієї локальної Android-збірки.</string>
     <string name="email_divider">або продовжте з email</string>
-    <string name="local_url_hint">Емулятор: http://10.0.2.2:8080. USB-телефон з adb reverse tcp:8080 tcp:8080: http://127.0.0.1:8080.</string>
     <string name="password_requirements">Вимоги до пароля</string>
     <string name="password_requirement_met">Виконано: %1$s</string>
     <string name="password_requirement_required">Потрібно: %1$s</string>

@@ -31,6 +31,7 @@
     <string name="notifications_unread_overflow_cd">Notifications, 99 or more unread</string>
     <string name="refresh">Refresh</string>
     <string name="retry">Retry</string>
+    <string name="dismiss">Dismiss</string>
     <string name="back">Back</string>
     <string name="logout">Log out</string>
     <string name="login">Login</string>
@@ -54,7 +55,6 @@
     <string name="google_role_note">New Google accounts are created as vehicle-owner accounts.</string>
     <string name="google_not_configured">Google sign-in is not configured for this local Android build.</string>
     <string name="email_divider">or continue with email</string>
-    <string name="local_url_hint">Emulator: http://10.0.2.2:8080. USB phone with adb reverse tcp:8080 tcp:8080: http://127.0.0.1:8080.</string>
     <string name="password_requirements">Password requirements</string>
     <string name="password_requirement_met">Met: %1$s</string>
     <string name="password_requirement_required">Required: %1$s</string>

@@ -91,6 +91,10 @@ internal class AuthViewModel {
         uiState = uiState.copy(statusMessage = message, errorMessage = null)
     }
 
+    fun clearStatusMessage() {
+        uiState = uiState.copy(statusMessage = null)
+    }
+
     fun tryStartAuthentication(statusMessage: String): Boolean {
         if (uiState.isAuthInFlight) {
             return false

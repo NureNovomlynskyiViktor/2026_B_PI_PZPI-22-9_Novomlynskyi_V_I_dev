@@ -179,6 +179,7 @@ class MainActivity : AppCompatActivity() {
                     onShowLogin = { baseUrl ->
                         showLoginScreen(baseUrl = baseUrl.ifBlank { sessionStore.baseUrl })
                     },
+                    onDismissStatusMessage = authViewModel::clearStatusMessage,
                     onLogout = ::logOutToLogin,
                 )
             }
