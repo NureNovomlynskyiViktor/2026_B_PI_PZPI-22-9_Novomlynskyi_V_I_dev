@@ -82,6 +82,15 @@ internal class OwnerViewModel {
         )
     }
 
+    fun updateOwnerData(user: User, vehicles: List<Vehicle>) {
+        uiState = uiState.copy(
+            user = user,
+            vehicles = vehicles,
+            isLoading = false,
+            isRefreshing = false,
+        )
+    }
+
     fun updateActivationCode(value: String) {
         uiState = uiState.copy(
             activationCode = value.uppercase(),

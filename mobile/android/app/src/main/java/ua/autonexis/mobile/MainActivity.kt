@@ -28,6 +28,7 @@ import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryRoot
 import ua.autonexis.mobile.ui.maintenance.MaintenanceHistoryViewModel
 import ua.autonexis.mobile.ui.notification.NotificationsRoot
 import ua.autonexis.mobile.ui.notification.NotificationsViewModel
+import ua.autonexis.mobile.ui.owner.OwnerDestination
 import ua.autonexis.mobile.ui.owner.OwnerRoot
 import ua.autonexis.mobile.ui.owner.OwnerViewModel
 import ua.autonexis.mobile.ui.service.ServiceRequestDetailsOrigin
@@ -45,6 +46,9 @@ import ua.autonexis.mobile.ui.theme.AutonexisTheme
 import java.util.concurrent.Executors
 
 private const val CAMERA_PERMISSION_REQUEST_CODE = 5401
+private const val STATE_PENDING_ACTIVATION_CODE = "ua.autonexis.mobile.PENDING_ACTIVATION_CODE"
+private const val STATE_SCANNER_LAUNCHING = "ua.autonexis.mobile.SCANNER_LAUNCHING"
+private const val STATE_OWNER_DESTINATION = "ua.autonexis.mobile.OWNER_DESTINATION"
 
 
 class MainActivity : AppCompatActivity() {
@@ -52,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val activityJob = SupervisorJob()
     private val activityScope = CoroutineScope(Dispatchers.Main + activityJob)
+    private val ownerDashboardLoadGuard = OwnerDashboardLoadGuard()
 
     private lateinit var sessionStore: SessionStore
     private lateinit var apiClient: ApiClient
@@ -90,12 +95,29 @@ class MainActivity : AppCompatActivity() {
         languageController = LanguageController(languageStore)
         languageMode = languageController.mode
 
+        pendingActivationCode = savedInstanceState?.getString(STATE_PENDING_ACTIVATION_CODE).orEmpty()
+        isScannerLaunching = savedInstanceState?.getBoolean(STATE_SCANNER_LAUNCHING) ?: false
+        val restoredOwnerDestination = savedInstanceState
+            ?.getString(STATE_OWNER_DESTINATION)
+            ?.let { value -> runCatching { OwnerDestination.valueOf(value) }.getOrNull() }
+
         val token = sessionStore.token
         if (token.isNullOrBlank()) {
             showLoginScreen()
+        } else if (restoredOwnerDestination == OwnerDestination.CONNECT_VEHICLE) {
+            ownerViewModel.showConnectVehicle(activationCode = pendingActivationCode)
+            showOwnerContent()
+            loadOwnerDashboard(token, preserveOwnerDestination = true)
         } else {
             loadOwnerDashboard(token, useComposeLoading = true)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_PENDING_ACTIVATION_CODE, pendingActivationCode)
+        outState.putBoolean(STATE_SCANNER_LAUNCHING, isScannerLaunching)
+        outState.putString(STATE_OWNER_DESTINATION, ownerViewModel.uiState.destination.name)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -346,11 +368,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadOwnerDashboard(token: String, useComposeLoading: Boolean = false) {
-        ownerViewModel.showInitialLoading(
-            if (useComposeLoading) getString(R.string.restore_session) else getString(R.string.loading_owner_dashboard),
-        )
-        showOwnerContent()
+    private fun loadOwnerDashboard(
+        token: String,
+        useComposeLoading: Boolean = false,
+        preserveOwnerDestination: Boolean = false,
+    ) {
+        val loadToken = ownerDashboardLoadGuard.startLoad()
+        if (!preserveOwnerDestination) {
+            ownerViewModel.showInitialLoading(
+                if (useComposeLoading) getString(R.string.restore_session) else getString(R.string.loading_owner_dashboard),
+            )
+            showOwnerContent()
+        }
         runAsync(
             task = {
                 val user = apiClient.currentUser(token)
@@ -366,6 +395,11 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 vehicles = result.second
+                if (!ownerDashboardLoadGuard.isCurrent(loadToken) || preserveOwnerDestination) {
+                    ownerViewModel.updateOwnerData(user, vehicles)
+                    syncNotificationUnreadCountBestEffort(token)
+                    return@runAsync
+                }
                 if (languageStore.restoreAccountAfterLanguageChange) {
                     languageStore.restoreAccountAfterLanguageChange = false
                     showAccountCenter()
@@ -416,6 +450,7 @@ class MainActivity : AppCompatActivity() {
         activationCode: String = pendingActivationCode,
         isError: Boolean = false,
     ) {
+        ownerDashboardLoadGuard.invalidateNavigation()
         pendingActivationCode = activationCode
         ownerViewModel.showConnectVehicle(message, activationCode, isError)
         showOwnerContent()
@@ -535,7 +570,7 @@ class MainActivity : AppCompatActivity() {
                 setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
                 setPrompt(getString(R.string.qr_scan_prompt))
                 setBeepEnabled(false)
-                setOrientationLocked(false)
+                setOrientationLocked(true)
                 initiateScan()
             }
         } catch (_: Exception) {

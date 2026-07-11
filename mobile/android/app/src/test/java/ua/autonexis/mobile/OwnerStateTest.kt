@@ -110,6 +110,26 @@ class OwnerStateTest {
     }
 
     @Test
+    fun ownerDataRefreshDoesNotLeaveConnectVehicleScreen() {
+        val viewModel = OwnerViewModel()
+        val owner = user()
+        val vehicles = listOf(vehicle())
+        viewModel.showConnectVehicle(
+            message = "Review the scanned activation code, then press Connect.",
+            activationCode = "HPQA-H4CB",
+        )
+
+        viewModel.updateOwnerData(owner, vehicles)
+
+        assertEquals(OwnerDestination.CONNECT_VEHICLE, viewModel.uiState.destination)
+        assertEquals("HPQA-H4CB", viewModel.uiState.activationCode)
+        assertEquals(owner, viewModel.uiState.user)
+        assertEquals(vehicles, viewModel.uiState.vehicles)
+        assertFalse(viewModel.uiState.isLoading)
+        assertFalse(viewModel.uiState.isRefreshing)
+    }
+
+    @Test
     fun logoutActionRemainsAvailableWhenNotConnecting() {
         val viewModel = OwnerViewModel()
         viewModel.showVehicles(user(), listOf(vehicle()))
